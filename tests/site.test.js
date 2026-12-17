@@ -262,3 +262,51 @@ test('photo scanning discovers chapters, keeps GIF URLs, and redirects orphaned 
   assert.match(fs.readFileSync(path.join(fixture, 'photos/old.md'), 'utf8'), /layout: photo-redirect/);
   assert.equal(fs.readFileSync(path.join(fixture, 'photos/manual.md'), 'utf8'), 'A manually maintained page.\n');
 });
+
+test('blog topic and year filters intersect, restore from URLs, and reset cleanly', () => {
+  const document = new Element();
+  const tags = ['All', 'research', 'world models'].map((tagFilter) => new Element({ tagFilter }));
+  const entries = [
+    new Element({ year: '2026', tags: 'research|world models' }),
+    new Element({ year: '2025', tags: 'research' }),
+    new Element({ year: '2025', tags: 'notes' })
+  ];
+  const yearSelect = new Element();
+  const empty = new Element();
+  const emptyReset = new Element();
+  const status = new Element();
+  const countEl = new Element();
+  document.children = {
+    '.blog-home': new Element(),
+    '[data-year-select]': yearSelect,
+    '.blog-filter-empty': empty,
+    '[data-empty-reset]': emptyReset,
+    '[data-filter-status]': status,
+    '[data-archive-count]': countEl
+  };
+  document.querySelectorAll = (selector) => ({
+    '[data-blog-entry]': entries,
+    '[data-tag-filter]': tags
+  }[selector] || []);
+  const location = { pathname: '/blog/', search: '?tag=research&year=2025' };
+  let currentURL;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/js/blog-archive.js'), 'utf8'), {
+    document, location, URLSearchParams,
+    history: { replaceState(state, title, url) { currentURL = url; location.search = new URL(url, 'https://example.com').search; } }
+  });
+  const visible = () => entries.map((entry) => !entry.hidden);
+  assert.deepEqual(visible(), [false, true, false]);
+  assert.equal(tags[1].attributes['aria-pressed'], 'true');
+  assert.equal(status.textContent, '1 note');
+  assert.equal(countEl.textContent, '1 note');
+  assert.equal(yearSelect.value, '2025');
+  tags[2].emit('click');
+  assert.deepEqual(visible(), [false, false, false]);
+  assert.equal(empty.hidden, false);
+  assert.equal(currentURL, '/blog/?tag=world+models&year=2025#archive');
+  emptyReset.emit('click');
+  assert.deepEqual(visible(), [true, true, true]);
+  assert.equal(empty.hidden, true);
+  assert.equal(countEl.textContent, '3 notes');
+  assert.equal(currentURL, '/blog/#archive');
+});

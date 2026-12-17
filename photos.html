@@ -13,30 +13,14 @@ description: "Photography archive by Yihang Du. Browse photographs by year and c
 {% assign years = year_list | split: "|" | uniq | sort | reverse %}
 {% assign first_year = years | last %}
 {% assign latest_year = years | first %}
-{% assign hero = visible_albums | where: "id", site.data.photo_editorial.hero | first %}
-{% assign hero_editorial = site.data.photo_editorial.albums[hero.id] %}
 
 <div class="photo-home">
-  <section class="photo-prologue" aria-labelledby="photo-title">
-    <div class="photo-prologue-copy">
-      <h1 id="photo-title">Photographs<span aria-hidden="true">.</span></h1>
-      <a class="photo-text-link" href="#archive">Explore the archive <span aria-hidden="true">↓</span></a>
-    </div>
-    {% if hero %}
-    <figure class="photo-prologue-main">
-      <a href="{{ "/photos/" | append: hero.id | append: "/" | relative_url }}" aria-label="View {{ hero.title }} album">
-        {% include photo-cover.html album=hero eager=true priority=true sizes="(max-width: 600px) 76vw, (max-width: 1100px) 360px, 480px" %}
-      </a>
-      <figcaption><span>{{ hero_editorial.title | default: hero.title }} <span lang="en">{{ hero_editorial.english }}</span> · {{ hero.date }}</span><span class="photo-feature-label">Selected / 01</span></figcaption>
-    </figure>
-    {% endif %}
-  </section>
+  <header class="photo-page-header">
+    <h1 id="photo-title" class="photo-page-title">Photography</h1>
+    <p class="photo-page-lead">{{ visible_albums.size }} albums · {{ total_photos }} photographs{% if first_year and latest_year %} · {{ first_year }}–{{ latest_year }}{% endif %}</p>
+  </header>
 
-  <section class="photo-archive" id="archive" aria-labelledby="archive-title" tabindex="-1">
-    <div class="photo-section-heading">
-      <h2 id="archive-title">The archive</h2>
-      <p>{{ visible_albums.size }} albums · {{ total_photos }} photographs</p>
-    </div>
+  <section class="photo-archive" id="archive" aria-label="Photography archive" tabindex="-1">
     <div class="photo-archive-layout">
       <aside class="photo-archive-rail" aria-label="Filter albums">
         <nav class="photo-category-nav" id="categories" aria-label="Album category">
@@ -53,15 +37,18 @@ description: "Photography archive by Yihang Du. Browse photographs by year and c
         </select>
         <p class="photo-filter-status" data-filter-status role="status" aria-live="polite">{{ visible_albums.size }} albums</p>
       </aside>
+
       <div class="photo-archive-stories">
         <div class="photo-archive-spread">
           {% for album in visible_albums %}
             {% include photo-story.html album=album %}
           {% endfor %}
         </div>
-        <div class="photo-filter-empty" hidden><p>No albums in this selection yet.</p><button type="button" data-empty-reset>View all albums ↗</button></div>
+        <div class="photo-filter-empty" hidden>
+          <p>No albums in this selection yet.</p>
+          <button type="button" data-empty-reset>View all albums</button>
+        </div>
       </div>
     </div>
   </section>
-
 </div>

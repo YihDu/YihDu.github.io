@@ -1,16 +1,80 @@
 ---
-layout: default
+layout: blog-site
+nav: blog
 ---
-<article class="post-page">
-  <a class="post-back" href="{{ "/blog/" | relative_url }}">← Blog</a>
-  <header class="post-header">
-    <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%Y.%m.%d" }}</time>
-    <h1>{{ page.title }}</h1>
-    {% if page.description %}
-    <p>{{ page.description }}</p>
+{% assign post_authors = page.authors | default: page.author | default: site.title %}
+{% assign cite_slug = page.slug | default: page.title | slugify | replace: "-", "" %}
+{% assign cite_year = page.date | date: "%Y" %}
+{% assign lb = "{" %}{% assign rb = "}" %}
+
+<main id="main" class="tm-post" data-article-page>
+  <div class="post-heading">
+    <h1 class="post-title">{{ page.title }}</h1>
+    {% if page.subtitle %}
+    <p class="post-subtitle">{{ page.subtitle }}</p>
     {% endif %}
-  </header>
-  <div class="post-content">
-    {{ content }}
+    <div class="publish-metadata">
+      <span class="author">
+        {% if post_authors.first %}{{ post_authors | join: ", " }}{% else %}{{ post_authors }}{% endif %}
+      </span>
+      <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: "%b %-d, %Y" }}</time>
+    </div>
   </div>
-</article>
+
+  {% if page.cover %}
+  <figure class="post-cover">
+    <img src="{{ page.cover | relative_url }}" alt="{{ page.cover_alt | default: page.title | escape }}">
+    {% if page.cover_caption %}
+    <figcaption>{{ page.cover_caption }}</figcaption>
+    {% endif %}
+  </figure>
+  {% endif %}
+
+  <details class="mobile-toc" data-toc-mobile hidden>
+    <summary>Contents</summary>
+    <ul data-toc-mobile-list></ul>
+  </details>
+
+  <div class="post-content-shell">
+    <nav id="left-toc" class="left-toc" aria-label="Table of contents" data-toc-desktop hidden>
+      <ul class="toc-list" data-toc-desktop-list></ul>
+      <span class="toc-active-marker" data-toc-marker aria-hidden="true"></span>
+    </nav>
+
+    <article class="tm-content" data-article-body>
+      {{ content }}
+
+      {% if page.cite != false %}
+      <h2 id="citation">Citation</h2>
+      <p>Please cite this work as:</p>
+      <div class="code-block-wrapper">
+        <pre data-copyable><code>{% if post_authors.first %}{{ post_authors | join: ", " }}{% else %}{{ post_authors }}{% endif %}, "{{ page.title }}",
+Yihang Du — Writing, {{ page.date | date: "%b %Y" }}.</code></pre>
+      </div>
+      <p>Or use the BibTeX citation:</p>
+      <div class="code-block-wrapper">
+        <pre data-copyable><code>@misc{du{{ cite_year }}{{ cite_slug }},
+  author = {{ lb }}{% if post_authors.first %}{{ post_authors | join: " and " }}{% else %}{{ post_authors }}{% endif %}{{ rb }},
+  title = {{ lb }}{{ page.title }}{{ rb }},
+  year = {{ lb }}{{ cite_year }}{{ rb }},
+  note = {{ lb }}{{ page.url | absolute_url }}{{ rb }},
+}</code></pre>
+      </div>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="tm-paginator">
+    {% if page.previous %}
+    <a id="post-prev-link" href="{{ page.previous.url | relative_url }}" title="{{ page.previous.title | escape }}">prev</a>
+    {% else %}
+    <a href="{{ "/blog/" | relative_url }}">all posts</a>
+    {% endif %}
+    <a href="#top" id="back-to-top" title="Go to top">back to top</a>
+    {% if page.next %}
+    <a id="post-next-link" href="{{ page.next.url | relative_url }}" title="{{ page.next.title | escape }}">next</a>
+    {% else %}
+    <span></span>
+    {% endif %}
+  </div>
+</main>
