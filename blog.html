@@ -4,7 +4,7 @@ title: Writing
 nav: blog
 is_blog_index: true
 permalink: /blog/
-description: "Research notes on world models, generative models, and readings by Yihang Du."
+description: "Research notes and my thoughts by Yihang Du."
 ---
 {%- capture year_list -%}{%- for post in site.posts -%}{{ post.date | date: "%Y" }}|{%- endfor -%}{%- endcapture -%}
 {% assign post_years = year_list | split: "|" | uniq %}
@@ -13,7 +13,7 @@ description: "Research notes on world models, generative models, and readings by
 
 <main id="main" class="tm-index blog-home">
   <h1 class="blog-page-title">Writing</h1>
-  <p class="blog-page-lead">Research notes on world models, generative models, and readings</p>
+  <p class="blog-page-lead">Research notes and my thoughts</p>
 
   {% if site.posts.size > 0 %}
   {% if post_tags.size > 0 or post_years.size > 1 %}
