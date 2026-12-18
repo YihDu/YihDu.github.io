@@ -10,7 +10,7 @@ permalink: /llms.txt
 
 - Name: Yihang Du (杜艺航)
 - Role: PhD student at The Chinese University of Hong Kong, Shenzhen (CUHK-Shenzhen), advised by Prof. Benyou Wang at FreedomAI Lab; also affiliated with the Shenzhen Loop Area Institute (SLAI).
-- Research Interests: World models, programmable world models, accelerating generative models, and native multimodal models.
+- Research Interests: Multimodal understanding and generation, world models, and accelerating generative models.
 - Homepage: {{ "/" | absolute_url }}
 - Google Scholar: {{ site.google_scholar }}
 - GitHub: {{ site.github_link }}
