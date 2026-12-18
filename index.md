@@ -40,7 +40,7 @@ I am currently working on **world models** and **accelerating generative models*
 {% include publications.md %}
 
 {% if site.posts.size > 0 %}
-## Writing
+## Blog
 
 <div class="timeline-list">
   {% for post in site.posts limit:3 %}

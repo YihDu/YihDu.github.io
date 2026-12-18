@@ -2,11 +2,11 @@
 layout: null
 permalink: /llms-full.txt
 ---
-# {{ site.title }} — Full Writing & Research Index
+# {{ site.title }} — Full Blog & Research Index
 
 > {{ site.description }}
 > Homepage: {{ "/" | absolute_url }}
-> Writing Index: {{ "/blog/" | absolute_url }}
+> Blog Index: {{ "/blog/" | absolute_url }}
 > Summary Index: {{ "/llms.txt" | absolute_url }}
 
 ---
@@ -19,7 +19,7 @@ permalink: /llms-full.txt
 {% if post.tags.size > 0 %}- Tags: {{ post.tags | join: ", " }}
 {% endif %}{% if post.subtitle %}- Subtitle: {{ post.subtitle }}
 {% endif %}
-{{ post.content | strip_html | strip }}
+{{ post.content | strip_html | replace: "&#8617;", "" | replace: "&lt;", "<" | replace: "&gt;", ">" | replace: "&amp;", "&" | replace: "&nbsp;", " " | strip }}
 
 ---
 {% endfor %}

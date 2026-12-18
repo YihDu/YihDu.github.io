@@ -17,7 +17,7 @@ permalink: /llms.txt
 
 ## Canonical & Machine-Readable Endpoints
 
-- Writing Index: {{ "/blog/" | absolute_url }}
+- Blog Index: {{ "/blog/" | absolute_url }}
 - Complete Blog Text for LLMs: {{ "/llms-full.txt" | absolute_url }}
 - Atom Feed: {{ "/feed.xml" | absolute_url }}
 - XML Sitemap: {{ "/sitemap.xml" | absolute_url }}

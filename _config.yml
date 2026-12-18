@@ -4,7 +4,7 @@ affiliation: CUHK-Shenzhen
 email: yihangdu1(at)link.cuhk.edu.cn
 
 keywords: Yihang Du, World Models, Programmable World Models, Multimodal Language Models, MLLM, Vision-Language Models, CUHK-Shenzhen, Bioinformatics
-description: Personal website of Yihang Du, a first-year PhD student at CUHK-Shenzhen working on world models and native multimodal models.
+description: Personal website of Yihang Du, a first-year PhD student at CUHK-Shenzhen working on world models and accelerating generative models.
 url: https://yihdu.github.io
 baseurl: ""
 
@@ -15,7 +15,7 @@ github_link: https://github.com/YihDu
 # twitter: https://x.com/YihDuuu
 
 avatar: ./assets/img/photo.jpg
-# favicon: ./assets/img/favicon.png
+favicon: /assets/img/favicon.svg
 # favicon_dark: ./assets/img/favicon-dark.png
 
 enable_footnote: true

@@ -520,7 +520,7 @@ article.tm-content p {
   margin: 0 0 1.333rem;
 }
 
-article.tm-content a:not(.heading-anchor):not(.footnote-ref):not(.reversefootnote) {
+article.tm-content a:not(.heading-anchor):not(.footnote):not(.footnote-ref):not(.reversefootnote) {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: rgba(103, 103, 103, 0.32);
@@ -528,7 +528,7 @@ article.tm-content a:not(.heading-anchor):not(.footnote-ref):not(.reversefootnot
   transition: color .25s ease, text-decoration-color .25s ease;
 }
 
-article.tm-content a:not(.heading-anchor):not(.footnote-ref):not(.reversefootnote):hover {
+article.tm-content a:not(.heading-anchor):not(.footnote):not(.footnote-ref):not(.reversefootnote):hover {
   color: var(--fg2);
   text-decoration-color: var(--fg2);
 }
@@ -612,6 +612,10 @@ article.tm-content hr {
   height: 1px;
   background: var(--rule);
   margin: 2rem 0;
+}
+
+article.tm-content hr:has(+ .footnotes) {
+  display: none;
 }
 
 /* Blockquote & Callouts */
@@ -824,6 +828,14 @@ article.tm-content figure {
 article.tm-content figure img,
 article.tm-content p > img {
   margin: 0 auto;
+}
+
+html[data-theme="dark"] .post-cover img,
+html[data-theme="dark"] article.tm-content figure img,
+html[data-theme="dark"] article.tm-content p > img {
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 6px;
 }
 
 article.tm-content figcaption {

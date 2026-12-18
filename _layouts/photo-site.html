@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500&family=IBM+Plex+Mono:wght@400&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
   <link rel="stylesheet" href="{{ "/assets/css/editorial-tokens.css" | relative_url }}">
   <link rel="stylesheet" href="{{ "/assets/css/photography.css" | relative_url }}">
-  {% if site.favicon %}<link rel="icon" href="{{ site.favicon | relative_url }}">{% endif %}
+  {% if site.favicon %}<link rel="icon" href="{{ site.favicon | relative_url }}" type="{% if site.favicon contains '.svg' %}image/svg+xml{% else %}image/png{% endif %}">{% endif %}
 </head>
 <body class="editorial-site photography-site{% unless page.album_id %} photography-index{% endunless %}" id="top">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -23,7 +23,7 @@
         <a href="{{ "/" | relative_url }}">{{ site.title | upcase }}</a>
       </div>
       <nav class="tm-nav" aria-label="Primary navigation">
-        <a href="{{ "/blog/" | relative_url }}">Writing</a>
+        <a href="{{ "/blog/" | relative_url }}">Blog</a>
         <a href="{{ "/photos/" | relative_url }}" aria-current="page">Photography</a>
         <a href="{{ "/" | relative_url }}">About</a>
         <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" hidden><span aria-hidden="true">◐</span></button>
@@ -39,7 +39,7 @@
         <span>© {{ site.time | date: "%Y" }} {{ site.title }} · Layout inspired by <a href="https://thinkingmachines.ai/blog/" target="_blank" rel="noopener noreferrer">Thinking Machines Lab</a></span>
         <div class="tm-footer-links">
           <a href="{{ "/" | relative_url }}">About</a>
-          <a href="{{ "/blog/" | relative_url }}">Writing</a>
+          <a href="{{ "/blog/" | relative_url }}">Blog</a>
           <a href="{{ "/photos/" | relative_url }}">Photography</a>
           <a href="#top">Back to top</a>
         </div>

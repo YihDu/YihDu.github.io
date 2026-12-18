@@ -111,8 +111,6 @@ Systematically organizing and reflecting on this early route alongside implicit 
 
 Across every architecture we surveyed, the decisive test remains the same: whether a predicted action outcome holds up in the environment the model is meant to represent.
 
----
-
 [^longwm]: WBench-Long reports spatial-temporal consistency falling from 82.52% at 2 minutes to 19.39% at 10 minutes during long-horizon exploration.
 [^aliasing]: WorldState-Bench pairs identical initial observations with different hidden backend states (32% paired compliance for prompted video models vs. 64% with structured conditioning vs. 92% with explicit execution); see also The Flip Test and StateAliasBench.
 [^gentosim]: Wang et al., *From Video Generators to World Simulators* (GenToSim audit of 163 implementations).

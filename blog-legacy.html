@@ -5,8 +5,9 @@ permalink: /blog.html
 <html lang="en">
   <head>
     <meta charset="UTF-8">
-    <meta http-equiv="refresh" content="0; url=/blog/">
-    <link rel="canonical" href="/blog/">
+    <meta http-equiv="refresh" content="0; url={{ '/blog/' | relative_url }}">
+    <link rel="canonical" href="{{ '/blog/' | absolute_url }}">
+    <meta name="robots" content="noindex, follow">
     <title>Blog</title>
   </head>
   <body>
