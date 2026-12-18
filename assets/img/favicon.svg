@@ -1,12 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
-    .bg { fill: #242422; }
-    .fg { fill: #fafaf8; }
+    .s { stroke: #1f1f1d; fill: none; }
+    .f { fill: #1f1f1d; }
     @media (prefers-color-scheme: dark) {
-      .bg { fill: #f2f2ee; }
-      .fg { fill: #181817; }
+      .s { stroke: #f2f2ee; }
+      .f { fill: #f2f2ee; }
     }
   </style>
-  <rect class="bg" width="64" height="64" rx="12"/>
-  <text class="fg" x="32" y="42.5" text-anchor="middle" font-family="Iowan Old Style, Georgia, 'Times New Roman', serif" font-size="29" font-weight="600" letter-spacing="-0.5">YD</text>
+  <circle class="s" cx="32" cy="32" r="24" stroke-width="5"/>
+  <ellipse class="s" cx="32" cy="32" rx="11" ry="24" stroke-width="4.5"/>
+  <line class="s" x1="8" y1="32" x2="56" y2="32" stroke-width="4.5"/>
+  <circle class="f" cx="32" cy="32" r="5"/>
 </svg>
