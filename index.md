@@ -39,6 +39,24 @@ I am currently working on **world models** and **accelerating generative models*
 
 {% include publications.md %}
 
+{% if site.posts.size > 0 %}
+## Writing
+
+<div class="timeline-list">
+  {% for post in site.posts limit:3 %}
+  <div class="timeline-item">
+    <div>
+      <strong><a href="{{ post.url | relative_url }}">{{ post.title }}</a></strong>
+      {% if post.subtitle %}<div class="timeline-note">{{ post.subtitle }}</div>{% endif %}
+    </div>
+    <div class="timeline-meta">
+      <span>{{ post.date | date: "%Y.%m" }}</span>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
 ## Experience
 
 <div class="timeline-list">

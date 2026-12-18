@@ -1,0 +1,25 @@
+---
+layout: null
+permalink: /llms-full.txt
+---
+# {{ site.title }} — Full Writing & Research Index
+
+> {{ site.description }}
+> Homepage: {{ "/" | absolute_url }}
+> Writing Index: {{ "/blog/" | absolute_url }}
+> Summary Index: {{ "/llms.txt" | absolute_url }}
+
+---
+{% for post in site.posts %}
+## {{ post.title }}
+
+- URL: {{ post.url | absolute_url }}
+- Date: {{ post.date | date: "%Y-%m-%d" }}
+- Author: {% if post.authors.first %}{{ post.authors | join: ", " }}{% else %}{{ post.authors | default: post.author | default: site.title }}{% endif %}
+{% if post.tags.size > 0 %}- Tags: {{ post.tags | join: ", " }}
+{% endif %}{% if post.subtitle %}- Subtitle: {{ post.subtitle }}
+{% endif %}
+{{ post.content | strip_html | strip }}
+
+---
+{% endfor %}

@@ -1,0 +1,32 @@
+---
+layout: null
+permalink: /feed.xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <title>{{ site.title | xml_escape }} — Writing</title>
+  <subtitle>{{ site.description | xml_escape }}</subtitle>
+  <link href="{{ '/feed.xml' | absolute_url }}" rel="self" type="application/atom+xml"/>
+  <link href="{{ '/blog/' | absolute_url }}" rel="alternate" type="text/html"/>
+  <id>{{ '/blog/' | absolute_url }}</id>
+  <updated>{% if site.posts.first %}{{ site.posts.first.date | date_to_xmlschema }}{% else %}{{ site.time | date_to_xmlschema }}{% endif %}</updated>
+  <author>
+    <name>{{ site.title | xml_escape }}</name>
+    <uri>{{ '/' | absolute_url }}</uri>
+  </author>
+{% for post in site.posts limit:20 %}
+  <entry>
+    <title>{{ post.title | xml_escape }}</title>
+    <link href="{{ post.url | absolute_url }}" rel="alternate" type="text/html"/>
+    <id>{{ post.url | absolute_url }}</id>
+    <published>{{ post.date | date_to_xmlschema }}</published>
+    <updated>{{ post.last_modified_at | default: post.date | date_to_xmlschema }}</updated>
+    <author>
+      <name>{% if post.authors.first %}{{ post.authors | join: ", " | xml_escape }}{% else %}{{ post.authors | default: post.author | default: site.title | xml_escape }}{% endif %}</name>
+    </author>
+    {% for tag in post.tags %}<category term="{{ tag | xml_escape }}"/>
+    {% endfor %}<summary>{{ post.description | default: post.subtitle | default: post.excerpt | strip_html | strip_newlines | xml_escape }}</summary>
+    <content type="html">{{ post.content | xml_escape }}</content>
+  </entry>
+{% endfor %}
+</feed>
