@@ -1066,10 +1066,12 @@ body.academic-home .site-shell {
 
 .home-post {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 260px;
   gap: 24px;
   align-items: center;
-  padding: 16px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 18px 20px;
   background: transparent;
   border: 1px solid var(--post-rule);
   border-radius: 12px;
@@ -1080,7 +1082,6 @@ body.academic-home .site-shell {
 
 .home-post.no-cover {
   grid-template-columns: 1fr;
-  padding: 18px 20px;
 }
 
 .home-post:hover,
@@ -1144,10 +1145,6 @@ body.academic-home .site-shell {
   .home-post {
     grid-template-columns: 1fr;
     gap: 14px;
-    padding: 14px;
-  }
-
-  .home-post.no-cover {
     padding: 16px;
   }
 }

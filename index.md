@@ -36,7 +36,7 @@ I am currently working on **multimodal understanding and generation**.
 </div>
 
 {% if site.posts.size > 0 %}
-<section class="home-blog-section" id="blog">
+<div class="home-blog-section" id="blog">
   <div class="home-section-header">
     <h2>Blog</h2>
     <a class="home-section-more" href="{{ '/blog/' | relative_url }}">All posts →</a>
@@ -48,9 +48,6 @@ I am currently working on **multimodal understanding and generation**.
     {% assign read_minutes = post_words | plus: 219 | divided_by: 220 %}
     {% if read_minutes < 1 %}{% assign read_minutes = 1 %}{% endif %}
     <a class="home-post{% unless post.cover %} no-cover{% endunless %}" href="{{ post.url | relative_url }}">
-      {% if post.cover %}
-      <img class="home-post-cover" src="{{ post.cover | relative_url }}" alt="{{ post.cover_alt | default: post.title | escape }}" loading="lazy" decoding="async">
-      {% endif %}
       <div class="home-post-body">
         <span class="home-post-date"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%B %-d, %Y" }}</time> · {{ read_minutes }} min read</span>
         <h3>{{ post.title }}</h3>
@@ -59,10 +56,13 @@ I am currently working on **multimodal understanding and generation**.
         {% endif %}
         <span class="home-post-more">Read the post →</span>
       </div>
+      {% if post.cover %}
+      <img class="home-post-cover" src="{{ post.cover | relative_url }}" alt="{{ post.cover_alt | default: post.title | escape }}" loading="lazy" decoding="async">
+      {% endif %}
     </a>
     {% endfor %}
   </div>
-</section>
+</div>
 {% endif %}
 
 {% include publications.md %}
