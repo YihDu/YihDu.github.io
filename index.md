@@ -52,10 +52,6 @@ I am currently working on **multimodal understanding and generation**.
     <div class="home-blog-body">
       <div class="home-blog-meta">
         <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
-        {% if post.tags and post.tags.size > 0 %}
-        <span aria-hidden="true">·</span>
-        <span class="home-blog-tags">{{ post.tags | join: " / " }}</span>
-        {% endif %}
       </div>
       <div class="home-blog-title">{{ post.title }}</div>
       {% if post.subtitle or post.description %}

@@ -8,9 +8,6 @@ tags:
   - Interpretability
   - Multimodal
 lang: en
-cover: /assets/img/blog/mechanistic-multimodal-alignment/sae-crosscoder-overview.png
-cover_alt: "Two mechanistic microscopes for multimodal models: layer-wise vision-to-language probing with text-only SAEs (depth axis) and cross-checkpoint feature tracking with sparse crosscoders (time axis)."
-cover_caption: "Two complementary lenses from mechanistic interpretability: probing where visual tokens enter language feature space across transformer depth, and tracking when interpretable features emerge and stabilize across training checkpoints."
 math: true
 cite: true
 ---
@@ -96,11 +93,6 @@ Evaluating cross-modal alignment with a text-only SAE requires passing three inc
 
 3. **Feature Description Alignment — the semantic accuracy check.**  
    Even a sparse reconstruction could fire the *wrong* concepts. For each image and layer, the top-3 most strongly activated text-SAE features are mapped to their pre-computed natural-language descriptions, and a judge model scores whether those descriptions match visual concepts actually present in the image.
-
-<figure>
-  <img src="{{ '/assets/img/blog/mechanistic-multimodal-alignment/alignment-diagnostic-ladder.png' | relative_url }}" alt="Four-stage diagnostic ladder for mechanistic multimodal alignment: reconstruction error, sparsity check, feature description match, and causal verification via steering or RelIE.">
-  <figcaption><strong>From geometric fluency to causal grounding.</strong> Each stage eliminates a false positive from the previous check: low MSE can hide dense brute-force fitting, sparse codes can fire semantically wrong features, and even accurate residual-stream concepts may remain causally unused during decoding.</figcaption>
-</figure>
 
 ### Early Misalignment and Mid-to-Late Convergence
 
