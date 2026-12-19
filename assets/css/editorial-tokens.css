@@ -215,6 +215,7 @@ body.editorial-site {
 .tm-nav a {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   font-family: var(--font-sans);
   font-size: 15px;
   font-weight: 400;
@@ -223,6 +224,14 @@ body.editorial-site {
   color: var(--fg1);
   text-decoration: none;
   text-underline-offset: 3px;
+}
+
+.tm-nav-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  fill: currentColor;
+  opacity: .75;
 }
 
 .tm-nav a:hover {

@@ -981,7 +981,9 @@ body.academic-home .site-shell {
   border-radius: 0;
 }
 .academic-contact { text-align: center; overflow-wrap: anywhere; }
-.academic-contact nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; }
+.academic-contact nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 8px; margin-top: 4px; }
+.academic-contact nav a { display: inline-flex; align-items: center; gap: 5px; }
+.academic-contact .nav-icon { width: 0.95em; height: 0.95em; flex-shrink: 0; fill: currentColor; }
 .academic-home .home-page > h2 { margin: 34px 0 18px; font-size: 25px; }
 .academic-home .home-page > .academic-intro + h2 { margin-top: 0; }
 .academic-home .publication-note { font-size: 17px; margin-bottom: 20px; }
