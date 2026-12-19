@@ -95,8 +95,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-  <link rel="stylesheet" href="{{ "/assets/css/editorial-tokens.css" | relative_url }}">
-  <link rel="stylesheet" href="{{ "/assets/css/blog-site.css" | relative_url }}">
+  <link rel="stylesheet" href="{{ "/assets/css/editorial-tokens.css" | relative_url }}?v={{ site.time | date: '%s' }}">
+  <link rel="stylesheet" href="{{ "/assets/css/blog-site.css" | relative_url }}?v={{ site.time | date: '%s' }}">
   {% unless page.is_blog_index %}{% if page.math != false %}
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
   {% endif %}{% endunless %}
@@ -111,8 +111,8 @@
         <a href="{{ "/" | relative_url }}">{{ site.title | upcase }}</a>
       </div>
       <nav class="tm-nav" aria-label="Primary navigation">
-        <a href="{{ "/blog/" | relative_url }}"{% if page.nav == 'blog' %} aria-current="page"{% endif %}><svg class="tm-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 19.5v-15Zm2.5-.5a.5.5 0 0 0-.5.5v13.26c.16-.03.33-.05.5-.05H18V4H6.5Zm0 15.7a.8.8 0 0 0 0 1.6H18v-1.6H6.5ZM8.5 7.5h7v1.5h-7V7.5Zm0 3.5h7v1.5h-7V11Zm0 3.5h4.5V16H8.5v-1.5Z"/></svg>Blog</a>
-        <a href="{{ "/" | relative_url }}"><svg class="tm-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-3.87 0-7.5 1.94-7.5 4.75V20h15v-1.25C19.5 15.94 15.87 14 12 14Z"/></svg>About</a>
+        <a href="{{ "/blog/" | relative_url }}"{% if page.nav == 'blog' %} aria-current="page"{% endif %}><svg class="tm-nav-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18.5a1.5 1.5 0 0 1-1.5 1.5H6.5A2.5 2.5 0 0 1 4 19.5v-15Zm2.5-.5a.5.5 0 0 0-.5.5v13.26c.16-.03.33-.05.5-.05H18V4H6.5Zm0 15.7a.8.8 0 0 0 0 1.6H18v-1.6H6.5ZM8.5 7.5h7v1.5h-7V7.5Zm0 3.5h7v1.5h-7V11Zm0 3.5h4.5V16H8.5v-1.5Z"/></svg>Blog</a>
+        <a href="{{ "/" | relative_url }}"><svg class="tm-nav-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0-4.5-4.5A4.5 4.5 0 0 0 12 12Zm0 2c-3.87 0-7.5 1.94-7.5 4.75V20h15v-1.25C19.5 15.94 15.87 14 12 14Z"/></svg>About</a>
         <button class="theme-toggle" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" hidden><span aria-hidden="true">◐</span></button>
       </nav>
     </header>
