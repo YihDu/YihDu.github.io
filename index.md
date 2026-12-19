@@ -35,25 +35,39 @@ I am currently working on **multimodal understanding and generation**.
 </div>
 </div>
 
-{% include publications.md %}
-
 {% if site.posts.size > 0 %}
-## Blog
+<div class="home-section-header">
+  <h2 id="blog">Blog</h2>
+  <a class="home-section-more" href="{{ '/blog/' | relative_url }}">All posts →</a>
+</div>
 
-<div class="timeline-list">
+<div class="home-blog-list">
   {% for post in site.posts limit:3 %}
-  <div class="timeline-item">
-    <div>
-      <strong><a href="{{ post.url | relative_url }}">{{ post.title }}</a></strong>
-      {% if post.subtitle %}<div class="timeline-note">{{ post.subtitle }}</div>{% endif %}
+  <a class="home-blog-card{% unless post.cover %} no-cover{% endunless %}" href="{{ post.url | relative_url }}">
+    {% if post.cover %}
+    <div class="home-blog-thumb">
+      <img src="{{ post.cover | relative_url }}" alt="{{ post.cover_alt | default: post.title | escape }}" loading="lazy" decoding="async">
     </div>
-    <div class="timeline-meta">
-      <span>{{ post.date | date: "%Y.%m" }}</span>
+    {% endif %}
+    <div class="home-blog-body">
+      <div class="home-blog-meta">
+        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
+        {% if post.tags and post.tags.size > 0 %}
+        <span aria-hidden="true">·</span>
+        <span class="home-blog-tags">{{ post.tags | join: " / " }}</span>
+        {% endif %}
+      </div>
+      <div class="home-blog-title">{{ post.title }}</div>
+      {% if post.subtitle or post.description %}
+      <p class="home-blog-excerpt">{{ post.subtitle | default: post.description }}</p>
+      {% endif %}
     </div>
-  </div>
+  </a>
   {% endfor %}
 </div>
 {% endif %}
+
+{% include publications.md %}
 
 ## Experience
 
