@@ -36,31 +36,33 @@ I am currently working on **multimodal understanding and generation**.
 </div>
 
 {% if site.posts.size > 0 %}
-<div class="home-section-header">
-  <h2 id="blog">Blog</h2>
-  <a class="home-section-more" href="{{ '/blog/' | relative_url }}">All posts →</a>
-</div>
+<section class="home-blog-section" id="blog">
+  <div class="home-section-header">
+    <h2>Blog</h2>
+    <a class="home-section-more" href="{{ '/blog/' | relative_url }}">All posts →</a>
+  </div>
 
-<div class="home-blog-list">
-  {% for post in site.posts limit:3 %}
-  <a class="home-blog-card{% unless post.cover %} no-cover{% endunless %}" href="{{ post.url | relative_url }}">
-    {% if post.cover %}
-    <div class="home-blog-thumb">
-      <img src="{{ post.cover | relative_url }}" alt="{{ post.cover_alt | default: post.title | escape }}" loading="lazy" decoding="async">
-    </div>
-    {% endif %}
-    <div class="home-blog-body">
-      <div class="home-blog-meta">
-        <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%b %-d, %Y" }}</time>
-      </div>
-      <div class="home-blog-title">{{ post.title }}</div>
-      {% if post.subtitle or post.description %}
-      <p class="home-blog-excerpt">{{ post.subtitle | default: post.description }}</p>
+  <div class="home-blog-list">
+    {% for post in site.posts limit:3 %}
+    {% assign post_words = post.content | strip_html | number_of_words %}
+    {% assign read_minutes = post_words | plus: 219 | divided_by: 220 %}
+    {% if read_minutes < 1 %}{% assign read_minutes = 1 %}{% endif %}
+    <a class="home-post{% unless post.cover %} no-cover{% endunless %}" href="{{ post.url | relative_url }}">
+      {% if post.cover %}
+      <img class="home-post-cover" src="{{ post.cover | relative_url }}" alt="{{ post.cover_alt | default: post.title | escape }}" loading="lazy" decoding="async">
       {% endif %}
-    </div>
-  </a>
-  {% endfor %}
-</div>
+      <div class="home-post-body">
+        <span class="home-post-date"><time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: "%B %-d, %Y" }}</time> · {{ read_minutes }} min read</span>
+        <h3>{{ post.title }}</h3>
+        {% if post.subtitle or post.description %}
+        <p>{{ post.subtitle | default: post.description }}</p>
+        {% endif %}
+        <span class="home-post-more">Read the post →</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
 {% endif %}
 
 {% include publications.md %}
