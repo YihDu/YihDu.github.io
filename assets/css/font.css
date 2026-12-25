@@ -1,0 +1,31 @@
+/* Crimson Text, SIL Open Font License; see ../fonts/crimson-text/OFL.txt. */
+@font-face {
+  font-family: "Crimson Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/crimson-text/regular.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Crimson Text";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("../fonts/crimson-text/semibold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Crimson Text";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/crimson-text/italic.woff2") format("woff2");
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font: 17px/normal "Crimson Text", Georgia, serif;
+  font-weight: 400;
+}

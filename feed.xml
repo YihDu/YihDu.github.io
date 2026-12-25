@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+  <title>Yihang Du — Blog</title>
+  <subtitle>Personal website of Yihang Du, a first-year PhD student at CUHK-Shenzhen working on multimodal understanding and generation.</subtitle>
+  <link href="https://yihdu.github.io/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://yihdu.github.io/blog/" rel="alternate" type="text/html"/>
+  <id>https://yihdu.github.io/blog/</id>
+  <updated>2026-12-17T00:00:00+08:00</updated>
+  <author>
+    <name>Yihang Du</name>
+    <uri>https://yihdu.github.io/</uri>
+  </author>
+
+  <entry>
+    <title>Toward Programmable World Models</title>
+    <link href="https://yihdu.github.io/blog/2026/12/17/toward-programmable-world-models/" rel="alternate" type="text/html"/>
+    <id>https://yihdu.github.io/blog/2026/12/17/toward-programmable-world-models/</id>
+    <published>2026-12-17T00:00:00+08:00</published>
+    <updated>2026-12-17T00:00:00+08:00</updated>
+    <author>
+      <name>Yihang Du</name>
+    </author>
+    <category term="World Models"/>
+    <category term="Survey"/>
+    <summary>Research notes from our survey on programmable world models: persistent state, the rendering scaffolding paradox, fault-attributable evaluation, and open questions for next-generation world models.</summary>
+    <content type="html">&lt;p&gt;Rapid progress in video generation is gradually turning passive clip generators into interactive visual worlds that respond continuously to actions. As agent research shifts from static data toward learning through interaction, it is tempting to treat these interactive video models as ready-made simulators for planning and training.&lt;/p&gt;
+
+&lt;p&gt;Yet plausible video alone is not a reliable simulator. Consider an agent that locks a door, turns away, and looks back. The door looks identical to how it looked before, yet pulling it should now fail. Nothing in the pixels records the lock; the model has to store that fact outside the frame and consult it when the agent acts.&lt;/p&gt;
+
+&lt;div class=&quot;callout&quot;&gt;
+  &lt;span class=&quot;callout-title&quot;&gt;Context&lt;/span&gt;
+  &lt;p&gt;This note distills the main thesis and design reflections from our survey, &lt;em&gt;Toward Programmable World Models: State, Dynamics, and Rendering Beyond Video Generation&lt;/em&gt; (&lt;a href=&quot;https://freedomintelligence.github.io/Awesome-Code-World-Model/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Project Page&lt;/a&gt; · &lt;a href=&quot;https://github.com/FreedomIntelligence/Awesome-Code-World-Model&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Curated Paper List&lt;/a&gt;).&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;h2 id=&quot;why-implicit-pixels-break-down&quot;&gt;Why Implicit Pixels Break Down&lt;/h2&gt;
+
+&lt;p&gt;When a video model operates alone, one backbone has to remember past events, predict the effects of actions, and render every pixel. Evaluations reveal three recurring failures under this setup:&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li&gt;&lt;strong&gt;Revisit drift:&lt;/strong&gt; geometry and appearance gradually warp when the camera returns to an earlier place, with long-horizon consistency on benchmarks such as WBench-Long falling from 82.52% at two minutes to 19.39% after ten minutes.&lt;sup id=&quot;fnref:longwm&quot;&gt;&lt;a href=&quot;#fn:longwm&quot; class=&quot;footnote&quot;&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Stalled off-screen evolution:&lt;/strong&gt; occluded objects and off-screen processes stop advancing consistently once they leave the field of view—illustrated in the rolling-boulder test at the top of this post, where the same fixed-reach push hits a stationary boulder but falls short of one that kept rolling off screen.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Hidden-state aliasing and opacity:&lt;/strong&gt; models miss sharp physical thresholds and predict identical outcomes for visually identical frames whose hidden states differ.&lt;sup id=&quot;fnref:aliasing&quot;&gt;&lt;a href=&quot;#fn:aliasing&quot; class=&quot;footnote&quot;&gt;2&lt;/a&gt;&lt;/sup&gt; Worse, failures are rarely inspectable: in an audit of 163 world-model implementations, only six let users query physical parameters or inspect objects other than the controlled agent at runtime.&lt;sup id=&quot;fnref:gentosim&quot;&gt;&lt;a href=&quot;#fn:gentosim&quot; class=&quot;footnote&quot;&gt;3&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;p&gt;Two major lines of work try to close these gaps while keeping the world implicit. &lt;em&gt;View-memory and panoramic video models&lt;/em&gt; retrieve earlier views or camera-indexed geometry so revisited rooms look consistent—but remembering how a room looked does not establish what happened in it while the camera was away. &lt;em&gt;Latent world models&lt;/em&gt; (such as DreamerV3 and V-JEPA 2-AC) instead predict compact learned features and plan in feature space; this avoids spending capacity on unpredictable pixels, yet jointly trained encoders and predictors can still learn shortcut features that ignore physically decisive changes, and they expose no direct way to edit an entity or insert a rule.&lt;/p&gt;
+
+&lt;h2 id=&quot;an-emerging-early-route-programmable-world-models&quot;&gt;An Emerging Early Route: Programmable World Models&lt;/h2&gt;
+
+&lt;p&gt;In response, a fast-growing line of work keeps key world state or executable rules explicit at runtime while delegating visual synthesis to a generative renderer. We survey this family as &lt;strong&gt;programmable world models&lt;/strong&gt;. Unlike offline code-to-video pipelines whose output is a finished clip, a programmable world model keeps an explicit state across steps that later actions read, update, and in some systems directly edit.&lt;/p&gt;
+
+&lt;p&gt;Comparing programmable systems against implicit and latent ones gives four complementary model families:&lt;/p&gt;
+
+&lt;table&gt;
+  &lt;thead&gt;
+    &lt;tr&gt;
+      &lt;th&gt;Model Family&lt;/th&gt;
+      &lt;th&gt;What Persists&lt;/th&gt;
+      &lt;th&gt;How State Updates&lt;/th&gt;
+      &lt;th&gt;Primary Bottleneck&lt;/th&gt;
+    &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Implicit Video&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Frame history, KV caches, view banks&lt;/td&gt;
+      &lt;td&gt;Implicit in video backbone&lt;/td&gt;
+      &lt;td&gt;Off-screen evolution &amp;amp; revisit drift&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Latent&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Compact learned features&lt;/td&gt;
+      &lt;td&gt;Learned latent predictor&lt;/td&gt;
+      &lt;td&gt;Opaque state; shortcut features&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Explicit-State Learned&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Shared 3D/4D or typed entity records&lt;/td&gt;
+      &lt;td&gt;Learned dynamics over explicit state&lt;/td&gt;
+      &lt;td&gt;Transition error &amp;amp; schema coverage&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Program-Backed&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Entity tables, rule graphs, 3D proxies&lt;/td&gt;
+      &lt;td&gt;Executable code or physics engine&lt;/td&gt;
+      &lt;td&gt;Authoring brittleness &amp;amp; proxy leakage&lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+
+&lt;p&gt;Programmable world models make up the last two rows: &lt;em&gt;program-backed world models&lt;/em&gt; (including Code World Models and engine-backed hybrids) execute state transitions in code or a physics engine and pass structural cues to a conditional video model, while &lt;em&gt;explicit-state learned simulators&lt;/em&gt; (such as PlayGen2, MASS, and Agora-2) learn how stored object or scene records evolve independently of the camera.&lt;/p&gt;
+
+&lt;p&gt;To analyze all four families in one vocabulary, we separate per-step execution from slower rule changes via &lt;strong&gt;fast and slow update loops&lt;/strong&gt;:&lt;/p&gt;
+
+&lt;div class=&quot;language-python highlighter-rouge&quot;&gt;&lt;div class=&quot;highlight&quot;&gt;&lt;pre class=&quot;highlight&quot;&gt;&lt;code&gt;&lt;span class=&quot;c1&quot;&gt;# Fast loop (runs at every interaction step t)
+&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;s_tilde&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;F_k&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;s_t&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;a_t&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;                  &lt;span class=&quot;c1&quot;&gt;# 1. dynamics proposes provisional state
+&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;c_next&lt;/span&gt;  &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;Pi&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;s_tilde&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;v_next&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;            &lt;span class=&quot;c1&quot;&gt;# 2. compile camera-specific cues
+&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;o_next&lt;/span&gt;  &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;R_theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;c_next&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;h_t&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;r_t&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;      &lt;span class=&quot;c1&quot;&gt;# 3. neural renderer draws frame
+&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;s_next&lt;/span&gt;  &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;Gamma&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;s_tilde&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;Phi&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;o_next&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;),&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;F_k&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;  &lt;span class=&quot;c1&quot;&gt;# 4. writeback gate commits state
+&lt;/span&gt;
+&lt;span class=&quot;c1&quot;&gt;# Slow loop (event-driven, increments rule version k -&amp;gt; k + 1)
+&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;F_next&lt;/span&gt;  &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;M&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;F_k&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;history&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;,&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;external_evidence_or_edit&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;
+
+&lt;p&gt;Splitting the loop makes an otherwise fuzzy problem concrete. Suppose the stored state records &lt;code class=&quot;highlighter-rouge&quot;&gt;door.locked = true&lt;/code&gt; and &lt;code class=&quot;highlighter-rouge&quot;&gt;items = []&lt;/code&gt;, while the renderer casually draws a brass key on a nearby table. If a key appears out of nowhere, the &lt;strong&gt;fast loop’s writeback gate $\Gamma$&lt;/strong&gt; decides whether that key enters &lt;code class=&quot;highlighter-rouge&quot;&gt;s_next&lt;/code&gt; or remains visual-only. If pulling a locked door keeps succeeding despite the lock, the &lt;strong&gt;slow loop $\mathcal{M}$&lt;/strong&gt; must revise the rule $F_k \to F_{k+1}$ itself.&lt;/p&gt;
+
+&lt;h2 id=&quot;where-hybrid-designs-actually-break&quot;&gt;Where Hybrid Designs Actually Break&lt;/h2&gt;
+
+&lt;p&gt;Adding an explicit backend does not give you a clean simulator for free. Two bottlenecks stand out once you look closely at current implementations.&lt;/p&gt;
+
+&lt;h3 id=&quot;the-scaffolding-paradox-in-rendering&quot;&gt;The Scaffolding Paradox in Rendering&lt;/h3&gt;
+
+&lt;p&gt;To steer a generative renderer $R_\theta$ from explicit state $\tilde{s}_{t+1}$, a condition compiler $\Pi$ must project state into camera-aligned cues $c_{t+1}$—anything from sparse 3D bounding boxes to dense untextured meshes and G-buffers. Intuitively, denser cues should always help. In practice, they expose a sharp tension.&lt;/p&gt;
+
+&lt;figure&gt;
+  &lt;img src=&quot;/assets/img/blog/programmable-world-models/scaffolding-paradox.png&quot; alt=&quot;The Scaffolding Paradox: sparse boxes allow video priors to override dynamics while dense flat-RGB surfaces leak synthetic shading into the final video.&quot; /&gt;
+  &lt;figcaption&gt;&lt;strong&gt;The Scaffolding Paradox.&lt;/strong&gt; Sparse proxies let video priors hallucinate actions that never happened in the simulator, whereas dense flat-RGB renders leak synthetic color and matte shading into the generated video. Decoupling geometry from appearance cues mitigates—but does not yet eliminate—this trade-off across deformable and fluid physics.&lt;/figcaption&gt;
+&lt;/figure&gt;
+
+&lt;p&gt;When conditioning is too sparse (boxes or coarse layouts), the video backbone can override the simulator: in SimPWM, freezing a rigid object while a robot arm replays a recorded lift still causes video backbones to hallucinate a successful pickup.&lt;sup id=&quot;fnref:simpwm&quot;&gt;&lt;a href=&quot;#fn:simpwm&quot; class=&quot;footnote&quot;&gt;4&lt;/a&gt;&lt;/sup&gt; When conditioning is made dense with flat-shaded RGB renders, adherence improves—but synthetic proxy colors and plastic shading leak directly into the output (up to 64.17% source-color leakage under conflicting appearance prompts in WorldDraft).&lt;sup id=&quot;fnref:worlddraft&quot;&gt;&lt;a href=&quot;#fn:worlddraft&quot; class=&quot;footnote&quot;&gt;5&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;h3 id=&quot;writeback-and-live-rule-revision&quot;&gt;Writeback and Live Rule Revision&lt;/h3&gt;
+
+&lt;p&gt;A second gap sits on the return path from frames and edits back to rules. Most program-backed systems still run open-loop ($\Gamma$ simply passes $\tilde{s}_{t+1}$ through), so details invented by the renderer never become interactive. Conversely, admitting extracted visual details $\Phi(o_{t+1})$ without physical verification turns rendering hallucinations into permanent world bugs.&lt;/p&gt;
+
+&lt;p&gt;Even when a coding agent edits rules directly via $\mathcal{M}$, current editing remains fragile: 3DCodeEdit drops from 82.9% accuracy on single-parameter tweaks to 24.6% on structural edits, and IGMBench reports below-50% joint visual consistency for newly added assets.&lt;sup id=&quot;fnref:editing&quot;&gt;&lt;a href=&quot;#fn:editing&quot; class=&quot;footnote&quot;&gt;6&lt;/a&gt;&lt;/sup&gt; Keeping edits local, validating hot-swapped rules, and preserving consistency across save/load boundaries remain largely unsolved.&lt;/p&gt;
+
+&lt;h2 id=&quot;evaluating-worlds-beyond-pixels&quot;&gt;Evaluating Worlds Beyond Pixels&lt;/h2&gt;
+
+&lt;p&gt;If you only score generated pixels $o_{1:T}$, you cannot tell whether an error came from wrong state $s_t$, broken dynamics $F_k$, dropped conditioning cues $\Pi$, renderer hallucination $R_\theta$, corrupted writeback $\Gamma$, or the judge itself.&lt;/p&gt;
+
+&lt;p&gt;Empirical diagnostics confirm how severe this blind spot is. In Bakshi’s interactive web-world WorldBench, VLM screenshot judges and LLM code judges disagree on roughly 32% of required checks.&lt;sup id=&quot;fnref:worldbench&quot;&gt;&lt;a href=&quot;#fn:worldbench&quot; class=&quot;footnote&quot;&gt;7&lt;/a&gt;&lt;/sup&gt; In WorldState-Bench, pairing identical opening frames with different hidden backend states yields only 32% paired rule compliance for prompted video models, rising to 64% with structured conditioning and 92% under explicit deterministic execution.&lt;sup id=&quot;fnref:aliasing:1&quot;&gt;&lt;a href=&quot;#fn:aliasing&quot; class=&quot;footnote&quot;&gt;2&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;figure&gt;
+  &lt;img src=&quot;/assets/img/blog/programmable-world-models/benchmark-coverage.png&quot; alt=&quot;Benchmark coverage across three evidence channels and a missed-grasp false-pickup fault-attribution walkthrough.&quot; /&gt;
+  &lt;figcaption&gt;&lt;strong&gt;Evidence channels and layer-level fault attribution.&lt;/strong&gt; (a) Existing suites cluster heavily in pixel readouts $o_t$, leaving live writeback $\Gamma$ and matched closed-loop policy evaluation sparsely covered. (b) When a missed grasp still renders as a pickup, isolating whether $s_t$, $R_\theta$, $\Gamma$, or policy ranking $\pi$ failed requires probing each boundary directly.&lt;/figcaption&gt;
+&lt;/figure&gt;
+
+&lt;p&gt;This leads to a simple &lt;strong&gt;fault-attribution rule&lt;/strong&gt;: when two layers can produce the same observed record, report only their combined score; blame a single layer only after inspecting its boundary directly or holding its upstream inputs fixed.&lt;/p&gt;
+
+&lt;p&gt;It also clarifies how to compare across model families without comparing apples to oranges. A decoder-free latent planner has no pixel quality metric, a closed platform hides its state trace, and a program-backed simulator may receive privileged rules an implicit video model never saw. Fair cross-family benchmarks therefore start from a shared task, observation interface, action budget, and external reference—and explicitly mark missing internal readouts as &lt;em&gt;inapplicable&lt;/em&gt;, &lt;em&gt;inaccessible&lt;/em&gt;, or &lt;em&gt;unreported&lt;/em&gt;.&lt;/p&gt;
+
+&lt;h2 id=&quot;guiding-the-next-generation&quot;&gt;Guiding the Next Generation&lt;/h2&gt;
+
+&lt;p&gt;Programmable world models are best viewed as &lt;strong&gt;an early architectural route rather than a settled endpoint&lt;/strong&gt;. Game engines have always maintained explicit state and rules, yet they rely on hand-authored assets and logic—and Sutton’s Bitter Lesson reminds us that hand-crafted structure rarely beats methods that scale with computation.&lt;sup id=&quot;fnref:bitter&quot;&gt;&lt;a href=&quot;#fn:bitter&quot; class=&quot;footnote&quot;&gt;8&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;p&gt;Systematically organizing and reflecting on this early route alongside implicit video and latent models sharpens two enduring questions for the next generation of world models:&lt;/p&gt;
+
+&lt;ol&gt;
+  &lt;li&gt;&lt;strong&gt;What must remain explicit at runtime?&lt;/strong&gt; Will durable simulators keep an addressable 3D/4D or entity state alongside learned dynamics at inference time, or will simulator-enforced physical structure be distilled into neural weights during training and dropped at deployment? Answering this requires matched-budget comparisons on real decision tasks, not just visual rollouts.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;How can agents and world models evolve together?&lt;/strong&gt; Self-revising prototypes are beginning to patch rules or calibrate physical parameters from errors, yet an agent searching over policies will happily exploit any flaw in an uncalibrated simulator. Closing the loop safely demands external verification—separating self-consistent hallucination from predictions that actually hold up in reality.&lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;p&gt;Across every architecture we surveyed, the decisive test remains the same: whether a predicted action outcome holds up in the environment the model is meant to represent.&lt;/p&gt;
+
+&lt;div class=&quot;footnotes&quot;&gt;
+  &lt;ol&gt;
+    &lt;li id=&quot;fn:longwm&quot;&gt;
+      &lt;p&gt;WBench-Long reports spatial-temporal consistency falling from 82.52% at 2 minutes to 19.39% at 10 minutes during long-horizon exploration. &lt;a href=&quot;#fnref:longwm&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:aliasing&quot;&gt;
+      &lt;p&gt;WorldState-Bench pairs identical initial observations with different hidden backend states (32% paired compliance for prompted video models vs. 64% with structured conditioning vs. 92% with explicit execution); see also The Flip Test and StateAliasBench. &lt;a href=&quot;#fnref:aliasing&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt; &lt;a href=&quot;#fnref:aliasing:1&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;sup&gt;2&lt;/sup&gt;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:gentosim&quot;&gt;
+      &lt;p&gt;Wang et al., &lt;em&gt;From Video Generators to World Simulators&lt;/em&gt; (GenToSim audit of 163 implementations). &lt;a href=&quot;#fnref:gentosim&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:simpwm&quot;&gt;
+      &lt;p&gt;SimPWM freezes a simulated rigid object while an arm replays a recorded lift, showing video renderers hallucinating motion despite unchanged simulator state. &lt;a href=&quot;#fnref:simpwm&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:worlddraft&quot;&gt;
+      &lt;p&gt;WorldDraft evaluates 432 paired 4D trajectory drafts across representation densities, exposing the adherence vs. source-color leakage trade-off (up to 64.17% leakage under conflicting appearance). &lt;a href=&quot;#fnref:worlddraft&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:editing&quot;&gt;
+      &lt;p&gt;3DCodeEdit (82.9% single-parameter vs. 24.6% structural edits) and IGMBench (110 Minecraft/Terraria modding tasks, &amp;lt;50% joint visual consistency for added assets). &lt;a href=&quot;#fnref:editing&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:worldbench&quot;&gt;
+      &lt;p&gt;Bakshi’s interactive web-world WorldBench compares single-channel VLM screenshot judges against LLM code judges across required behavioral checks. &lt;a href=&quot;#fnref:worldbench&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:bitter&quot;&gt;
+      &lt;p&gt;Rich Sutton, &lt;a href=&quot;http://www.incompleteideas.net/IncIdeas/BitterLesson.html&quot;&gt;&lt;em&gt;The Bitter Lesson&lt;/em&gt;&lt;/a&gt; (2019). &lt;a href=&quot;#fnref:bitter&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+  &lt;/ol&gt;
+&lt;/div&gt;
+</content>
+  </entry>
+
+  <entry>
+    <title>Reading Multimodal Alignment Through Mechanistic Interpretability</title>
+    <link href="https://yihdu.github.io/blog/2026/01/07/mechanistic-interpretability-multimodal-alignment/" rel="alternate" type="text/html"/>
+    <id>https://yihdu.github.io/blog/2026/01/07/mechanistic-interpretability-multimodal-alignment/</id>
+    <published>2026-01-07T00:00:00+08:00</published>
+    <updated>2026-01-07T00:00:00+08:00</updated>
+    <author>
+      <name>Yihang Du</name>
+    </author>
+    <category term="Interpretability"/>
+    <category term="Multimodal"/>
+    <summary>Research notes connecting sparse autoencoders, sparse crosscoders, layer-wise vision-to-language alignment, and pretraining feature evolution.</summary>
+    <content type="html">&lt;p&gt;Standard multimodal benchmarks tell us &lt;em&gt;whether&lt;/em&gt; a vision-language model answers a visual question correctly, not &lt;em&gt;where&lt;/em&gt; or &lt;em&gt;when&lt;/em&gt; visual patches actually enter the language model’s conceptual vocabulary. A model can score well on VQA while still relying on brittle language priors, or fail to ground fine-grained visual details even after its alignment loss plateaus.&lt;/p&gt;
+
+&lt;p&gt;Over the past year, dictionary learning methods from mechanistic interpretability—specifically &lt;strong&gt;Sparse Autoencoders (SAEs)&lt;/strong&gt; and &lt;strong&gt;Sparse Crosscoders&lt;/strong&gt;—have begun to open this black box along two orthogonal axes. Along the &lt;strong&gt;depth axis&lt;/strong&gt;, text-trained SAEs reveal where visual representations migrate into language feature space inside a transformer. Along the &lt;strong&gt;time axis&lt;/strong&gt;, temporal crosscoders track how interpretable features emerge, rotate, persist, and become causally active over training. Put together, these two lines of work offer a much sharper vocabulary for diagnosing—and ultimately designing—multimodal alignment.&lt;/p&gt;
+
+&lt;div class=&quot;callout&quot;&gt;
+  &lt;span class=&quot;callout-title&quot;&gt;Context&lt;/span&gt;
+  &lt;p&gt;These notes synthesize recent papers on sparse dictionary learning for language and vision-language models, connecting layer-wise cross-modal probing (Venhoff et al., 2025), pretraining concept evolution (Ge et al., 2025; Bayazit et al., 2025; Sawmya et al., 2025), and sparse crosscoders (Lindsey et al., 2024).&lt;/p&gt;
+&lt;/div&gt;
+
+&lt;h2 id=&quot;from-polysemantic-neurons-to-shared-dictionaries&quot;&gt;From Polysemantic Neurons to Shared Dictionaries&lt;/h2&gt;
+
+&lt;p&gt;Inspecting individual neurons in a transformer rarely yields clean explanations. Because neural networks pack far more concepts than they have hidden dimensions—a phenomenon known as &lt;em&gt;superposition&lt;/em&gt;—most neurons are polysemantic, firing for unrelated combinations of syntax, textures, and semantic topics.&lt;sup id=&quot;fnref:superposition&quot;&gt;&lt;a href=&quot;#fn:superposition&quot; class=&quot;footnote&quot;&gt;1&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;h3 id=&quot;sparse-autoencoders-as-a-concept-microscope&quot;&gt;Sparse Autoencoders as a Concept Microscope&lt;/h3&gt;
+
+&lt;p&gt;A &lt;strong&gt;Sparse Autoencoder (SAE)&lt;/strong&gt; resolves superposition by projecting a model’s residual or MLP activation $a(x) \in \mathbb{R}^{d_{\text{model}}}$ into a much higher-dimensional, overcomplete latent space ($d_{\text{sae}} \gg d_{\text{model}}$) while penalizing the number of simultaneously active latents:&lt;/p&gt;
+
+&lt;script type=&quot;math/tex; mode=display&quot;&gt;f(x) = \sigma\!\left(W_{\text{enc}} a(x) + b_{\text{enc}}\right), \qquad \hat{a}(x) = W_{\text{dec}} f(x) + b_{\text{dec}}.&lt;/script&gt;
+
+&lt;p&gt;Unlike a classical autoencoder—which compresses through a narrow bottleneck—an SAE expands dimensionality so that each input is reconstructed from a sparse linear combination of a few monosemantic dictionary directions (the columns of $W_{\text{dec}}$). Once trained, the interpretive task shifts from raw neurons to labeling dictionary atoms, typically via two complementary families of methods:&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li&gt;&lt;strong&gt;Input-based labeling (&lt;code class=&quot;highlighter-rouge&quot;&gt;MaxAct&lt;/code&gt;, &lt;code class=&quot;highlighter-rouge&quot;&gt;PruningMaxAct&lt;/code&gt;, &lt;code class=&quot;highlighter-rouge&quot;&gt;AutoInterp&lt;/code&gt;):&lt;/strong&gt; collect corpus snippets that maximally activate feature $i$, optionally prune irrelevant tokens to isolate the minimal trigger, and summarize the shared concept with an automated LLM judge validated on held-out positive and negative examples.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Output-based labeling (&lt;code class=&quot;highlighter-rouge&quot;&gt;VocabProj&lt;/code&gt;):&lt;/strong&gt; project a decoder direction $w_i$ directly onto the language model’s unembedding matrix to see which output tokens the feature promotes.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h3 id=&quot;why-crosscoders-are-needed-across-checkpoints-or-modalities&quot;&gt;Why Crosscoders Are Needed Across Checkpoints or Modalities&lt;/h3&gt;
+
+&lt;p&gt;Training independent SAEs on separate layers, training checkpoints, or model variants creates an immediate alignment headache: feature &lt;code class=&quot;highlighter-rouge&quot;&gt;#520&lt;/code&gt; in checkpoint $\theta_1$ has no guaranteed correspondence to any single feature in checkpoint $\theta_2$, and features frequently split or merge across independent dictionaries.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;Sparse Crosscoders&lt;/strong&gt; (Lindsey et al., 2024) solve this by learning a &lt;em&gt;single shared sparse latent&lt;/em&gt; $f(x) \in \mathbb{R}^{d_{\text{sae}}}$ that jointly encodes and reconstructs a set of activation streams $\Theta = \lbrace \theta_0, \theta_1, \dots, \theta_T \rbrace$—whether those streams represent different pretraining checkpoints, different layers, a base vs. instruction-tuned model pair, or distinct modalities:&lt;sup id=&quot;fnref:crosscoder&quot;&gt;&lt;a href=&quot;#fn:crosscoder&quot; class=&quot;footnote&quot;&gt;2&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;div class=&quot;language-python highlighter-rouge&quot;&gt;&lt;div class=&quot;highlight&quot;&gt;&lt;pre class=&quot;highlight&quot;&gt;&lt;code&gt;&lt;span class=&quot;c1&quot;&gt;# Sparse Crosscoder over a set of snapshots / streams Theta
+# Inputs: a_theta[x] in R^{d_model} for each theta in Theta
+&lt;/span&gt;
+&lt;span class=&quot;n&quot;&gt;pre_act&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;nb&quot;&gt;sum&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;W_enc&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;]&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;@&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;a&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;]&lt;/span&gt; &lt;span class=&quot;k&quot;&gt;for&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt; &lt;span class=&quot;ow&quot;&gt;in&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;Theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;+&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;b_enc&lt;/span&gt;
+&lt;span class=&quot;n&quot;&gt;f&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;sparse_activation&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;pre_act&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;                &lt;span class=&quot;c1&quot;&gt;# shared sparse code (e.g., JumpReLU)
+&lt;/span&gt;
+&lt;span class=&quot;n&quot;&gt;loss_recon&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;mf&quot;&gt;0.0&lt;/span&gt;
+&lt;span class=&quot;k&quot;&gt;for&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt; &lt;span class=&quot;ow&quot;&gt;in&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;Theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;:&lt;/span&gt;
+    &lt;span class=&quot;n&quot;&gt;a_hat&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;W_dec&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;]&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;@&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;f&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;+&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;b_dec&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;]&lt;/span&gt;   &lt;span class=&quot;c1&quot;&gt;# stream-specific reconstruction
+&lt;/span&gt;    &lt;span class=&quot;n&quot;&gt;loss_recon&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;+=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;mse&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;a&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;[&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;theta&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;],&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;a_hat&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;
+
+&lt;span class=&quot;n&quot;&gt;loss&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;=&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;loss_recon&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;+&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;lam&lt;/span&gt; &lt;span class=&quot;o&quot;&gt;*&lt;/span&gt; &lt;span class=&quot;n&quot;&gt;sparsity_penalty&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;(&lt;/span&gt;&lt;span class=&quot;n&quot;&gt;f&lt;/span&gt;&lt;span class=&quot;p&quot;&gt;)&lt;/span&gt;
+&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;&lt;/div&gt;
+
+&lt;p&gt;This simple architectural twist unlocks direct cross-stream measurement. Because feature index $i$ is shared across every $\theta \in \Theta$, the $\ell_2$ norm of the $i$-th decoder column $\lVert W_{\text{dec}, i}^\theta \rVert_2$ measures &lt;strong&gt;how strongly feature $i$ is expressed in stream $\theta$&lt;/strong&gt;, while the cosine similarity between $W_{\text{dec}, i}^{\theta_a}$ and $W_{\text{dec}, i}^{\theta_b}$ tracks &lt;strong&gt;how that concept’s representation rotates&lt;/strong&gt; across training or fine-tuning.&lt;/p&gt;
+
+&lt;table&gt;
+  &lt;thead&gt;
+    &lt;tr&gt;
+      &lt;th&gt;Probe Architecture&lt;/th&gt;
+      &lt;th&gt;Inputs Modeled&lt;/th&gt;
+      &lt;th&gt;Shared Space&lt;/th&gt;
+      &lt;th&gt;Primary Readout&lt;/th&gt;
+      &lt;th&gt;Key Caveat&lt;/th&gt;
+    &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Single-Layer SAE&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;One layer of one model&lt;/td&gt;
+      &lt;td&gt;Text or vision dictionary at layer $l$&lt;/td&gt;
+      &lt;td&gt;Reconstruction MSE, $\ell_0$ sparsity, concept labels&lt;/td&gt;
+      &lt;td&gt;Feature IDs do not align across layers or checkpoints&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Temporal Crosscoder&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Same layer across checkpoints $\Theta$&lt;/td&gt;
+      &lt;td&gt;Joint latent $f(x)$ over training time&lt;/td&gt;
+      &lt;td&gt;Decoder column norms &amp;amp; direction cosine trajectories&lt;/td&gt;
+      &lt;td&gt;Presence does not prove causal use without intervention&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;td&gt;&lt;strong&gt;Model-Diff / Cross-Modal Crosscoder&lt;/strong&gt;&lt;/td&gt;
+      &lt;td&gt;Base vs. tuned model, or vision &amp;amp; text streams&lt;/td&gt;
+      &lt;td&gt;Shared vs. stream-exclusive latents&lt;/td&gt;
+      &lt;td&gt;Exclusive features, alignment drift, steering vectors&lt;/td&gt;
+      &lt;td&gt;Capacity competition can make exclusive features denser&lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+
+&lt;h2 id=&quot;depth-axis-how-visual-tokens-enter-language-space&quot;&gt;Depth Axis: How Visual Tokens Enter Language Space&lt;/h2&gt;
+
+&lt;p&gt;A foundational question in multimodal LLM design is deceptively simple: when visual patch embeddings from a Vision Transformer (ViT) are projected into a frozen language model via a linear adapter, &lt;em&gt;at which layer do they actually speak the language model’s internal language?&lt;/em&gt;&lt;/p&gt;
+
+&lt;p&gt;Venhoff et al. (2025) isolate this question in a clean controlled setup (following LiMBeR): both the ViT and the LLM remain strictly frozen, connected only by a trained linear projector.&lt;sup id=&quot;fnref:venhoff&quot;&gt;&lt;a href=&quot;#fn:venhoff&quot; class=&quot;footnote&quot;&gt;3&lt;/a&gt;&lt;/sup&gt; Rather than training a new multimodal probe from scratch, they run &lt;strong&gt;text-only pre-trained SAEs&lt;/strong&gt; from each LLM layer $l$ directly on the visual token activations $V_1, \dots, V_N$ and compare them against a text-only baseline where the image is replaced by its caption.&lt;/p&gt;
+
+&lt;h3 id=&quot;a-three-stage-diagnostic-ladder&quot;&gt;A Three-Stage Diagnostic Ladder&lt;/h3&gt;
+
+&lt;p&gt;Evaluating cross-modal alignment with a text-only SAE requires passing three increasingly strict checks—each designed to catch a shortcut that can fool the previous one:&lt;/p&gt;
+
+&lt;ol&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;SAE Reconstruction Error ($E_l$) — the fluency check.&lt;/strong&gt;&lt;br /&gt;
+At layer $l$, measure the mean squared reconstruction error across visual tokens:
+&lt;script type=&quot;math/tex&quot;&gt;E_l = \frac{1}{N} \sum_{i=1}^{N} \lVert V_i - \text{SAE}_l(V_i) \rVert_2^2.&lt;/script&gt;
+Low $E_l$ indicates that the text-trained dictionary can faithfully represent visual activations; high $E_l$ means the visual vectors still behave like an out-of-distribution foreign signal.&lt;/p&gt;
+  &lt;/li&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;Sparsity Sanity Check ($S_l$) — the conciseness check.&lt;/strong&gt;&lt;br /&gt;
+Low reconstruction error alone is easy to game: an SAE can brute-force an unfamiliar vector by firing hundreds of unrelated text features simultaneously. To rule this out, Venhoff et al. track the normalized active feature ratio:
+&lt;script type=&quot;math/tex&quot;&gt;S_l = \frac{1}{d_{\text{sae}}} \left( \frac{1}{N} \sum_{i=1}^{N} \lVert f_l(V_i) \rVert_0 \right),&lt;/script&gt;
+where the $\ell_0$ norm counts active latents in the &lt;em&gt;internal sparse code&lt;/em&gt; $f_l(V_i)$ (not the dense reconstructed vector).&lt;sup id=&quot;fnref:sparsity&quot;&gt;&lt;a href=&quot;#fn:sparsity&quot; class=&quot;footnote&quot;&gt;4&lt;/a&gt;&lt;/sup&gt; Genuine alignment requires $S_l$ to stay as sparse as it is on pure text.&lt;/p&gt;
+  &lt;/li&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;Feature Description Alignment — the semantic accuracy check.&lt;/strong&gt;&lt;br /&gt;
+Even a sparse reconstruction could fire the &lt;em&gt;wrong&lt;/em&gt; concepts. For each image and layer, the top-3 most strongly activated text-SAE features are mapped to their pre-computed natural-language descriptions, and a judge model scores whether those descriptions match visual concepts actually present in the image.&lt;/p&gt;
+  &lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;h3 id=&quot;early-misalignment-and-mid-to-late-convergence&quot;&gt;Early Misalignment and Mid-to-Late Convergence&lt;/h3&gt;
+
+&lt;p&gt;Across all three metrics, Venhoff et al. observe a striking pattern: &lt;strong&gt;visual representations do not align immediately after the linear adapter.&lt;/strong&gt; In early LLM layers, reconstruction error remains high and semantic match stays low, exposing a fundamental geometric mismatch between ViT outputs and early transformer blocks. Only in &lt;strong&gt;middle-to-later layers&lt;/strong&gt; does $E_l$ drop sharply while sparsity tightens and semantic match surges.&lt;sup id=&quot;fnref:venhoff:1&quot;&gt;&lt;a href=&quot;#fn:venhoff&quot; class=&quot;footnote&quot;&gt;3&lt;/a&gt;&lt;/sup&gt;&lt;/p&gt;
+
+&lt;p&gt;In other words, feeding projected ViT patches straight into layer 0 forces the early blocks of a frozen LLM to act as an ad-hoc cross-modal translator before genuine semantic integration begins.&lt;/p&gt;
+
+&lt;h3 id=&quot;beyond-text-only-probes-joint-multimodal-saes&quot;&gt;Beyond Text-Only Probes: Joint Multimodal SAEs&lt;/h3&gt;
+
+&lt;p&gt;While text-only SAEs act as an elegant one-way yardstick, a wave of 2025 multimodal SAE methods extends sparse dictionary learning directly into joint vision-language spaces:&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li&gt;&lt;strong&gt;Vision-encoder steering:&lt;/strong&gt; training SAEs directly on visual encoders such as CLIP yields monosemantic visual latents that can cleanly steer downstream VLM outputs (e.g., LLaVA) without touching the LLM weights.&lt;sup id=&quot;fnref:clipsae&quot;&gt;&lt;a href=&quot;#fn:clipsae&quot; class=&quot;footnote&quot;&gt;5&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Alignment filtering (&lt;code class=&quot;highlighter-rouge&quot;&gt;SAE-V&lt;/code&gt;):&lt;/strong&gt; cross-modal feature weighting from multimodal SAEs can detect cross-modal inconsistency and filter misaligned training pairs intrinsically, reducing hallucinations without an external judge model.&lt;sup id=&quot;fnref:saev&quot;&gt;&lt;a href=&quot;#fn:saev&quot; class=&quot;footnote&quot;&gt;6&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Shared concept dictionaries (&lt;code class=&quot;highlighter-rouge&quot;&gt;VL-SAE&lt;/code&gt;, &lt;code class=&quot;highlighter-rouge&quot;&gt;MOSAIC&lt;/code&gt;):&lt;/strong&gt; pairing modality-specific decoders with a unified sparse latent space—directly mirroring the crosscoder philosophy—grounds individual sparse features simultaneously to contiguous image patches and descriptive text phrases.&lt;sup id=&quot;fnref:vlsae&quot;&gt;&lt;a href=&quot;#fn:vlsae&quot; class=&quot;footnote&quot;&gt;7&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h2 id=&quot;time-axis-how-features-emerge-across-training&quot;&gt;Time Axis: How Features Emerge Across Training&lt;/h2&gt;
+
+&lt;p&gt;Knowing &lt;em&gt;where&lt;/em&gt; alignment happens in a finished model is only half the picture. Equally important is knowing &lt;em&gt;when&lt;/em&gt; internal features form during optimization, whether they stay stable, and when they begin to drive model behavior. Three complementary 2025 studies map out these dynamics in language pretraining.&lt;/p&gt;
+
+&lt;h3 id=&quot;initialization-vs-emergent-features-and-the-1000-step-phase-transition&quot;&gt;Initialization vs. Emergent Features and the ~1,000-Step Phase Transition&lt;/h3&gt;
+
+&lt;p&gt;Ge et al. (&lt;em&gt;Evolution of Concepts in Language Model Pre-Training&lt;/em&gt;, 2025) train temporal crosscoders across pretraining checkpoints and read out decoder column norms $\lVert W_{\text{dec}, i}^\theta \rVert_2$ as feature strength trajectories.&lt;sup id=&quot;fnref:ge2025&quot;&gt;&lt;a href=&quot;#fn:ge2025&quot; class=&quot;footnote&quot;&gt;8&lt;/a&gt;&lt;/sup&gt; Three empirical findings stand out:&lt;/p&gt;
+
+&lt;ol&gt;
+  &lt;li&gt;&lt;strong&gt;Two distinct feature regimes:&lt;/strong&gt; &lt;em&gt;Initialization features&lt;/em&gt; are already strong at step 0 (accidental patterns induced by random weights), suffer a sharp dip around ~128 steps as early gradients disrupt random structure, rebound briefly, and slowly decay. &lt;em&gt;Emergent features&lt;/em&gt; begin near zero and rise steeply after roughly &lt;strong&gt;1,000 steps&lt;/strong&gt;, accounting for the model’s acquired knowledge.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;High persistence once formed:&lt;/strong&gt; Over 60% of emergent features remain active across the majority of subsequent checkpoints—showing both that learned concepts are durable and that crosscoders reliably track feature identity over time.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;A universal directional turning point:&lt;/strong&gt; Measuring pairwise cosine similarity of each feature’s decoder vector $W_{\text{dec}, i}^\theta$ across snapshots reveals a sharp geometric bend near &lt;strong&gt;step 1,000&lt;/strong&gt;. Feature directions before and after step 1,000 are nearly orthogonal, after which directions stabilize and rotate only slowly—suggesting a clear transition from early statistical fitting to structured feature learning.&lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;h3 id=&quot;complexity-ordered-emergence&quot;&gt;Complexity-Ordered Emergence&lt;/h3&gt;
+
+&lt;p&gt;Do models acquire simple patterns before abstract ones? Scoring 100 randomly sampled emergent features for conceptual complexity (1–5) reveals a clear positive correlation between complexity and peak-emergence step.&lt;sup id=&quot;fnref:ge2025:1&quot;&gt;&lt;a href=&quot;#fn:ge2025&quot; class=&quot;footnote&quot;&gt;8&lt;/a&gt;&lt;/sup&gt; Case studies across canonical circuit families sharpen the hierarchy:&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li&gt;&lt;strong&gt;Previous-token features&lt;/strong&gt; (depending only on the immediately preceding token) emerge earliest, typically between &lt;strong&gt;1,000 and 5,000 steps&lt;/strong&gt;.&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Induction features&lt;/strong&gt; (in-context &lt;code class=&quot;highlighter-rouge&quot;&gt;A → B&lt;/code&gt; pattern completion) and &lt;strong&gt;context-sensitive features&lt;/strong&gt; (tracking document-level topics or registers) emerge substantially later, spanning &lt;strong&gt;10,000 to 100,000 steps&lt;/strong&gt;.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h3 id=&quot;from-presence-to-causal-importance-and-non-monotonic-depth&quot;&gt;From Presence to Causal Importance and Non-Monotonic Depth&lt;/h3&gt;
+
+&lt;p&gt;Two companion studies add crucial nuance to this picture:&lt;/p&gt;
+
+&lt;ul&gt;
+  &lt;li&gt;&lt;strong&gt;Lifecycle and causality (&lt;code class=&quot;highlighter-rouge&quot;&gt;Crosscoding Through Time&lt;/code&gt;, Bayazit et al., 2025):&lt;/strong&gt; Beyond emergence and maintenance, temporal crosscoders also capture feature &lt;em&gt;discontinuation&lt;/em&gt; (concepts that form early and later fade). Crucially, Bayazit et al. introduce &lt;strong&gt;Relative Indirect Effects (RelIE)&lt;/strong&gt; to pinpoint the exact checkpoint at which a tracked feature transitions from merely &lt;em&gt;present&lt;/em&gt; in activations to &lt;em&gt;causally important&lt;/em&gt; for downstream linguistic predictions.&lt;sup id=&quot;fnref:bayazit&quot;&gt;&lt;a href=&quot;#fn:bayazit&quot; class=&quot;footnote&quot;&gt;9&lt;/a&gt;&lt;/sup&gt;&lt;/li&gt;
+  &lt;li&gt;&lt;strong&gt;Time, Space, and Scale (&lt;code class=&quot;highlighter-rouge&quot;&gt;The Birth of Knowledge&lt;/code&gt;, Sawmya et al., 2025):&lt;/strong&gt; Combining &lt;code class=&quot;highlighter-rouge&quot;&gt;AutoInterp&lt;/code&gt; with their concept-mapping pipeline &lt;code class=&quot;highlighter-rouge&quot;&gt;EyeSee&lt;/code&gt;, Sawmya et al. track domain knowledge across checkpoints, layers, and model sizes.&lt;sup id=&quot;fnref:sawmya&quot;&gt;&lt;a href=&quot;#fn:sawmya&quot; class=&quot;footnote&quot;&gt;10&lt;/a&gt;&lt;/sup&gt; Formal, structured domains emerge earlier than looser world knowledge; capability emergence exhibits sharp scale thresholds (e.g., around 410M parameters); and along the spatial (layer) axis, concepts can activate in shallow layers, disappear in intermediate blocks, and &lt;strong&gt;reactivate in deeper layers&lt;/strong&gt;—warning against overly simplistic “monotonic layer refinement” stories.&lt;/li&gt;
+&lt;/ul&gt;
+
+&lt;h2 id=&quot;connecting-the-two-axes-for-next-generation-multimodal-models&quot;&gt;Connecting the Two Axes for Next-Generation Multimodal Models&lt;/h2&gt;
+
+&lt;p&gt;Placing layer-wise vision-to-language alignment next to training-time feature evolution highlights three open design questions for unified multimodal understanding and generation:&lt;/p&gt;
+
+&lt;ol&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;Where should vision actually enter the transformer?&lt;/strong&gt;&lt;br /&gt;
+If early LLM blocks reject projected ViT geometry and spend depth translating visual tokens into language space, standard bottom-layer linear adapters may be architecturally wasteful. Mid-layer cross-modal injection, deeper multimodal projectors, or native discrete tokenization (where visual tokens share a training objective from the start) can be tested directly with layer-wise SAE curves—comparing not just final benchmark accuracy, but how early and sparsely cross-modal convergence occurs.&lt;/p&gt;
+  &lt;/li&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;What happens during multimodal alignment training itself?&lt;/strong&gt;&lt;br /&gt;
+Most current VLM interpretability studies inspect a single final checkpoint. Applying temporal crosscoders across &lt;em&gt;multimodal pretraining and alignment stages&lt;/em&gt;—from projector warm-up through joint instruction tuning—would let us observe the multimodal analogue of the 1,000-step phase transition: when visual patches actually lock onto shared semantic latents, and whether certain recipes create modality-exclusive shortcut features that later drive hallucinations.&lt;/p&gt;
+  &lt;/li&gt;
+  &lt;li&gt;
+    &lt;p&gt;&lt;strong&gt;Separating geometric overlap from causal grounding.&lt;/strong&gt;&lt;br /&gt;
+A visual concept appearing cleanly in a middle-layer SAE is still only correlational evidence. Combining cross-modal crosscoders with causal probes like &lt;code class=&quot;highlighter-rouge&quot;&gt;RelIE&lt;/code&gt;—while guarding against crosscoder capacity artifacts such as dense, polysemantic modality-exclusive features—offers a principled way to verify that a multimodal model genuinely &lt;em&gt;computes&lt;/em&gt; with visual evidence rather than merely tolerating it in the residual stream.&lt;/p&gt;
+  &lt;/li&gt;
+&lt;/ol&gt;
+
+&lt;p&gt;Mechanistic interpretability will not replace large-scale multimodal benchmarks, but it changes what we can debug. Instead of treating cross-modal misalignment and hallucination as opaque end-to-end failures, SAEs and crosscoders let us localize them to specific layers, specific training transitions, and specific shared or decoupled features.&lt;/p&gt;
+
+&lt;div class=&quot;footnotes&quot;&gt;
+  &lt;ol&gt;
+    &lt;li id=&quot;fn:superposition&quot;&gt;
+      &lt;p&gt;For foundational dictionary-learning treatments of superposition and monosemantic features in language models, see Bricken et al., &lt;em&gt;Towards Monosemanticity&lt;/em&gt; (Transformer Circuits, 2023) and Templeton et al., &lt;em&gt;Scaling Monosemanticity&lt;/em&gt; (Transformer Circuits, 2024). &lt;a href=&quot;#fnref:superposition&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:crosscoder&quot;&gt;
+      &lt;p&gt;Jack Lindsey et al., &lt;a href=&quot;https://transformer-circuits.pub/2024/crosscoders/index.html&quot;&gt;&lt;em&gt;Sparse Crosscoders for Model Diffing&lt;/em&gt;&lt;/a&gt; (Transformer Circuits, October 2024). Subsequent 2025 work also highlights capacity-competition artifacts in crosscoder model diffing—where exclusive features can become denser and more polysemantic—motivating careful regularization when comparing streams. &lt;a href=&quot;#fnref:crosscoder&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:venhoff&quot;&gt;
+      &lt;p&gt;Constantin Venhoff, Ashkan Khakzar, Sonia Joseph, Philip H. S. Torr, and Neel Nanda, &lt;a href=&quot;https://arxiv.org/abs/2506.11976&quot;&gt;&lt;em&gt;How Visual Representations Map to Language Feature Space in Multimodal LLMs&lt;/em&gt;&lt;/a&gt; (arXiv:2506.11976, June 2025). &lt;a href=&quot;#fnref:venhoff&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt; &lt;a href=&quot;#fnref:venhoff:1&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;sup&gt;2&lt;/sup&gt;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:sparsity&quot;&gt;
+      &lt;p&gt;In Venhoff et al. (2025), Equation 2 writes $\lVert \text{SAE}_l(V_i) \rVert_0$ as shorthand for the $\ell_0$ norm of the encoder’s sparse feature activation vector $f_l(V_i)$, normalized by dictionary size $d_{\text{sae}}$; writing $\lVert f_l(V_i) \rVert_0$ explicitly avoids confusion with the dense reconstructed vector $\hat{V}_i$. &lt;a href=&quot;#fnref:sparsity&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:clipsae&quot;&gt;
+      &lt;p&gt;Recent 2025 studies applying SAEs to CLIP vision encoders show that intervening on sparse visual latents directly steers downstream VLM generations (such as LLaVA) without modifying the LLM backbone. &lt;a href=&quot;#fnref:clipsae&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:saev&quot;&gt;
+      &lt;p&gt;&lt;em&gt;SAE-V: Interpreting Multimodal Models for Enhanced Alignment&lt;/em&gt; (arXiv, February 2025) leverages cross-modal SAE feature weighting to filter misaligned data and improve alignment stability without auxiliary judge models. &lt;a href=&quot;#fnref:saev&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:vlsae&quot;&gt;
+      &lt;p&gt;Late-2025 multimodal dictionary frameworks such as &lt;em&gt;VL-SAE&lt;/em&gt; (distance-based unified concept encoding with modality-specific decoders) and &lt;em&gt;MOSAIC&lt;/em&gt; (orthogonalized sparse autoencoders linking localized image regions to descriptive phrases) directly operationalize shared-latent cross-modal interpretability. &lt;a href=&quot;#fnref:vlsae&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:ge2025&quot;&gt;
+      &lt;p&gt;Xuyang Ge, Wentao Shu, Jia-Xing Wu, Yunhua Zhou, Zheng-Fu He, and Xi-Peng Qiu, &lt;a href=&quot;https://arxiv.org/abs/2509.17196&quot;&gt;&lt;em&gt;Evolution of Concepts in Language Model Pre-Training&lt;/em&gt;&lt;/a&gt; (arXiv:2509.17196, September 2025). &lt;a href=&quot;#fnref:ge2025&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt; &lt;a href=&quot;#fnref:ge2025:1&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;sup&gt;2&lt;/sup&gt;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:bayazit&quot;&gt;
+      &lt;p&gt;Deniz Bayazit, Aaron Mueller, and Antoine Bosselut, &lt;a href=&quot;https://arxiv.org/abs/2509.05291&quot;&gt;&lt;em&gt;Crosscoding Through Time: Tracking Emergence &amp;amp; Consolidation Of Linguistic Representations Throughout LLM Pretraining&lt;/em&gt;&lt;/a&gt; (arXiv:2509.05291, September 2025). &lt;a href=&quot;#fnref:bayazit&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+    &lt;li id=&quot;fn:sawmya&quot;&gt;
+      &lt;p&gt;Shashata Sawmya, Micah Adler, and Nir Shavit, &lt;a href=&quot;https://arxiv.org/abs/2505.19440&quot;&gt;&lt;em&gt;The Birth of Knowledge: Emergent Features across Time, Space, and Scale in Large Language Models&lt;/em&gt;&lt;/a&gt; (arXiv:2505.19440, May 2025). &lt;a href=&quot;#fnref:sawmya&quot; class=&quot;reversefootnote&quot;&gt;&amp;#8617;&lt;/a&gt;&lt;/p&gt;
+    &lt;/li&gt;
+  &lt;/ol&gt;
+&lt;/div&gt;
+</content>
+  </entry>
+
+</feed>

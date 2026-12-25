@@ -1,0 +1,30 @@
+# Yihang Du
+
+> Personal website of Yihang Du, a first-year PhD student at CUHK-Shenzhen working on multimodal understanding and generation.
+
+## About
+
+- Name: Yihang Du (杜艺航)
+- Role: PhD student at The Chinese University of Hong Kong, Shenzhen (CUHK-Shenzhen), advised by Prof. Benyou Wang at FreedomAI Lab; also affiliated with the Shenzhen Loop Area Institute (SLAI).
+- Research Interests: Multimodal understanding and generation, world models, and accelerating generative models.
+- Homepage: https://yihdu.github.io/
+- Google Scholar: https://scholar.google.com/citations?view_op=list_works&hl=en&user=YTyykuMAAAAJ
+- GitHub: https://github.com/YihDu
+
+## Canonical & Machine-Readable Endpoints
+
+- Blog Index: https://yihdu.github.io/blog/
+- Complete Blog Text for LLMs: https://yihdu.github.io/llms-full.txt
+- Atom Feed: https://yihdu.github.io/feed.xml
+- XML Sitemap: https://yihdu.github.io/sitemap.xml
+- Programmable World Models Survey Project Page: https://freedomintelligence.github.io/Awesome-Code-World-Model/
+
+## Research Notes & Blog Posts
+
+- [Toward Programmable World Models](https://yihdu.github.io/blog/2026/12/17/toward-programmable-world-models/) (2026-12-17) [World Models, Survey]: Why video generation alone is not a simulator—and what an early hybrid route teaches us about the next generation of world models.
+- [Reading Multimodal Alignment Through Mechanistic Interpretability](https://yihdu.github.io/blog/2026/01/07/mechanistic-interpretability-multimodal-alignment/) (2026-01-07) [Interpretability, Multimodal]: What sparse autoencoders, crosscoders, and training-time feature dynamics reveal about how vision meets language.
+
+
+## Photography
+
+- [Photography Archive](https://yihdu.github.io/photos/)

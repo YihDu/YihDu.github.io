@@ -1,0 +1,1003 @@
+/* Connectionism-inspired blog index & research article layout */
+
+/* ==========================================================================
+   INDEX PAGE (/blog/) — exact Connectionism proportions (660px column)
+   ========================================================================== */
+main.tm-index {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 1rem var(--content-pad) 2rem;
+  animation: tmFadeIn .5s ease-in-out;
+}
+
+.blog-page-title {
+  font-family: var(--font-sans);
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -.015em;
+  text-align: left;
+  color: var(--fg);
+  margin: 0;
+  padding-top: 1.25rem;
+  max-width: var(--content-width);
+}
+
+.blog-page-lead {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fg4);
+  margin: .5rem 0 0;
+  max-width: var(--content-width);
+}
+
+/* Whisper-quiet filter bar (only rendered when posts exist) */
+.blog-filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  max-width: var(--content-width);
+  margin-top: 1.4rem;
+  padding-bottom: .35rem;
+  font-family: var(--font-sans);
+}
+
+.blog-tag-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem 1.15rem;
+}
+
+.blog-tag-nav button {
+  border: 0;
+  background: transparent;
+  padding: .2rem 0;
+  color: var(--fg4);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  cursor: pointer;
+  text-underline-offset: 4px;
+  transition: color .2s ease;
+}
+
+.blog-tag-nav button:hover {
+  color: var(--fg);
+}
+
+.blog-tag-nav button.active {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+}
+
+.blog-year-select {
+  flex-shrink: 0;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg4);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  padding: .2rem 0;
+  cursor: pointer;
+}
+
+.blog-filter-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Exact Connectionism <ol class="post-group"> */
+.post-group {
+  list-style: none;
+  margin: 0;
+  padding: 1.2rem 0 0;
+  max-width: var(--content-width);
+}
+
+.post-group li {
+  position: relative;
+  padding-bottom: .4rem;
+}
+
+.post-group li + li {
+  padding-top: .4rem;
+}
+
+.post-group li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--rule);
+  pointer-events: none;
+}
+
+.post-item-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+  margin: 0 -1.2rem;
+  padding: 1rem 1.2rem;
+  line-height: 1.4;
+  transition: background-color .2s ease;
+}
+
+@media (min-width: 768px) {
+  .post-item-link {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    align-items: baseline;
+    gap: 1.5rem;
+    margin: 0 -1.5rem;
+    padding: 1.2rem 1.5rem;
+  }
+}
+
+.post-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .25rem;
+}
+
+@media (min-width: 768px) {
+  .post-info {
+    grid-area: 1 / 2;
+  }
+}
+
+.post-item-link .post-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--fg);
+  text-decoration: underline transparent;
+  text-underline-offset: 2px;
+  transition: color .2s ease, text-decoration-color .2s ease;
+}
+
+.post-item-link .author-date {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--fg4);
+  transition: color .2s ease;
+}
+
+.post-item-link time {
+  display: block;
+  margin-top: .25rem;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--fg4);
+  white-space: nowrap;
+  transition: color .2s ease;
+}
+
+@media (min-width: 768px) {
+  .post-item-link time {
+    grid-area: 1 / 1;
+    margin-top: 0;
+    text-align: left;
+  }
+}
+
+@media (hover: hover) {
+  .post-item-link:hover .post-title {
+    color: var(--fg);
+    text-decoration-color: var(--rule-strong);
+  }
+
+  .post-item-link:hover .author-date,
+  .post-item-link:hover time {
+    color: var(--fg2);
+  }
+}
+
+.blog-empty-state,
+.blog-filter-empty {
+  max-width: var(--content-width);
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--fg4);
+}
+
+.blog-filter-empty button {
+  margin-top: .75rem;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--fg);
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==========================================================================
+   ARTICLE PAGE (/blog/YYYY/MM/DD/slug/) — Connectionism Research Monograph
+   ========================================================================== */
+main.tm-post {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  width: 100%;
+  max-width: 970px;
+  margin: 0 auto;
+  padding: 1rem var(--content-pad) 2rem;
+  animation: tmFadeIn .5s ease-in-out;
+}
+
+.post-heading {
+  text-align: center;
+  max-width: 710px;
+  width: 100%;
+  margin: 1.5rem auto 2.2rem;
+}
+
+.post-heading .post-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(26px, 3.2vw, 30px);
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--fg);
+  text-wrap: balance;
+}
+
+.post-heading .post-subtitle {
+  margin: .65rem auto 0;
+  max-width: 600px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--fg4);
+}
+
+.publish-metadata {
+  margin-top: .85rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: .35rem 1rem;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--fg4);
+}
+
+.publish-metadata a {
+  color: var(--fg2);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 2px;
+}
+
+.publish-metadata a:hover {
+  color: var(--fg);
+}
+
+.post-cover {
+  max-width: 800px;
+  margin: 0 auto 2.5rem;
+}
+
+.post-cover img {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.post-cover figcaption {
+  margin-top: .65rem;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--fg4);
+}
+
+/* Mobile collapsible TOC */
+.mobile-toc {
+  display: none;
+  max-width: var(--content-width);
+  width: 100%;
+  margin: 0 auto 1.75rem;
+  padding: .75rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-sans);
+}
+
+.mobile-toc summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13.5px;
+  color: var(--fg2);
+}
+
+.mobile-toc summary::-webkit-details-marker {
+  display: none;
+}
+
+.mobile-toc summary::after {
+  content: "+";
+  color: var(--fg4);
+}
+
+.mobile-toc[open] summary::after {
+  content: "−";
+}
+
+.mobile-toc ul {
+  list-style: none;
+  margin: .75rem 0 .25rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+
+.mobile-toc li.toc-depth-3 a {
+  padding-left: .9rem;
+  color: var(--fg4);
+}
+
+.mobile-toc a {
+  display: block;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fg2);
+}
+
+.mobile-toc a:hover {
+  color: var(--fg);
+}
+
+/* Two-column Content Shell: Left Sticky TOC (~230px) + 660px Article */
+.post-content-shell {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+}
+
+.left-toc {
+  position: sticky;
+  top: calc(var(--site-header-height) + 1.5rem);
+  flex: 0 0 230px;
+  width: 230px;
+  margin-right: 34px;
+  padding-left: 1.3rem;
+  max-height: calc(100vh - var(--site-header-height) - 3rem);
+  overflow-y: auto;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--fg2);
+}
+
+.left-toc.has-active-marker {
+  position: sticky;
+}
+
+.toc-active-marker {
+  position: absolute;
+  left: 6px;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg);
+  transform: translateY(var(--toc-active-marker-y, 7px));
+  transition: transform .22s var(--ease), opacity .2s ease;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.left-toc.has-active-marker .toc-active-marker {
+  opacity: 1;
+}
+
+.toc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc-item {
+  position: relative;
+  margin-bottom: .45rem;
+}
+
+.toc-item > a {
+  display: block;
+  color: var(--fg4);
+  text-decoration: none;
+  transition: color .2s ease;
+}
+
+.toc-item > a:hover,
+.toc-item > a.is-active {
+  color: var(--fg);
+}
+
+.toc-item > a.is-active {
+  font-weight: 500;
+}
+
+.toc-expander {
+  position: absolute;
+  left: -1.15rem;
+  top: .02rem;
+  border: 0;
+  background: transparent;
+  color: var(--fg5);
+  width: 1rem;
+  height: 1.2rem;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  transition: color .2s ease, transform .2s var(--ease);
+}
+
+.toc-expander:hover {
+  color: var(--fg);
+}
+
+.toc-expander[aria-expanded="true"] .toc-expander-icon {
+  transform: rotate(90deg);
+}
+
+.toc-expander-icon {
+  display: inline-block;
+  transition: transform .2s var(--ease);
+}
+
+.toc-level-2 {
+  overflow: hidden;
+  padding-left: .8rem;
+  margin-top: .3rem;
+}
+
+.toc-level-2[hidden] {
+  display: none;
+}
+
+.toc-level-2 .toc-item {
+  margin-bottom: .32rem;
+  font-size: 12.5px;
+}
+
+/* Main Article Prose — exact Connectionism typography */
+article.tm-content {
+  width: 100%;
+  max-width: var(--content-width);
+  min-width: 0;
+  padding-top: .5rem;
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--fg);
+  font-variant-numeric: proportional-nums lining-nums;
+}
+
+article.tm-content > :first-child {
+  margin-top: 0;
+}
+
+article.tm-content p {
+  margin: 0 0 1.333rem;
+}
+
+article.tm-content a:not(.heading-anchor):not(.footnote):not(.footnote-ref):not(.reversefootnote) {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(103, 103, 103, 0.32);
+  text-underline-offset: 2px;
+  transition: color .25s ease, text-decoration-color .25s ease;
+}
+
+article.tm-content a:not(.heading-anchor):not(.footnote):not(.footnote-ref):not(.reversefootnote):hover {
+  color: var(--fg2);
+  text-decoration-color: var(--fg2);
+}
+
+article.tm-content strong {
+  font-weight: 600;
+}
+
+/* Exact Connectionism Headings: H2 bold serif, H3 italic serif! */
+article.tm-content h2 {
+  margin: 3.1rem 0 1.2rem;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+  scroll-margin-top: calc(var(--site-header-height) + 1.25rem);
+}
+
+article.tm-content h3 {
+  margin: 2.6rem 0 1rem;
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--fg);
+  scroll-margin-top: calc(var(--site-header-height) + 1.25rem);
+}
+
+article.tm-content h4 {
+  margin: 1.8rem 0 .75rem;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--fg);
+}
+
+.heading-anchor {
+  margin-left: .45rem;
+  color: var(--fg5);
+  font-family: var(--font-sans);
+  font-size: .85em;
+  font-style: normal;
+  font-weight: 400;
+  opacity: 0;
+  text-decoration: none;
+  transition: opacity .2s ease, color .2s ease;
+}
+
+article.tm-content h2:hover .heading-anchor,
+article.tm-content h3:hover .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+
+.heading-anchor:hover {
+  color: var(--fg);
+}
+
+/* Lists — square bullets like Connectionism */
+article.tm-content ul {
+  list-style: square;
+  margin: 1rem 0 1.2rem 1.5rem;
+  padding: 0;
+}
+
+article.tm-content ol {
+  list-style: decimal;
+  margin: 1rem 0 1.2rem 2rem;
+  padding: 0;
+}
+
+article.tm-content li {
+  margin-bottom: .25rem;
+}
+
+article.tm-content hr {
+  border: 0;
+  height: 1px;
+  background: var(--rule);
+  margin: 2rem 0;
+}
+
+article.tm-content hr:has(+ .footnotes) {
+  display: none;
+}
+
+/* Blockquote & Callouts */
+article.tm-content blockquote {
+  border-left: 2px solid var(--rule-strong);
+  color: var(--fg2);
+  font-style: normal;
+  margin: 1.6rem 0 1.6rem 1rem;
+  padding: .1rem 0 .1rem 1.25rem;
+}
+
+article.tm-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+article.tm-content .callout,
+article.tm-content .theorem,
+article.tm-content .lemma,
+article.tm-content .remark {
+  margin: 1.6rem 0;
+  padding: 1rem 1.25rem;
+  background: var(--bg-subtle);
+  border-left: 2px solid var(--fg4);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+article.tm-content .callout-title {
+  display: block;
+  margin-bottom: .35rem;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--fg4);
+}
+
+article.tm-content .callout p:last-child,
+article.tm-content .theorem p:last-child,
+article.tm-content .lemma p:last-child,
+article.tm-content .remark p:last-child {
+  margin-bottom: 0;
+}
+
+/* Inline Code — exact Connectionism brick-red mono with no heavy box */
+article.tm-content code {
+  font-family: var(--font-mono);
+  font-size: .88em;
+  color: var(--code-inline);
+  background: transparent;
+  padding: 0;
+}
+
+/* Code Blocks — #F3F3F2 rounded box + lowercase lang + hover SVG copy icon */
+.code-block-wrapper {
+  position: relative;
+  margin: 0 0 1.333rem;
+}
+
+article.tm-content pre {
+  background-color: var(--bg-code);
+  border-radius: .45rem;
+  font-family: var(--font-mono);
+  position: relative;
+  overflow-x: auto;
+  margin: 0 0 1.333rem;
+  padding: 1rem 2.2rem 1rem 1rem;
+  font-variant-ligatures: none;
+  font-weight: 400;
+}
+
+.code-block-wrapper pre {
+  margin-bottom: 0;
+}
+
+article.tm-content pre[data-lang] {
+  padding-top: 2rem;
+}
+
+article.tm-content pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: .45rem;
+  left: .85rem;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .02em;
+  color: var(--fg4);
+  text-transform: lowercase;
+  pointer-events: none;
+}
+
+article.tm-content pre code {
+  color: var(--fg2);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre;
+  display: block;
+}
+
+button.copy-button {
+  position: absolute;
+  top: .5rem;
+  right: .5rem;
+  background: transparent;
+  color: var(--fg4);
+  border: 0;
+  border-radius: .3rem;
+  padding: .35rem .45rem;
+  cursor: pointer;
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  transition: opacity .2s ease, background-color .15s ease, color .15s ease;
+  z-index: 5;
+}
+
+.code-block-wrapper:hover .copy-button,
+.code-block-wrapper:focus-within .copy-button,
+button.copy-button.is-copied {
+  opacity: 1;
+}
+
+button.copy-button:hover {
+  background-color: var(--hover-bg);
+  color: var(--fg);
+}
+
+button.copy-button svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+/* Quiet Rouge syntax palette */
+.highlight .c, .highlight .c1, .highlight .cm, .highlight .cs { color: #8b8782; font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kn, .highlight .kp, .highlight .kr, .highlight .kt { color: #9d0006; }
+.highlight .s, .highlight .s1, .highlight .s2, .highlight .sd { color: #79740e; }
+.highlight .m, .highlight .mf, .highlight .mi { color: #8f3f71; }
+.highlight .nf, .highlight .nc, .highlight .nn { color: #076678; }
+.highlight .nb, .highlight .bp { color: #af3a03; }
+
+html[data-theme="dark"] .highlight .c,
+html[data-theme="dark"] .highlight .c1,
+html[data-theme="dark"] .highlight .cm { color: #7c7c76; }
+html[data-theme="dark"] .highlight .k,
+html[data-theme="dark"] .highlight .kd,
+html[data-theme="dark"] .highlight .kn { color: #fb7167; }
+html[data-theme="dark"] .highlight .s,
+html[data-theme="dark"] .highlight .s1,
+html[data-theme="dark"] .highlight .s2 { color: #b8bb26; }
+html[data-theme="dark"] .highlight .m,
+html[data-theme="dark"] .highlight .mf,
+html[data-theme="dark"] .highlight .mi { color: #d3869b; }
+html[data-theme="dark"] .highlight .nf,
+html[data-theme="dark"] .highlight .nc { color: #83a598; }
+
+/* Tables — crisp academic rules */
+.table-wrap {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+
+article.tm-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  border-top: 1.5px solid var(--fg);
+  border-bottom: 1.5px solid var(--fg);
+}
+
+.table-wrap table {
+  margin: 0;
+}
+
+article.tm-content th {
+  text-align: left;
+  font-weight: 600;
+  padding: .6rem .75rem;
+  border-bottom: 1px solid var(--rule-strong);
+  color: var(--fg);
+}
+
+article.tm-content td {
+  padding: .55rem .75rem;
+  border-bottom: 1px solid var(--rule);
+  color: var(--fg1);
+  vertical-align: top;
+}
+
+article.tm-content tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Figures */
+article.tm-content figure {
+  margin: 1.8rem 0;
+}
+
+article.tm-content figure img,
+article.tm-content p > img {
+  margin: 0 auto;
+}
+
+html[data-theme="dark"] .post-cover img,
+html[data-theme="dark"] article.tm-content figure img,
+html[data-theme="dark"] article.tm-content p > img {
+  background: #ffffff;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+article.tm-content figcaption {
+  margin-top: .55rem;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--fg4);
+}
+
+/* KaTeX Math */
+article.tm-content .katex {
+  font-size: 100% !important;
+}
+
+article.tm-content .katex-display {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding-bottom: .25rem;
+}
+
+/* Bracketed Footnote Refs [1] + Inline Popover Card on Click */
+article.tm-content sup[id^="fnref"] {
+  font-size: .78em;
+  line-height: 0;
+}
+
+article.tm-content sup[id^="fnref"] a.footnote {
+  font-family: var(--font-sans);
+  color: var(--fg4);
+  text-decoration: none;
+  padding: 0 1px;
+}
+
+article.tm-content sup[id^="fnref"] a.footnote::before {
+  content: "[";
+}
+
+article.tm-content sup[id^="fnref"] a.footnote::after {
+  content: "]";
+}
+
+article.tm-content sup[id^="fnref"] a.footnote:hover {
+  color: var(--fg);
+}
+
+.footnote-inline-card {
+  margin: .5rem 0 1.2rem;
+  padding: .75rem 1rem;
+  background: var(--bg-subtle);
+  border-left: 2px solid var(--rule-strong);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--fg2);
+}
+
+.footnote-inline-card p {
+  display: inline;
+  margin: 0;
+}
+
+.footnote-inline-num {
+  font-weight: 500;
+  color: var(--fg4);
+  margin-right: .45rem;
+}
+
+article.tm-content .footnotes {
+  margin-top: 2.8rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--fg4);
+}
+
+article.tm-content .footnotes ol {
+  margin: 0 0 0 1.35rem;
+}
+
+article.tm-content .footnotes p {
+  margin-bottom: .5rem;
+}
+
+article.tm-content .reversefootnote {
+  margin-left: .35rem;
+  color: var(--fg4);
+  text-decoration: none;
+}
+
+/* Connectionism Bottom Paginator: prev | back to top | next */
+.tm-paginator {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 3.5rem auto 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.tm-paginator a {
+  color: var(--fg4);
+  text-underline-offset: 2px;
+}
+
+.tm-paginator a:hover {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+}
+
+.tm-paginator #back-to-top {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  main.tm-post {
+    max-width: var(--content-max);
+  }
+
+  .left-toc {
+    display: none;
+  }
+
+  .mobile-toc:not([hidden]) {
+    display: block;
+  }
+}
+
+@media (max-width: 640px) {
+  .blog-page-title {
+    font-size: 1.45rem;
+  }
+
+  .post-heading {
+    margin: 1rem auto 1.6rem;
+    text-align: left;
+  }
+
+  .publish-metadata {
+    justify-content: flex-start;
+  }
+
+  .post-item-link {
+    margin: 0 -.5rem;
+    padding: .9rem .5rem;
+  }
+
+  button.copy-button {
+    opacity: .75;
+  }
+}
