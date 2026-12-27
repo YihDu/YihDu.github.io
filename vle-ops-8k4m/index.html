@@ -183,6 +183,31 @@
   .rc-u { font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; }
   .rc-n { font-family: var(--mono); font-size: 19px; font-weight: 700; margin: 3px 0 2px; }
   .rc-s { font-size: 11px; color: var(--muted); }
+  .rc-meta {
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+    margin-top: 5px; padding-top: 4px; border-top: 1px dashed var(--line);
+  }
+  .quiet-meta {
+    font-size: 12px; color: var(--muted); margin: -4px 0 10px;
+    display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+  }
+  .quiet-meta b { color: var(--ink2); font-weight: 600; font-family: var(--mono); }
+  .workload-panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink2);
+  }
+  .workload-panel summary {
+    cursor: pointer; font-weight: 600; color: var(--muted); list-style: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .workload-panel summary::-webkit-details-marker { display: none; }
+  .workload-panel summary:hover { color: var(--ink); }
+  .workload-panel[open] summary { color: var(--ink); margin-bottom: 10px; }
+  .wl-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .wl-tbl th { position: static; background: var(--paper); border-bottom: 1px solid var(--line-strong); padding: 6px 8px; font-size: 11px; }
+  .wl-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
+  .wl-tbl td:first-child { font-family: var(--sans); }
+  .wl-foot { margin-top: 9px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
 
   /* Filters & Table */
   .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
@@ -429,6 +454,7 @@
         <div><div class="gs-k">怎么处理</div><div class="gs-v">决定不改的直接关闭；决定改的<b>不要合 main</b>，PR 改目标分支到 <b>v0.2</b> 再合入</div></div>
         <div><div class="gs-k">快捷操作</div><div class="gs-v"><a class="tlink" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/labels/design-todo">在 GitHub 1 页打开全部 ↗</a></div></div>
       </div>
+      <div class="quiet-meta" id="designMeta"></div>
       <div class="tbl-wrap"><table><thead><tr><th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th></tr></thead><tbody id="designBody"></tbody></table></div>
     </div>
 
@@ -451,9 +477,19 @@
         </select>
         <input id="audSearch" type="text" placeholder="搜题目名 / 排查人..." oninput="renderAudit()" />
       </div>
+      <div class="quiet-meta" id="auditMeta"></div>
       <div class="tbl-wrap"><table><thead><tr><th>题目 ID</th><th>学科</th><th>能力维度</th><th>关联社区质疑</th><th>体检结论</th><th>排查人</th></tr></thead><tbody id="auditBody"></tbody></table></div>
     </div>
   </section>
+
+  <!-- SUBTLE COLLAPSIBLE WORKLOAD SUMMARY -->
+  <details class="workload-panel" id="workloadPanel">
+    <summary>
+      <span>▸ 团队审题与推进参考（安静汇总 · 固定顺序不排行）</span>
+      <span id="workloadBrief" style="font-family:var(--mono);font-size:11px;font-weight:500"></span>
+    </summary>
+    <div id="workloadBody"></div>
+  </details>
 
   <!-- QUIET FOOTER -->
   <footer class="footer">
@@ -471,7 +507,7 @@
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
 const REVIEWERS = ["bijiaxihh", "joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48"];
-let STATE = { prs: [], issues: [], v01_tasks: [] };
+let STATE = { prs: [], issues: [], v01_tasks: [], workload: null };
 let APPROVED_SET = new Set();
 let CURRENT_USER = localStorage.getItem("vle_whoami") || "all";
 let FIX_FILTER = "all";
@@ -514,16 +550,30 @@ function classifyPR(pr) {
 function prMeta(pr) {
   const head = pr.headRefOid || (pr.head && pr.head.sha) || "";
   const req = [...new Set((pr.reviewRequests||pr.requested_reviewers||[]).map(r=>r.login).filter(Boolean))];
-  const appr = [...new Set((pr.reviews||[]).filter(r=>r.state==="APPROVED" && (!head || (r.commit&&r.commit.oid===head) || r.commit_id===head)).map(r=>(r.author&&r.author.login)||(r.user&&r.user.login)).filter(Boolean))];
+  const latest = {};
+  (pr.reviews||[]).forEach(r => {
+    const u = (r.author&&r.author.login)||(r.user&&r.user.login)||"";
+    const st = r.state||"";
+    if (!u) return;
+    if (st==="APPROVED" || st==="CHANGES_REQUESTED") latest[u] = { st, oid: (r.commit&&r.commit.oid)||r.commit_id||"" };
+    else if (st==="DISMISSED") delete latest[u];
+  });
+  const appr = Object.entries(latest).filter(([_,v]) => v.st==="APPROVED" && (!head || !v.oid || v.oid===head)).map(([u])=>u);
+  const openApprAny = Object.entries(latest).filter(([_,v]) => v.st==="APPROVED").map(([u])=>u);
+  const openChgAny = Object.entries(latest).filter(([_,v]) => v.st==="CHANGES_REQUESTED").map(([u])=>u);
   const cnt = appr.length > 0 ? appr.length : (lbls(pr).includes("ready-to-merge") ? 2 : (APPROVED_SET.has(pr.number) ? 1 : 0));
-  return { req, appr, cnt };
+  return { req, appr, openApprAny, openChgAny, cnt };
 }
 
 function renderAll() {
   const prs = STATE.prs || [], issues = STATE.issues || [], v01 = STATE.v01_tasks || [];
   let fixIn = 0, newIn = 0, newStock = 0, readyMain = 0, readyV02 = 0, bl = 0;
   const load = {};
-  REVIEWERS.forEach(u => load[u] = { fix: 0, nw: 0, appr: 0 });
+  const wlRev = (STATE.workload && STATE.workload.reviewers) || {};
+  REVIEWERS.forEach(u => {
+    const w = wlRev[u] || {};
+    load[u] = { fix: 0, nw: 0, appr: 0, chg: 0, closed: Number(w.closed_reviewed || 0) };
+  });
 
   prs.forEach(pr => {
     const c = classifyPR(pr), L = lbls(pr), m = prMeta(pr), engaged = m.req.length>0 || m.cnt>0;
@@ -537,7 +587,15 @@ function renderAll() {
     }
     if (c==="fix" || c==="new") {
       m.req.forEach(u => { if (load[u]) { if (c==="fix") load[u].fix++; else load[u].nw++; } });
-      m.appr.forEach(u => { if (load[u]) load[u].appr++; });
+      m.openApprAny.forEach(u => { if (load[u]) load[u].appr++; });
+      m.openChgAny.forEach(u => { if (load[u]) load[u].chg++; });
+    }
+  });
+  REVIEWERS.forEach(u => {
+    const w = wlRev[u];
+    if (w) {
+      load[u].appr = Math.max(load[u].appr, Number(w.open_approved || 0));
+      load[u].chg = Math.max(load[u].chg, Number(w.open_changes || 0));
     }
   });
 
@@ -566,6 +624,7 @@ function renderAll() {
   renderNew();
   renderDesign(designItems);
   renderAudit();
+  renderWorkload(load, designItems, v01);
 }
 
 function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
@@ -612,15 +671,57 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
 
 function renderRevCards(elId, load, kind) {
   document.getElementById(elId).innerHTML = REVIEWERS.map(u => {
-    const n = kind === "fix" ? load[u].fix : load[u].nw;
+    const l = load[u] || { fix:0, nw:0, appr:0, chg:0, closed:0 };
+    const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
-    const status = (u === "hongxing-pan" || u === "lijm48") && (load[u].fix + load[u].nw) === 0 ? '<span class="tag tg-gr">待接邀请</span>' : (load[u].appr ? `<span class="tag tg-em">已批 ${load[u].appr}</span>` : "");
-    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')">
+    const status = (u === "hongxing-pan" || u === "lijm48") && (l.fix + l.nw) === 0 ? '<span class="tag tg-gr">待接邀请</span>' : "";
+    const reviewed = l.appr + l.chg;
+    const tip = `本轮已审 ${reviewed}（通过 ${l.appr} / 退改 ${l.chg}）· 历史已结 ${l.closed}`;
+    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${tip}">
       <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
       <div class="rc-n">${n}</div>
       <div class="rc-s">待审${kind==="fix"?"老题修复":"社区新题"}</div>
+      <div class="rc-meta">已审 ${reviewed} · 已结 ${l.closed}</div>
     </div>`;
   }).join("");
+}
+
+function renderWorkload(load, designItems, v01) {
+  const wl = STATE.workload || {};
+  const dMeta = wl.design || {};
+  const discussed = designItems.filter(it => (Array.isArray(it.comments) ? it.comments.length : (it.comments||0)) > 0).length;
+  const closedDesign = Number(dMeta.closed_total || 0);
+  const byAdmin = dMeta.by_admin || {};
+  const adminNote = ["tongxuluo", "bijiaxihh"].map(a => `${ghUserLink(a)} 参与 ${Number(byAdmin[a]||0)} 项`).join(" · ");
+  document.getElementById("designMeta").innerHTML = `<span>待裁定 <b>${designItems.length}</b></span><span>已有讨论 <b>${discussed}</b></span><span>已结案 <b>${closedDesign}</b></span><span>${adminNote}</span>`;
+
+  const doneAudit = v01.filter(t => ["Keep","Revise","Drop"].includes(t.status));
+  const audBy = {};
+  doneAudit.forEach(t => {
+    const k = (t.auditor||"").trim();
+    if (k && k !== "-" && k !== "—") audBy[k] = (audBy[k]||0) + 1;
+  });
+  const audParts = Object.entries(audBy).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `${linkifyAuditors(k)} <b>${v}</b>`).join(" · ");
+  document.getElementById("auditMeta").innerHTML = `<span>体检进度 <b>${doneAudit.length} / ${v01.length}</b></span>${audParts ? `<span>已填排查人：${audParts}</span>` : "<span>尚未有成员填完首题（在表格里填入排查人后自动汇总）</span>"}`;
+
+  const totReviewed = REVIEWERS.reduce((s,u)=>s + load[u].appr + load[u].chg, 0);
+  const totClosed = REVIEWERS.reduce((s,u)=>s + load[u].closed, 0);
+  document.getElementById("workloadBrief").textContent = `本轮已审 ${totReviewed} · 历史已结 ${totClosed} · 体检 ${doneAudit.length}/${v01.length}`;
+
+  const rows = REVIEWERS.map(u => {
+    const l = load[u];
+    const rev = l.appr + l.chg;
+    return `<tr><td>${ghUserLink(u)}</td><td>${l.fix} + ${l.nw} = <b>${l.fix+l.nw}</b></td><td><b>${rev}</b>（通过 ${l.appr} / 退改 ${l.chg}）</td><td>${l.closed}</td></tr>`;
+  }).join("");
+  document.getElementById("workloadBody").innerHTML = `
+    <table class="wl-tbl">
+      <thead><tr><th>审题成员</th><th>当前待审（修 Bug + 新题）</th><th>本轮已审（Open PR）</th><th>累计已结 PR</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="wl-foot">
+      <div>队列 3 原则裁定：待裁定 ${designItems.length} 项 · 已有讨论 ${discussed} 项 · 已结案 ${closedDesign} 项（${adminNote}）</div>
+      <div>队列 4 122 题体检：已完成 ${doneAudit.length} / ${v01.length} 题${audParts ? `（${audParts}）` : ""}</div>
+    </div>`;
 }
 
 function toggleRev(u) {
@@ -780,6 +881,7 @@ async function liveSync() {
       if (snap && Array.isArray(snap.prs)) {
         STATE.prs = snap.prs;
         STATE.issues = snap.issues || [];
+        if (snap.workload) STATE.workload = snap.workload;
         if (Array.isArray(snap.v01_tasks) && snap.v01_tasks.length) STATE.v01_tasks = snap.v01_tasks;
         if (Array.isArray(snap.approved_numbers)) APPROVED_SET = new Set(snap.approved_numbers);
         snapshotTime = snap.generated_at ? new Date(snap.generated_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
