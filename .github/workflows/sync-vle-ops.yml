@@ -1,0 +1,128 @@
+name: Sync VLE Ops Dashboard Data
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-vle-ops-data
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch latest VLE queue snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64, csv, io, json, os, urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          REPO = "vision-last-exam/vision-last-exam"
+          TOKEN = os.environ["GH_TOKEN"]
+          HDRS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "vle-ops-sync"}
+
+          def get_json(url):
+              req = urllib.request.Request(url, headers=HDRS)
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          def get_all(url):
+              out = []
+              for page in range(1, 10):
+                  sep = "&" if "?" in url else "?"
+                  batch = get_json(f"{url}{sep}per_page=100&page={page}")
+                  if not isinstance(batch, list) or not batch:
+                      break
+                  out.extend(batch)
+                  if len(batch) < 100:
+                      break
+              return out
+
+          prs_raw = get_all(f"https://api.github.com/repos/{REPO}/pulls?state=open")
+          issues_raw = [i for i in get_all(f"https://api.github.com/repos/{REPO}/issues?state=open") if "pull_request" not in i]
+          appr_items = get_json(f"https://api.github.com/search/issues?q=repo:{REPO}+is:pr+is:open+review:approved&per_page=100").get("items", [])
+          approved_set = {i["number"] for i in appr_items}
+
+          prs = []
+          for p in prs_raw:
+              num = p["number"]
+              revs = []
+              if num in approved_set or any(l["name"] in ("ready-to-merge", "v0.2-borderline") for l in p.get("labels", [])):
+                  raw_revs = get_json(f"https://api.github.com/repos/{REPO}/pulls/{num}/reviews?per_page=50")
+                  revs = [
+                      {"state": r.get("state"), "author": {"login": (r.get("user") or {}).get("login", "")}, "commit": {"oid": r.get("commit_id", "")}}
+                      for r in raw_revs if r.get("state") in ("APPROVED", "CHANGES_REQUESTED")
+                  ]
+              prs.append({
+                  "number": num,
+                  "title": p["title"],
+                  "url": p["html_url"],
+                  "labels": [l["name"] for l in p.get("labels", [])],
+                  "headRefOid": (p.get("head") or {}).get("sha", ""),
+                  "reviewRequests": [{"login": r["login"]} for r in p.get("requested_reviewers", []) if r.get("login")],
+                  "reviews": revs,
+                  "assignees": [{"login": a["login"]} for a in p.get("assignees", []) if a.get("login")],
+                  "comments": p.get("comments", 0),
+              })
+
+          issues = [
+              {
+                  "number": i["number"],
+                  "title": i["title"],
+                  "url": i["html_url"],
+                  "labels": [l["name"] for l in i.get("labels", [])],
+                  "assignees": [{"login": a["login"]} for a in i.get("assignees", []) if a.get("login")],
+                  "comments": i.get("comments", 0),
+              }
+              for i in issues_raw
+          ]
+
+          csv_meta = get_json(f"https://api.github.com/repos/{REPO}/contents/audit/v01_audit.csv?ref=v0.2")
+          csv_text = base64.b64decode(csv_meta["content"]).decode("utf-8")
+          v01_tasks = [
+              {
+                  "task_id": row.get("task_id", ""),
+                  "domain": row.get("domain", ""),
+                  "capability": row.get("capability", ""),
+                  "modality": row.get("modality", ""),
+                  "linked_issues": [s.strip() for s in (row.get("linked_issues") or "").split(";") if s.strip()],
+                  "status": row.get("status", "Pending"),
+                  "auditor": row.get("auditor", ""),
+              }
+              for row in csv.DictReader(io.StringIO(csv_text))
+          ]
+
+          out_path = Path("vle-ops-8k4m/data.json")
+          core_new = {"prs": prs, "issues": issues, "approved_numbers": sorted(approved_set), "v01_tasks": v01_tasks}
+          if out_path.exists():
+              try:
+                  old = json.loads(out_path.read_text(encoding="utf-8"))
+                  old_core = {k: old.get(k) for k in core_new}
+                  if old_core == core_new:
+                      print("No queue changes; skip commit.")
+                      raise SystemExit(0)
+              except Exception:
+                  pass
+
+          snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), **core_new}
+          out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+          print(f"Updated {out_path}: {len(prs)} PRs, {len(issues)} issues")
+          PY
+      - name: Commit updated snapshot if changed
+        run: |
+          if [ -n "$(git status --porcelain vle-ops-8k4m/data.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add vle-ops-8k4m/data.json
+            git commit -m "chore: refresh vle-ops queue snapshot"
+            git push
+          fi
