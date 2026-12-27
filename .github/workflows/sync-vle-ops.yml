@@ -17,16 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Fetch latest VLE queue snapshot
+      - name: Fetch latest VLE queue & workload snapshot
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import base64, csv, io, json, os, urllib.request
+          import base64, csv, io, json, os, urllib.parse, urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
 
           REPO = "vision-last-exam/vision-last-exam"
+          REVIEWERS = ["bijiaxihh", "joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48"]
+          DESIGN_ADMINS = ["tongxuluo", "bijiaxihh"]
           TOKEN = os.environ["GH_TOKEN"]
           HDRS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "vle-ops-sync"}
 
@@ -34,6 +36,13 @@ jobs:
               req = urllib.request.Request(url, headers=HDRS)
               with urllib.request.urlopen(req, timeout=30) as r:
                   return json.loads(r.read().decode("utf-8"))
+
+          def search_count(query):
+              q = urllib.parse.quote(query, safe="")
+              try:
+                  return int(get_json(f"https://api.github.com/search/issues?q={q}&per_page=1").get("total_count", 0))
+              except Exception:
+                  return 0
 
           def get_all(url):
               out = []
@@ -50,18 +59,37 @@ jobs:
           prs_raw = get_all(f"https://api.github.com/repos/{REPO}/pulls?state=open")
           issues_raw = [i for i in get_all(f"https://api.github.com/repos/{REPO}/issues?state=open") if "pull_request" not in i]
           appr_items = get_json(f"https://api.github.com/search/issues?q=repo:{REPO}+is:pr+is:open+review:approved&per_page=100").get("items", [])
+          chg_items = get_json(f"https://api.github.com/search/issues?q=repo:{REPO}+is:pr+is:open+review:changes_requested&per_page=100").get("items", [])
           approved_set = {i["number"] for i in appr_items}
+          reviewed_set = approved_set | {i["number"] for i in chg_items}
+
+          wl_reviewers = {u: {"open_approved": 0, "open_changes": 0, "closed_reviewed": 0} for u in REVIEWERS}
 
           prs = []
           for p in prs_raw:
               num = p["number"]
+              author_low = ((p.get("user") or {}).get("login") or "").lower()
               revs = []
-              if num in approved_set or any(l["name"] in ("ready-to-merge", "v0.2-borderline") for l in p.get("labels", [])):
+              if num in reviewed_set or any(l["name"] in ("ready-to-merge", "v0.2-borderline") for l in p.get("labels", [])):
                   raw_revs = get_json(f"https://api.github.com/repos/{REPO}/pulls/{num}/reviews?per_page=50")
-                  revs = [
-                      {"state": r.get("state"), "author": {"login": (r.get("user") or {}).get("login", "")}, "commit": {"oid": r.get("commit_id", "")}}
-                      for r in raw_revs if r.get("state") in ("APPROVED", "CHANGES_REQUESTED")
-                  ]
+                  latest_by_u = {}
+                  for r in raw_revs:
+                      st = r.get("state")
+                      login = (r.get("user") or {}).get("login", "")
+                      if not login or login.lower() == author_low:
+                          continue
+                      if st in ("APPROVED", "CHANGES_REQUESTED"):
+                          revs.append({"state": st, "author": {"login": login}, "commit": {"oid": r.get("commit_id", "")}})
+                          latest_by_u[login] = st
+                      elif st == "DISMISSED":
+                          latest_by_u.pop(login, None)
+                  for login, st in latest_by_u.items():
+                      if login in wl_reviewers:
+                          if st == "APPROVED":
+                              wl_reviewers[login]["open_approved"] += 1
+                          elif st == "CHANGES_REQUESTED":
+                              wl_reviewers[login]["open_changes"] += 1
+
               prs.append({
                   "number": num,
                   "title": p["title"],
@@ -73,6 +101,14 @@ jobs:
                   "assignees": [{"login": a["login"]} for a in p.get("assignees", []) if a.get("login")],
                   "comments": p.get("comments", 0),
               })
+
+          for u in REVIEWERS:
+              wl_reviewers[u]["closed_reviewed"] = search_count(f"repo:{REPO} is:pr is:closed reviewed-by:{u} -author:{u}")
+
+          wl_design = {
+              "closed_total": search_count(f"repo:{REPO} label:design-todo is:closed"),
+              "by_admin": {a: search_count(f"repo:{REPO} label:design-todo commenter:{a}") for a in DESIGN_ADMINS},
+          }
 
           issues = [
               {
@@ -102,20 +138,26 @@ jobs:
           ]
 
           out_path = Path("vle-ops-8k4m/data.json")
-          core_new = {"prs": prs, "issues": issues, "approved_numbers": sorted(approved_set), "v01_tasks": v01_tasks}
+          core_new = {
+              "prs": prs,
+              "issues": issues,
+              "approved_numbers": sorted(approved_set),
+              "v01_tasks": v01_tasks,
+              "workload": {"reviewers": wl_reviewers, "design": wl_design},
+          }
           if out_path.exists():
               try:
                   old = json.loads(out_path.read_text(encoding="utf-8"))
                   old_core = {k: old.get(k) for k in core_new}
                   if old_core == core_new:
-                      print("No queue changes; skip commit.")
+                      print("No queue/workload changes; skip commit.")
                       raise SystemExit(0)
               except Exception:
                   pass
 
           snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), **core_new}
           out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-          print(f"Updated {out_path}: {len(prs)} PRs, {len(issues)} issues")
+          print(f"Updated {out_path}: {len(prs)} PRs, {len(issues)} issues, workload={wl_reviewers}")
           PY
       - name: Commit updated snapshot if changed
         run: |
@@ -123,6 +165,6 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add vle-ops-8k4m/data.json
-            git commit -m "chore: refresh vle-ops queue snapshot"
+            git commit -m "chore: refresh vle-ops queue & workload snapshot"
             git push
           fi
