@@ -92,10 +92,31 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.14s;
+    display: inline-flex;
+    align-items: center;
+    user-select: none;
   }
   .person:hover { border-color: var(--ink); color: var(--ink); }
   .person.active { background: var(--ink); color: #fff; border-color: var(--ink); }
   .person .role-mini { font-size: 10.5px; opacity: 0.72; margin-left: 3px; font-weight: 400; }
+  .person .gh-ext {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: 4px; padding: 0 3px; border-radius: 4px;
+    color: inherit; opacity: 0.65; text-decoration: none; font-size: 11px; line-height: 1.2;
+  }
+  .person .gh-ext:hover { opacity: 1; background: rgba(29, 78, 216, 0.14); color: var(--co); }
+  .person.active .gh-ext:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+  a.gh-user {
+    color: inherit; text-decoration: none; font-weight: 600;
+    border-bottom: 1px dashed rgba(24, 23, 21, 0.35);
+    transition: color 0.12s, border-color 0.12s;
+  }
+  a.gh-user:hover { color: var(--co); border-bottom-color: var(--co); border-bottom-style: solid; }
+  a.gh-tag { text-decoration: none; transition: filter 0.12s, box-shadow 0.12s; }
+  a.gh-tag:hover { filter: brightness(0.94); box-shadow: 0 0 0 1px rgba(29, 78, 216, 0.35); }
+  svg a.svg-user { cursor: pointer; }
+  svg a.svg-user text, svg a.svg-user tspan { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; }
+  svg a.svg-user:hover text, svg a.svg-user:hover tspan { fill: #1d4ed8; text-decoration-style: solid; }
 
   .personal-banner {
     margin-top: 12px;
@@ -218,14 +239,14 @@
   <section class="whoami">
     <div class="who-row" id="whoRow">
       <span class="who-label">我是谁：</span>
-      <button class="person active" data-user="all">全盘总览</button>
-      <button class="person" data-user="bijiaxihh">@bijiaxihh <span class="role-mini">审题+原则</span></button>
-      <button class="person" data-user="joeyyhu">@joeyyhu <span class="role-mini">审题</span></button>
-      <button class="person" data-user="Qiming-Zhu">@Qiming-Zhu <span class="role-mini">审题</span></button>
-      <button class="person" data-user="rosierao">@rosierao <span class="role-mini">审题</span></button>
-      <button class="person" data-user="hongxing-pan">@hongxing-pan <span class="role-mini">审题</span></button>
-      <button class="person" data-user="tongxuluo">@tongxuluo <span class="role-mini">原则裁定</span></button>
-      <button class="person" data-user="YihDu">@YihDu <span class="role-mini">最终合并</span></button>
+      <div class="person active" role="button" tabindex="0" data-user="all">全盘总览</div>
+      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini">审题+原则</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @bijiaxihh 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="joeyyhu">@joeyyhu <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/joeyyhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @joeyyhu 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="Qiming-Zhu">@Qiming-Zhu <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/Qiming-Zhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @Qiming-Zhu 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="rosierao">@rosierao <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/rosierao" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @rosierao 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @hongxing-pan 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="tongxuluo">@tongxuluo <span class="role-mini">原则裁定</span><a class="gh-ext" href="https://github.com/tongxuluo" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @tongxuluo 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="YihDu">@YihDu <span class="role-mini">最终合并</span><a class="gh-ext" href="https://github.com/YihDu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @YihDu 的 GitHub 主页">↗</a></div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
   </section>
@@ -277,10 +298,10 @@
         <rect x="408" y="12" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#0f765a" stroke-width="1.3"/>
         <text x="420" y="33" fill="#181715" font-size="12" font-weight="700">5 人池抽 2 人审</text>
         <text x="420" y="50" fill="#4b4740" font-size="10.8">2 人都点 Approve 过关</text>
-        <text x="420" y="65" fill="#7d766b" font-size="10">不点合并，交由 @YihDu</text>
+        <text x="420" y="65" fill="#7d766b" font-size="10">不点合并，交由 <a class="svg-user" href="https://github.com/YihDu" target="_blank" rel="noopener"><tspan fill="#4b4740" font-weight="600">@YihDu</tspan></a></text>
         <path d="M 574 44 L 614 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="618" y="12" width="154" height="64" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.4"/>
-        <text x="630" y="33" fill="#181715" font-size="12" font-weight="700">@YihDu 合入主干</text>
+        <a class="svg-user" href="https://github.com/YihDu" target="_blank" rel="noopener"><text x="630" y="33" fill="#181715" font-size="12" font-weight="700">@YihDu 合入主干</text></a>
         <text x="630" y="50" fill="#0f765a" font-size="11" font-weight="600">直接进 main 分支</text>
         <text x="630" y="65" fill="#7d766b" font-size="10" id="svgReadyMain">待合入：-- 个</text>
         <path d="M 772 44 L 806 44" fill="none" stroke="#0f765a" stroke-width="1.8" marker-end="url(#arrEm)"/>
@@ -313,7 +334,7 @@
         <path d="M 370 218 L 404 218" fill="none" stroke="#c2410c" stroke-width="1.6" marker-end="url(#arr)"/>
         <rect x="408" y="186" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#c2410c" stroke-width="1.3"/>
         <text x="420" y="207" fill="#181715" font-size="12" font-weight="700">2 位核心负责人裁定</text>
-        <text x="420" y="224" fill="#4b4740" font-size="10.8">@tongxuluo &amp; @bijiaxihh</text>
+        <text x="420" y="224" fill="#4b4740" font-size="10.8"><a class="svg-user" href="https://github.com/tongxuluo" target="_blank" rel="noopener"><tspan fill="#181715" font-weight="600">@tongxuluo</tspan></a> &amp; <a class="svg-user" href="https://github.com/bijiaxihh" target="_blank" rel="noopener"><tspan fill="#181715" font-weight="600">@bijiaxihh</tspan></a></text>
         <text x="420" y="240" fill="#c2410c" font-size="10.2" font-weight="600">绝不直接改 main 老版本</text>
 
         <!-- QUEUE 4: V0.1 122 AUDIT -->
@@ -336,7 +357,7 @@
 
         <rect x="618" y="150" width="154" height="136" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.6"/>
         <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700">v0.2 预发布汇合</text>
-        <text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="600">@YihDu 陆续合入 v0.2</text>
+        <a class="svg-user" href="https://github.com/YihDu" target="_blank" rel="noopener"><text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="600">@YihDu 陆续合入 v0.2</text></a>
         <line x1="634" y1="210" x2="756" y2="210" stroke="#e5e0d5"/>
         <text x="695" y="229" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="600">1/10 截稿横向择优</text>
         <text x="695" y="246" text-anchor="middle" fill="#4b4740" font-size="10.2">（含 Borderline 备选）</text>
@@ -402,7 +423,7 @@
     <!-- QUEUE 3: DESIGN TODO -->
     <div id="pane-design" class="hidden">
       <div class="guide-strip">
-        <div><div class="gs-k">谁负责</div><div class="gs-v"><b>@tongxuluo</b> &amp; <b>@bijiaxihh</b>（已自动屏蔽，不打扰 5 位审题人）</div></div>
+        <div><div class="gs-k">谁负责</div><div class="gs-v"><a class="gh-user" target="_blank" rel="noopener" href="https://github.com/tongxuluo">@tongxuluo</a> &amp; <a class="gh-user" target="_blank" rel="noopener" href="https://github.com/bijiaxihh">@bijiaxihh</a>（已自动屏蔽，不打扰 5 位审题人）</div></div>
         <div><div class="gs-k">怎么处理</div><div class="gs-v">决定不改的直接关闭；决定改的<b>不要合 main</b>，PR 改目标分支到 <b>v0.2</b> 再合入</div></div>
         <div><div class="gs-k">快捷操作</div><div class="gs-v"><a class="tlink" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/labels/design-todo">在 GitHub 1 页打开全部 ↗</a></div></div>
       </div>
@@ -456,6 +477,31 @@ let NEW_FILTER = "in_review";
 let REV_FILTER = "";
 
 function lbls(x) { return (x.labels||[]).map(l => typeof l==="string"?l:l.name); }
+function escHtml(s) {
+  return String(s||"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function ghUserLink(login, stopProp=false) {
+  const clean = String(login||"").replace(/^@+/, "").trim();
+  if (!clean) return "";
+  const sp = stopProp ? ' onclick="event.stopPropagation()"' : "";
+  return `<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/${encodeURIComponent(clean)}" title="打开 @${escHtml(clean)} 的 GitHub 主页"${sp}>@${escHtml(clean)}</a>`;
+}
+function ghTagLink(login, cls, prefix) {
+  const clean = String(login||"").replace(/^@+/, "").trim();
+  if (!clean) return "";
+  return `<a class="tag ${cls} gh-tag" target="_blank" rel="noopener" href="https://github.com/${encodeURIComponent(clean)}" title="打开 @${escHtml(clean)} 的 GitHub 主页">${prefix} @${escHtml(clean)}</a>`;
+}
+function linkifyAuditors(raw) {
+  const s = String(raw||"").trim();
+  if (!s || s === "—" || s === "-") return "—";
+  const parts = s.split(/([,;/、\s]+)/);
+  return parts.map(p => {
+    const t = p.trim();
+    if (!t || /^[,;/、\s]+$/.test(p)) return escHtml(p);
+    if (/^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(t)) return ghUserLink(t);
+    return escHtml(p);
+  }).join("");
+}
 function classifyPR(pr) {
   const L = lbls(pr), tl = (pr.title||"").toLowerCase();
   if (L.includes("design-todo")) return "design";
@@ -532,7 +578,7 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
   } else if (CURRENT_USER === "YihDu") {
     box.style.borderLeftColor = "var(--em)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 @YihDu（最终合并与发版把关）</b></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("YihDu")}（最终合并与发版把关）</b></div>
       <div class="pb-sub">待合入 main（v0.1.1）：<b>${readyMain}</b> 个 · 待合入 v0.2：<b>${readyV02}</b> 个 · Borderline 备选池：<b>${bl}</b> 个（小版本发版前由全体 Author 过一遍）</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Aready-to-merge">打开待合入列表</a>
@@ -541,10 +587,10 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
   } else if (CURRENT_USER === "tongxuluo") {
     box.style.borderLeftColor = "var(--vm)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 @tongxuluo（队列 3 · 原则与冻结数据裁定）</b></div>
-      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 @bijiaxihh 拍板。采纳的 PR 请改目标分支到 <b>v0.2</b> 合入，不要直接合 main。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("tongxuluo")}（队列 3 · 原则与冻结数据裁定）</b></div>
+      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink("bijiaxihh")} 拍板。采纳的 PR 请改目标分支到 <b>v0.2</b> 合入，不要直接合 main。</div></div>
       <div class="pb-actions">
-        <button class="btn btn-dark" onclick="openQueue('design')">看下方 18 项清单</button>
+        <button class="btn btn-dark" onclick="openQueue('design')">看下方 ${designCnt} 项清单</button>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/labels/design-todo">去 GitHub 1 页处理 ↗</a>
       </div>`;
   } else {
@@ -553,7 +599,7 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
     const inv = CURRENT_USER === "hongxing-pan" && (l.fix + l.nw) === 0 ? "（请先接受 GitHub 邮件里的仓库写权限邀请，接受后系统自动开始派题）" : "";
     box.style.borderLeftColor = "var(--co)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 @${CURRENT_USER}</b> · 你名下待审：老题修 Bug <b>${l.fix}</b> 个 + 社区新题 <b>${l.nw}</b> 个${extra}</div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b> · 你名下待审：老题修 Bug <b>${l.fix}</b> 个 + 社区新题 <b>${l.nw}</b> 个${extra}</div>
       <div class="pb-sub">只需点 Approve / Request changes，无需点合并；新题合标但不惊艳时请写 [Borderline] 并贴 v0.2-borderline 标签。${inv}</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}">去 GitHub 审我的题 ↗</a>
@@ -568,7 +614,7 @@ function renderRevCards(elId, load, kind) {
     const act = REV_FILTER === u ? "active" : "";
     const status = u === "hongxing-pan" && (load[u].fix + load[u].nw) === 0 ? '<span class="tag tg-gr">待接邀请</span>' : (load[u].appr ? `<span class="tag tg-em">已批 ${load[u].appr}</span>` : "");
     return `<div class="rev-card ${act}" onclick="toggleRev('${u}')">
-      <div class="rc-u"><span>@${u}</span>${status}</div>
+      <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
       <div class="rc-n">${n}</div>
       <div class="rc-s">待审${kind==="fix"?"老题修复":"社区新题"}</div>
     </div>`;
@@ -610,8 +656,8 @@ function renderFix() {
   }).sort((a,b) => a.number - b.number);
   document.getElementById("fixBody").innerHTML = rows.map(pr => {
     const m = prMeta(pr);
-    const revs = [...m.appr.map(u=>`<span class="tag tg-em">✅ @${u}</span>`), ...m.req.map(u=>`<span class="tag tg-gr">⏳ @${u}</span>`)].join(" ");
-    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b></td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${pr.title}</a></td></tr>`;
+    const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ");
+    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b></td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${escHtml(pr.title)}</a></td></tr>`;
   }).join("") || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">当前筛选下无待办</td></tr>';
 }
 
@@ -631,16 +677,16 @@ function renderNew() {
   document.getElementById("newBody").innerHTML = rows.map(pr => {
     const L = lbls(pr), m = prMeta(pr);
     const st = L.includes("v0.2-borderline") ? '<span class="tag tg-oc">Borderline 备选</span>' : (m.cnt>=2 ? '<span class="tag tg-em">待合 v0.2</span>' : (m.req.length ? `<span class="tag tg-co">审核中 ${m.cnt}/2</span>` : '<span class="tag tg-gr">存量待放</span>'));
-    const revs = [...m.appr.map(u=>`<span class="tag tg-em">✅ @${u}</span>`), ...m.req.map(u=>`<span class="tag tg-gr">⏳ @${u}</span>`)].join(" ") || "—";
-    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td>${st}</td><td>${revs}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${pr.title}</a></td></tr>`;
+    const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ") || "—";
+    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td>${st}</td><td>${revs}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${escHtml(pr.title)}</a></td></tr>`;
   }).join("") || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">当前筛选下无待办</td></tr>';
 }
 
 function renderDesign(items) {
   document.getElementById("designBody").innerHTML = items.map(it => {
-    const ass = (it.assignees||[]).map(a=>"@"+a.login).join("、") || "—";
+    const ass = (it.assignees||[]).map(a=>ghUserLink(a.login)).join("、") || "—";
     const c = Array.isArray(it.comments) ? it.comments.length : (it.comments||0);
-    return `<tr><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">${it.title}</a></td></tr>`;
+    return `<tr><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">${escHtml(it.title)}</a></td></tr>`;
   }).join("");
 }
 
@@ -659,7 +705,7 @@ function renderAudit() {
       const clean = String(num).replace('#','');
       return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" href="https://github.com/${REPO}/issues/${clean}">#${clean}</a>`;
     }).join(" ") || "—";
-    return `<tr><td><a class="tlink" target="_blank" href="https://github.com/${REPO}/tree/main/tasks/${t.task_id}" style="font-family:var(--mono);font-size:12px">${t.task_id}</a></td><td>${t.domain}</td><td>${t.capability}</td><td>${iss}</td><td><span class="tag ${cls}">${txt}</span></td><td>${t.auditor||"—"}</td></tr>`;
+    return `<tr><td><a class="tlink" target="_blank" href="https://github.com/${REPO}/tree/main/tasks/${t.task_id}" style="font-family:var(--mono);font-size:12px">${escHtml(t.task_id)}</a></td><td>${escHtml(t.domain)}</td><td>${escHtml(t.capability)}</td><td>${iss}</td><td><span class="tag ${cls}">${txt}</span></td><td>${linkifyAuditors(t.auditor)}</td></tr>`;
   }).join("");
 }
 
