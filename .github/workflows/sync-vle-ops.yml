@@ -138,12 +138,15 @@ jobs:
           ]
 
           out_path = Path("vle-ops-8k4m/data.json")
+          ps_path = Path("vle-ops-8k4m/prescreen_stats.json")
+          prescreen_meta = json.loads(ps_path.read_text(encoding="utf-8")) if ps_path.exists() else None
           core_new = {
               "prs": prs,
               "issues": issues,
               "approved_numbers": sorted(approved_set),
               "v01_tasks": v01_tasks,
               "workload": {"reviewers": wl_reviewers, "design": wl_design},
+              "prescreen": prescreen_meta,
           }
           if out_path.exists():
               try:
