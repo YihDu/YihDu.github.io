@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>VLE Ops Ledger — Internal Benchmark Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,700;1,6..72,500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper: #f3efe6;
+    --paper-elev: #fbf9f4;
+    --ink: #161513;
+    --ink-2: #44403a;
+    --muted: #787166;
+    --rule: rgba(22, 21, 19, 0.14);
+    --rule-strong: rgba(22, 21, 19, 0.32);
+    --vermilion: #c93b1d;
+    --vermilion-soft: rgba(201, 59, 29, 0.10);
+    --emerald: #0e6f56;
+    --emerald-soft: rgba(14, 111, 86, 0.10);
+    --cobalt: #1d4ed8;
+    --cobalt-soft: rgba(29, 78, 216, 0.09);
+    --ochre: #a15c07;
+    --ochre-soft: rgba(161, 92, 7, 0.11);
+    --purple: #6d28d9;
+    --purple-soft: rgba(109, 40, 217, 0.09);
+    --serif: "Newsreader", "Songti SC", "STSong", Georgia, serif;
+    --sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(to right, rgba(22,21,19,0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(22,21,19,0.035) 1px, transparent 1px);
+    background-size: 28px 28px;
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .reveal { animation: rise 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .d1 { animation-delay: 0.04s; }
+  .d2 { animation-delay: 0.09s; }
+  .d3 { animation-delay: 0.14s; }
+
+  .shell { max-width: 1240px; margin: 0 auto; padding: 18px 22px 48px; }
+
+  .masthead {
+    border-top: 2.5px solid var(--ink);
+    border-bottom: 1px solid var(--rule-strong);
+    padding: 14px 0 12px;
+    margin-bottom: 16px;
+  }
+  .mast-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .mast-kicker {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.11em;
+    text-transform: uppercase; color: var(--vermilion); font-weight: 600;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); box-shadow: 0 0 0 3px var(--emerald-soft); display: inline-block; }
+  .pulse.syncing { background: var(--ochre); box-shadow: 0 0 0 3px var(--ochre-soft); }
+  .pulse.err { background: var(--vermilion); box-shadow: 0 0 0 3px var(--vermilion-soft); }
+  .mast-title { font-family: var(--serif); font-size: 30px; line-height: 1.08; font-weight: 700; letter-spacing: -0.02em; margin: 3px 0 0; }
+  .mast-title em { font-style: italic; font-weight: 500; color: var(--ink-2); }
+  .mast-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); text-align: right; }
+
+  .control-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--rule); }
+  .ctrl-left, .ctrl-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  select, input[type="text"], input[type="password"] {
+    font-family: var(--mono); font-size: 11.5px; background: var(--paper-elev);
+    color: var(--ink); border: 1px solid var(--rule-strong); border-radius: 3px;
+    padding: 5px 8px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--ink); }
+  .btn {
+    font-family: var(--mono); font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em;
+    padding: 5px 10px; border-radius: 3px; border: 1px solid var(--ink);
+    background: transparent; color: var(--ink); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; transition: background 0.14s, color 0.14s;
+  }
+  .btn:hover { background: var(--ink); color: var(--paper-elev); }
+  .btn-solid { background: var(--ink); color: var(--paper-elev); }
+  .btn-solid:hover { background: var(--vermilion); border-color: var(--vermilion); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--muted);
+    background: transparent; border: 1px solid transparent; border-bottom: none;
+    padding: 9px 13px; cursor: pointer; display: inline-flex; align-items: center;
+    gap: 6px; position: relative; top: 1px;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active { color: var(--ink); background: var(--paper-elev); border-color: var(--rule-strong); border-bottom: 1px solid var(--paper-elev); }
+  .tab-idx { font-family: var(--mono); font-size: 10.5px; color: var(--vermilion); font-weight: 600; }
+  .tab-cnt { font-family: var(--mono); font-size: 10.5px; padding: 0 5px; border-radius: 2px; background: rgba(22,21,19,0.08); color: var(--ink); }
+  .tab.active .tab-cnt { background: var(--ink); color: var(--paper-elev); }
+
+  .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--rule-strong); background: var(--paper-elev); margin-bottom: 16px; }
+  @media (max-width: 780px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .metric { padding: 13px 15px; border-right: 1px solid var(--rule); display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+  .metric:last-child { border-right: none; }
+  .m-kicker { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .m-val { font-family: var(--serif); font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; }
+  .m-sub { font-size: 11.5px; color: var(--ink-2); }
+  .c-em { color: var(--emerald); }
+  .c-co { color: var(--cobalt); }
+  .c-oc { color: var(--ochre); }
+  .c-vm { color: var(--vermilion); }
+
+  .panel { background: var(--paper-elev); border: 1px solid var(--rule-strong); padding: 16px 18px; margin-bottom: 16px; }
+  .panel-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+  .panel-title { font-family: var(--serif); font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+  .panel-note { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* Horizontal 4-Queue Roadmap */
+  .roadmap-lanes { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+  .lane {
+    background: var(--paper);
+    border: 1px solid var(--rule-strong);
+    border-left: 4px solid var(--ink);
+    padding: 11px 13px;
+  }
+  .lane.l-em { border-left-color: var(--emerald); }
+  .lane.l-co { border-left-color: var(--cobalt); }
+  .lane.l-vm { border-left-color: var(--vermilion); }
+  .lane.l-pu { border-left-color: var(--purple); }
+  .lane-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--rule); flex-wrap: wrap; }
+  .lane-id { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+  .lane-name { font-weight: 700; font-size: 14px; margin-left: 7px; }
+  .owner-pill { font-family: var(--mono); font-size: 11px; color: var(--ink-2); background: var(--paper-elev); border: 1px solid var(--rule); padding: 2px 8px; }
+  .hflow { display: grid; grid-template-columns: 1fr 18px 1.25fr 18px 1.15fr 18px 0.95fr; align-items: stretch; gap: 4px; }
+  @media (max-width: 960px) { .hflow { grid-template-columns: 1fr; } .harr { transform: rotate(90deg); padding: 2px 0; } }
+  .hstep { background: var(--paper-elev); border: 1px solid var(--rule); padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+  .hst-k { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .hst-v { font-size: 12px; color: var(--ink); }
+  .hst-v code { font-family: var(--mono); font-size: 11px; background: rgba(22,21,19,0.07); padding: 0 4px; border-radius: 2px; }
+  .harr { display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 700; color: var(--muted); font-size: 14px; }
+
+  .release-row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
+  @media (max-width: 820px) { .release-row { grid-template-columns: 1fr; } }
+  .rel-box { border: 1.5px solid var(--ink); background: var(--paper); padding: 12px 14px; }
+  .rel-box.r-main { border-top: 4px solid var(--emerald); }
+  .rel-box.r-v02 { border-top: 4px solid var(--cobalt); }
+  .rel-hd { font-family: var(--serif); font-size: 16px; font-weight: 700; margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; }
+  .rel-ol { margin: 0; padding-left: 17px; font-size: 12px; color: var(--ink-2); }
+  .rel-ol li { margin-bottom: 4px; }
+  .rel-ol li b { color: var(--ink); }
+  .signoff { margin-top: 7px; padding: 7px 9px; background: var(--vermilion-soft); border-left: 3px solid var(--vermilion); font-size: 11.8px; color: var(--ink); }
+
+  /* Per-Queue Action Guide Banner */
+  .q-guide {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    background: var(--paper); border: 1px solid var(--rule-strong); padding: 11px 13px; margin-bottom: 14px;
+  }
+  @media (max-width: 820px) { .q-guide { grid-template-columns: 1fr 1fr; } }
+  .qg-cell { border-right: 1px dashed var(--rule); padding-right: 10px; }
+  .qg-cell:last-child { border-right: none; padding-right: 0; }
+  .qg-k { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--vermilion); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; }
+  .qg-v { font-size: 12px; color: var(--ink-2); }
+  .qg-v code { font-family: var(--mono); font-size: 11px; background: rgba(22,21,19,0.07); padding: 0 4px; border-radius: 2px; }
+
+  .rev-list { display: flex; flex-direction: column; gap: 6px; }
+  .rev-item { display: grid; grid-template-columns: 170px 1fr 165px; align-items: center; gap: 10px; padding: 7px 8px; border: 1px solid transparent; cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+  .rev-item:hover { background: var(--paper); border-color: var(--rule-strong); }
+  .rev-user { font-family: var(--mono); font-size: 12.5px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .bar-rail { height: 12px; background: rgba(22,21,19,0.07); display: flex; overflow: hidden; }
+  .bar-fix { background: var(--emerald); height: 100%; }
+  .bar-new { background: var(--cobalt); height: 100%; }
+  .rev-num { font-family: var(--mono); font-size: 11.5px; text-align: right; color: var(--ink-2); white-space: nowrap; }
+  .legend { display: flex; gap: 14px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+  .swatch { width: 9px; height: 9px; display: inline-block; margin-right: 4px; vertical-align: -1px; }
+
+  .actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+  .mini-link { font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--ink); text-decoration: none; padding: 2px 7px; border: 1px solid var(--rule-strong); background: var(--paper-elev); cursor: pointer; }
+  .mini-link:hover { background: var(--ink); color: var(--paper-elev); }
+  .mini-link.edit { border-color: var(--vermilion); color: var(--vermilion); }
+  .mini-link.edit:hover { background: var(--vermilion); color: #fff; }
+
+  .toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .fchip { font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 4px 10px; border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink-2); cursor: pointer; }
+  .fchip.active { background: var(--ink); color: var(--paper-elev); border-color: var(--ink); }
+
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); text-align: left; padding: 8px 8px; border-bottom: 1.5px solid var(--ink); background: var(--paper); }
+  td { padding: 8px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+  tr:hover td { background: rgba(22,21,19,0.025); }
+  a.row-link { color: var(--ink); font-weight: 600; text-decoration: none; }
+  a.row-link:hover { color: var(--vermilion); text-decoration: underline; }
+
+  .badge { font-family: var(--mono); font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 2px; display: inline-block; white-space: nowrap; }
+  .b-em { background: var(--emerald-soft); color: var(--emerald); }
+  .b-co { background: var(--cobalt-soft); color: var(--cobalt); }
+  .b-oc { background: var(--ochre-soft); color: var(--ochre); }
+  .b-vm { background: var(--vermilion-soft); color: var(--vermilion); }
+  .b-pu { background: var(--purple-soft); color: var(--purple); }
+  .b-ink { background: rgba(22,21,19,0.08); color: var(--ink-2); }
+
+  .prog-strip { height: 10px; background: rgba(22,21,19,0.08); display: flex; margin: 10px 0 12px; }
+  .hidden { display: none !important; }
+  .drawer { margin-top: 14px; border: 1.5px solid var(--ink); background: var(--paper-elev); padding: 14px 16px; }
+  .drawer pre { font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; margin: 8px 0 0; max-height: 400px; overflow-y: auto; background: var(--paper); padding: 12px; border: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="masthead reveal">
+    <div class="mast-top">
+      <div>
+        <div class="mast-kicker"><span class="pulse" id="pulseDot"></span>INTERNAL BENCHMARK CONTROL · LIVE AUTO-PAGINATED GITHUB SYNC</div>
+        <h1 class="mast-title">Vision's Last Exam <em>Ops Ledger</em></h1>
+      </div>
+      <div class="mast-meta" id="syncStatus">INITIALIZING LIVE SYNC...</div>
+    </div>
+    <div class="control-strip">
+      <div class="ctrl-left">
+        <select id="repoSelect" title="Switch GitHub Repository">
+          <option value="vision-last-exam/vision-last-exam">vision-last-exam / vision-last-exam</option>
+          <option value="YihDu/Awesome-Code-World-Model">YihDu / Awesome-Code-World-Model</option>
+          <option value="program-world-models/program-world-models.github.io">program-world-models.github.io</option>
+        </select>
+        <input id="tokenInput" type="password" placeholder="可选 GitHub Token (5000次/h + 精确票数)" style="width:230px" />
+        <button class="btn btn-solid" id="refreshBtn">↻ 实时同步全部分页</button>
+      </div>
+      <div class="ctrl-right">
+        <a class="btn" target="_blank" href="https://github.com/pulls/reviews">我的待审 ↗</a>
+        <a class="btn" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/labels/design-todo">Design TODO ↗</a>
+        <a class="btn" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/tree/v0.2">v0.2 分支 ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs reveal d1" id="tabBar">
+    <button class="tab active" data-tab="overview"><span class="tab-idx">01</span>横向路线图 & 总控</button>
+    <button class="tab" data-tab="q1"><span class="tab-idx">02</span>队列 1 & 2 · PR 审题池 <span class="tab-cnt" id="cntQ1">-</span></button>
+    <button class="tab" data-tab="q2"><span class="tab-idx">03</span>队列 3 · Design TODO <span class="tab-cnt" id="cntQ2">-</span></button>
+    <button class="tab" data-tab="q3"><span class="tab-idx">04</span>队列 4 · v0.1 122题体检 <span class="tab-cnt" id="cntQ3">122</span></button>
+  </nav>
+
+  <!-- TAB 01: ROADMAP & OVERVIEW -->
+  <section id="tab-overview">
+    <div class="metrics reveal d1" id="kpiGrid"></div>
+
+    <!-- HORIZONTAL 4-QUEUE ROADMAP -->
+    <div class="panel reveal d2">
+      <div class="panel-hd">
+        <h2 class="panel-title">横向全链路路线图（4 大队列 → 双线发布 → 全体 Author 终审）</h2>
+        <span class="panel-note">所有规范文档存 GitHub，Write 成员点 ✏️ 直接修改留痕</span>
+      </div>
+
+      <div class="roadmap-lanes">
+        <div class="lane l-em">
+          <div class="lane-top">
+            <div><span class="lane-id" style="color:var(--emerald)">QUEUE 01</span><span class="lane-name">老题机械修复（task-fix）</span></div>
+            <span class="owner-pill">5 人池抽 2 人 · bijiaxihh / joeyyhu / Qiming-Zhu / rosierao / hongxing-pan</span>
+          </div>
+          <div class="hflow">
+            <div class="hstep"><div class="hst-k">1. 做什么</div><div class="hst-v">审核不改 GT/素材/语义的纯 bug 修复（崩溃/舍入/漏写容差）</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">2. 看什么规范</div><div class="hst-v"><div class="actions-row"><button class="mini-link" onclick="openDoc('main','docs/CONTRIBUTING_zh.md')">读流程</button><button class="mini-link" onclick="openDoc('main','.agents/skills/vle-review-pr/SKILL.md')">读 Skill</button><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/main/.agents/skills/vle-review-pr/SKILL.md">✏️ 改 Skill</a></div></div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">3. 怎么执行</div><div class="hst-v">2/2 点 <b>Approve</b>（不点 Merge）；发现动 GT/题意 → 标 <code>design-todo</code> 踢队列 3</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">4. 合入去向</div><div class="hst-v"><span class="badge b-em">@YihDu → main</span><br/>攒进 <code>v0.1.1</code> 补丁版</div></div>
+          </div>
+        </div>
+
+        <div class="lane l-co">
+          <div class="lane-top">
+            <div><span class="lane-id" style="color:var(--cobalt)">QUEUE 02</span><span class="lane-name">社区新题（new-task · 1 PR = 1 Task）</span></div>
+            <span class="owner-pill">同上 5 人池抽 2 人 · 人眼看原片 + 3 档分级</span>
+          </div>
+          <div class="hflow">
+            <div class="hstep"><div class="hst-k">1. 做什么</div><div class="hst-v">按 4 大维度把关新题（定位原创 / 超人难度 / 闭合 Reason / 防作弊）</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">2. 看什么规范</div><div class="hst-v"><div class="actions-row"><button class="mini-link" onclick="openDoc('main','docs/TASK_DESIGN_zh.md')">读 4 维度</button><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/main/docs/TASK_DESIGN_zh.md">✏️ 改标准</a><a class="mini-link" target="_blank" href="https://github.com/pulls/reviews">我的待审</a></div></div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">3. 3 档执行（2/2）</div><div class="hst-v"><span class="badge b-em">[Strong Accept]</span> Approve<br/><span class="badge b-oc">[Borderline]</span> Approve + 贴 <code>v0.2-borderline</code><br/><span class="badge b-vm">[Needs Fix/Reject]</span> Request changes</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">4. 合入去向</div><div class="hst-v"><span class="badge b-co">@YihDu → v0.2</span><br/>Borderline 留备选池 1/10 择优</div></div>
+          </div>
+        </div>
+
+        <div class="lane l-vm">
+          <div class="lane-top">
+            <div><span class="lane-id" style="color:var(--vermilion)">QUEUE 03</span><span class="lane-name">原则与冻结数据争议（design-todo）</span></div>
+            <span class="owner-pill">2 位 Admin · @tongxuluo & @bijiaxihh（自动屏蔽 5 人池）</span>
+          </div>
+          <div class="hflow">
+            <div class="hstep"><div class="hst-k">1. 做什么</div><div class="hst-v">裁定社区质疑的老题可解性、音频/文本捷径、冻结 GT 与素材复核</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">2. 看什么入口</div><div class="hst-v"><div class="actions-row"><a class="mini-link" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/labels/design-todo">1 页总览</a><button class="mini-link" onclick="openDoc('main','docs/TASK_DESIGN_zh.md')">4 维度标准</button></div></div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">3. 怎么执行</div><div class="hst-v">单题数据 1 查 1 核；全局原则/淘汰两人对齐（分歧 <code>@YihDu</code>）；不采纳直接 Close</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">4. 合入去向</div><div class="hst-v"><span class="badge b-vm">绝不合 main</span><br/>切 <code>base → v0.2</code>（改 GT 贴 <code>allow-frozen-gt-edit</code>）</div></div>
+          </div>
+        </div>
+
+        <div class="lane l-pu">
+          <div class="lane-top">
+            <div><span class="lane-id" style="color:var(--purple)">QUEUE 04</span><span class="lane-name">v0.1 122 题全量主动体检（v0.2 分支 audit/）</span></div>
+            <span class="owner-pill">核心团队按 Domain 分片 · 零飞书直接改 v0.2 分支</span>
+          </div>
+          <div class="hflow">
+            <div class="hstep"><div class="hst-k">1. 做什么</div><div class="hst-v">逐题排查 122 道老题去玄学/防捷径（优先查带社区 Issue 的 <code>Flagged</code> 题）</div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">2. 看什么文档</div><div class="hst-v"><div class="actions-row"><button class="mini-link" onclick="openDoc('v0.2','audit/AUDIT_GUIDE.md')">读体检指南</button><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/v0.2/audit/AUDIT_GUIDE.md">✏️ 改指南</a><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/v0.2/audit/v01_audit.csv">✏️ 改 122 题表</a></div></div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">3. 怎么执行</div><div class="hst-v">在 <code>v0.2/audit/v01_audit.csv</code> 填 <code>auditor</code>、3 句 Reason 与结论 <code>Keep / Revise / Drop</code></div></div>
+            <div class="harr">→</div>
+            <div class="hstep"><div class="hst-k">4. 整改落点</div><div class="hst-v"><span class="badge b-pu">Revise / Drop</span><br/>统一提 PR 合入 <code>v0.2</code></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="release-row">
+        <div class="rel-box r-main">
+          <div class="rel-hd"><span>main 主线发版</span><span class="badge b-em">v0.1.1 补丁版</span></div>
+          <ol class="rel-ol">
+            <li>只收 <b>队列 1</b> 过审的 <code>task-fix</code>（不改 GT 与素材，保老榜可比）。</li>
+            <li>本批 Fix 清完后，将 <code>v0.1.1</code> Draft 指向最新 <code>main</code>，<b>全体 Core Authors 过一遍变更</b>后正式 Publish。</li>
+          </ol>
+        </div>
+        <div class="rel-box r-v02">
+          <div class="rel-hd"><span>v0.2 预发布分支 → 小版本发版</span><span class="badge b-co">v0.2.0 正式版</span></div>
+          <ol class="rel-ol">
+            <li><b>日常合入（@YihDu）：</b><code>Strong Accept</code> 新题 + 队列 3/4 整改陆续合进 <code>v0.2</code>；1/10 截稿后横向择优补录 <code>v0.2-borderline</code>，全量前沿模型跑榜淘汰饱和题。</li>
+          </ol>
+          <div class="signoff"><b>发版前硬闸口（All Authors Sign-Off）：</b>发布小版本前，<b>全体 Core Authors 统一过一遍最终题集与变更清单</b> → 确认无误后再统一合入 <code>main</code>、更新 <code>registry.json</code> 并发布 <code>v0.2.0</code>（积分与 Paper 署名至此生效）。</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-REVIEWER LOAD -->
+    <div class="panel reveal d3">
+      <div class="panel-hd">
+        <div>
+          <h2 class="panel-title">5 位审题人实时负载与已批进度</h2>
+          <div class="panel-note">点击任意审题人直接切到其名下待审列表 · 填顶部 Token 可显示精确到人头的已批票数</div>
+        </div>
+        <div class="legend">
+          <span><i class="swatch" style="background:var(--emerald)"></i>task-fix</span>
+          <span><i class="swatch" style="background:var(--cobalt)"></i>new-task</span>
+        </div>
+      </div>
+      <div class="rev-list" id="reviewerBars"></div>
+    </div>
+
+    <div class="drawer hidden" id="docDrawer">
+      <div class="panel-hd" style="margin-bottom:6px;padding-bottom:6px">
+        <span style="font-family:var(--mono);font-size:12px;font-weight:700" id="docTitle">Document</span>
+        <div class="ctrl-right">
+          <a class="mini-link edit" id="docEditLink" target="_blank" href="#">✏️ 在 GitHub 编辑</a>
+          <button class="mini-link" onclick="document.getElementById('docDrawer').classList.add('hidden')">关闭</button>
+        </div>
+      </div>
+      <pre id="docBody">Loading...</pre>
+    </div>
+  </section>
+
+  <!-- TAB 02: QUEUE 1 & 2 -->
+  <section id="tab-q1" class="hidden">
+    <div class="panel">
+      <div class="q-guide">
+        <div class="qg-cell"><div class="qg-k">谁负责</div><div class="qg-v">5 人池轮转抽 2 人（<code>bijiaxihh</code>, <code>joeyyhu</code>, <code>Qiming-Zhu</code>, <code>rosierao</code>, <code>hongxing-pan</code>）</div></div>
+        <div class="qg-cell"><div class="qg-k">看什么</div><div class="qg-v">先跑 <code>vle-review-pr</code> Skill，再对照 <code>docs/TASK_DESIGN_zh.md</code> 人眼看原片与 diff</div></div>
+        <div class="qg-cell"><div class="qg-k">怎么点</div><div class="qg-v">Fix 合格点 Approve；新题按 <b>[Strong Accept]</b> / <b>[Borderline]</b>(+贴 <code>v0.2-borderline</code>) / <b>[Reject]</b> 评审</div></div>
+        <div class="qg-cell"><div class="qg-k">文档直改</div><div class="qg-v"><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/main/docs/TASK_DESIGN_zh.md">✏️ 改设计标准</a> <a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/main/.agents/skills/vle-review-pr/SKILL.md">✏️ 改 Skill</a></div></div>
+      </div>
+      <div class="toolbar" id="q1Filters">
+        <button class="fchip active" data-f="in_review">在审队列</button>
+        <button class="fchip" data-f="ready">Ready (2/2)</button>
+        <button class="fchip" data-f="one_left">已有批准 (≥1)</button>
+        <button class="fchip" data-f="borderline">Borderline 备选</button>
+        <button class="fchip" data-f="fix">全部 task-fix</button>
+        <button class="fchip" data-f="new">已派 new-task</button>
+        <button class="fchip" data-f="stock">未放存量新题</button>
+        <select id="q1RevFilter">
+          <option value="">全部审题人</option>
+          <option value="bijiaxihh">@bijiaxihh</option>
+          <option value="joeyyhu">@joeyyhu</option>
+          <option value="Qiming-Zhu">@Qiming-Zhu</option>
+          <option value="rosierao">@rosierao</option>
+          <option value="hongxing-pan">@hongxing-pan</option>
+        </select>
+        <input id="q1Search" type="text" placeholder="搜 #PR / 任务 / 作者..." style="min-width:170px" />
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>PR</th><th>类别</th><th>合入分支</th><th>审批</th><th>审题人</th><th>标题</th></tr></thead>
+          <tbody id="q1Body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 03: QUEUE 3 DESIGN TODO -->
+  <section id="tab-q2" class="hidden">
+    <div class="panel">
+      <div class="q-guide">
+        <div class="qg-cell"><div class="qg-k">谁负责</div><div class="qg-v">2 位 Admin：<code>@tongxuluo</code> & <code>@bijiaxihh</code>（系统已屏蔽不进 5 人池）</div></div>
+        <div class="qg-cell"><div class="qg-k">看什么</div><div class="qg-v">1 页同屏核查全部原则 Issue 与改 GT/题意 PR，对照冻结 <code>v0.1</code> 铁律</div></div>
+        <div class="qg-cell"><div class="qg-k">怎么执行</div><div class="qg-v">绝不合 <code>main</code>！采纳 PR 切 <code>base → v0.2</code>（改 GT 贴 <code>allow-frozen-gt-edit</code>）合入；不采纳直接 Close</div></div>
+        <div class="qg-cell"><div class="qg-k">快捷入口</div><div class="qg-v"><a class="mini-link" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/labels/design-todo">GitHub 1 页总览 ↗</a></div></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>编号</th><th>种类</th><th>负责人</th><th>评论</th><th>标题</th></tr></thead>
+          <tbody id="q2Body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 04: QUEUE 4 v0.1 122-TASK AUDIT -->
+  <section id="tab-q3" class="hidden">
+    <div class="panel">
+      <div class="q-guide">
+        <div class="qg-cell"><div class="qg-k">谁负责</div><div class="qg-v">核心团队按 12 Domain 分片认领，写入 <code>auditor</code> 列</div></div>
+        <div class="qg-cell"><div class="qg-k">看什么</div><div class="qg-v">读 <code>v0.2/audit/AUDIT_GUIDE.md</code>，优先排查带社区 Issue 标红的 <code>Flagged</code> 题</div></div>
+        <div class="qg-cell"><div class="qg-k">怎么执行</div><div class="qg-v">直接网页编辑 <code>v0.2/audit/v01_audit.csv</code>，填 <code>Keep / Revise / Drop</code> 与 3 句 Reason</div></div>
+        <div class="qg-cell"><div class="qg-k">直接编辑（v0.2 分支）</div><div class="qg-v"><a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/v0.2/audit/AUDIT_GUIDE.md">✏️ 改体检规范</a> <a class="mini-link edit" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/v0.2/audit/v01_audit.csv">✏️ 改 122 题表</a></div></div>
+      </div>
+      <div class="panel-note" id="q3Summary">正在从 v0.2 分支同步 audit/v01_audit.csv...</div>
+      <div class="prog-strip" id="q3Prog"></div>
+      <div class="toolbar">
+        <select id="q3Domain"><option value="">全部 12 Domain</option></select>
+        <select id="q3Status">
+          <option value="">全部状态</option>
+          <option value="Flagged">已有社区质疑 Issue（优先查）</option>
+          <option value="Pending">待查 (Pending)</option>
+          <option value="Keep">保留 (Keep)</option>
+          <option value="Revise">v0.2 整改 (Revise)</option>
+          <option value="Drop">v0.2 淘汰 (Drop)</option>
+        </select>
+        <input id="q3Search" type="text" placeholder="搜索 task_id / 审计人 / 理由..." style="min-width:200px" />
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Task ID</th><th>Domain</th><th>Capability</th><th>模态</th><th>关联 Issue</th><th>结论</th><th>审计人</th><th>备注 / Reason</th></tr></thead>
+          <tbody id="q3Body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const REVIEWERS = ["bijiaxihh", "joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan"];
+let STATE = { prs: [], issues: [], v01_tasks: [] };
+let APPROVED_PR_SET = new Set();
+let q1Mode = "in_review";
+
+function lbls(x) { return (x.labels || []).map(l => typeof l === "string" ? l : l.name); }
+function isDesignTodo(x) { return lbls(x).includes("design-todo"); }
+function classifyPR(pr) {
+  const L = lbls(pr), tl = (pr.title || "").toLowerCase();
+  if (L.includes("design-todo")) return "design-todo";
+  if (L.includes("infra") || tl.startsWith("[infra]")) return "infra";
+  if (L.includes("task-fix") || tl.startsWith("[fix]") || tl.startsWith("fix(")) return "task-fix";
+  return "new-task";
+}
+function prReviewMeta(pr) {
+  const head = (pr.head && pr.head.sha) || "";
+  const req = [...new Set((pr.requested_reviewers || []).map(r => r.login).filter(Boolean))];
+  const appr = [...new Set((pr.reviews || []).filter(r => r.state === "APPROVED" && (!head || r.commit_id === head)).map(r => r.user && r.user.login).filter(Boolean))];
+  const apprCount = appr.length > 0 ? appr.length : (lbls(pr).includes("ready-to-merge") ? 2 : (APPROVED_PR_SET.has(pr.number) ? 1 : 0));
+  return { req, appr, apprCount };
+}
+
+function parseCsvLine(line) {
+  const res = []; let cur = "", inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (inQ && line[i+1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+    else if (ch === ',' && !inQ) { res.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  res.push(cur);
+  return res;
+}
+
+async function fetchAllPages(urlBase, hdrs, maxPages = 8) {
+  const all = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const sep = urlBase.includes("?") ? "&" : "?";
+    const res = await fetch(`${urlBase}${sep}per_page=100&page=${page}`, { headers: hdrs });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const batch = await res.json();
+    if (!Array.isArray(batch)) break;
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all;
+}
+
+async function openDoc(branch, path) {
+  const repo = document.getElementById("repoSelect").value;
+  const drawer = document.getElementById("docDrawer");
+  document.getElementById("docTitle").textContent = `${repo} @ ${branch} / ${path}`;
+  document.getElementById("docEditLink").href = `https://github.com/${repo}/edit/${branch}/${path}`;
+  document.getElementById("docBody").textContent = "正在从 GitHub 拉取最新文档...";
+  drawer.classList.remove("hidden");
+  drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/${repo}/${branch}/${path}?t=${Date.now()}`);
+    document.getElementById("docBody").textContent = res.ok ? await res.text() : `未能加载 (HTTP ${res.status})`;
+  } catch (e) {
+    document.getElementById("docBody").textContent = `加载失败 (${e.message})，请点击右上角在 GitHub 查看或编辑。`;
+  }
+}
+
+function renderAll() {
+  const prs = STATE.prs || [], issues = STATE.issues || [], v01 = STATE.v01_tasks || [];
+  let readyMain = 0, readyV02 = 0, borderline = 0, oneLeft = 0, fixQ = 0, newQ = 0, stockNew = 0;
+  const load = {};
+  REVIEWERS.forEach(u => load[u] = { fix: 0, nw: 0, appr: 0 });
+
+  prs.forEach(pr => {
+    const cat = classifyPR(pr), L = lbls(pr), { req, appr, apprCount } = prReviewMeta(pr);
+    if (cat === "design-todo" || cat === "infra") return;
+    if (L.includes("v0.2-borderline")) borderline++;
+    if (L.includes("ready-to-merge") || (apprCount >= 2 && !L.includes("v0.2-borderline"))) {
+      if (cat === "task-fix") readyMain++; else readyV02++;
+    }
+    if (apprCount === 1 && L.includes("waiting-on-reviewer")) oneLeft++;
+    const engaged = req.length > 0 || apprCount > 0;
+    if (cat === "task-fix" && engaged) fixQ++;
+    if (cat === "new-task") { if (engaged) newQ++; else stockNew++; }
+    req.forEach(u => { if (load[u]) { if (cat === "task-fix") load[u].fix++; else load[u].nw++; } });
+    appr.forEach(u => { if (load[u]) load[u].appr++; });
+  });
+
+  const designItems = [
+    ...issues.filter(isDesignTodo).map(i => ({ ...i, _kind: "Issue" })),
+    ...prs.filter(isDesignTodo).map(p => ({ ...p, _kind: "PR" }))
+  ].sort((a,b) => a.number - b.number);
+
+  document.getElementById("cntQ1").textContent = fixQ + newQ;
+  document.getElementById("cntQ2").textContent = designItems.length;
+  document.getElementById("cntQ3").textContent = v01.length || "-";
+
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="metric"><span class="m-kicker">Ready → main</span><span class="m-val c-em">${readyMain}</span><span class="m-sub">v0.1.1 补丁 · ≥1票 ${oneLeft}</span></div>
+    <div class="metric"><span class="m-kicker">Ready → v0.2</span><span class="m-val c-co">${readyV02}</span><span class="m-sub">Strong Accept 新题</span></div>
+    <div class="metric"><span class="m-kicker">Borderline 池</span><span class="m-val c-oc">${borderline}</span><span class="m-sub">1/10 截稿横向择优</span></div>
+    <div class="metric"><span class="m-kicker">Design TODO</span><span class="m-val c-vm">${designItems.length}</span><span class="m-sub">@tongxuluo & @bijiaxihh</span></div>
+    <div class="metric"><span class="m-kicker">在审 / 未放存量</span><span class="m-val">${fixQ + newQ}<span style="font-size:17px;color:var(--muted)">/${stockNew}</span></span><span class="m-sub">Fix ${fixQ} · New ${newQ}</span></div>
+  `;
+
+  const maxL = Math.max(1, ...REVIEWERS.map(u => load[u].fix + load[u].nw));
+  document.getElementById("reviewerBars").innerHTML = REVIEWERS.map(u => {
+    const l = load[u], tot = l.fix + l.nw;
+    const tag = u === "hongxing-pan" && tot === 0 ? '<span class="badge b-ink">待接受</span>' : '';
+    const apprTxt = l.appr > 0 ? ` · ✅${l.appr}` : '';
+    return `<div class="rev-item" onclick="jumpReviewer('${u}')">
+      <div class="rev-user">@${u} ${tag}</div>
+      <div class="bar-rail"><div class="bar-fix" style="width:${l.fix/maxL*100}%"></div><div class="bar-new" style="width:${l.nw/maxL*100}%"></div></div>
+      <div class="rev-num"><b>${tot}</b> (${l.fix}F/${l.nw}N)${apprTxt}</div>
+    </div>`;
+  }).join("");
+
+  renderQ1();
+  renderQ2(designItems);
+  renderQ3();
+}
+
+function jumpReviewer(u) {
+  document.getElementById("q1RevFilter").value = u;
+  q1Mode = "in_review";
+  document.querySelectorAll("#q1Filters .fchip").forEach(b => b.classList.toggle("active", b.dataset.f === "in_review"));
+  switchTab("q1");
+  renderQ1();
+}
+
+function renderQ1() {
+  const revF = document.getElementById("q1RevFilter").value;
+  const q = (document.getElementById("q1Search").value || "").toLowerCase();
+  const rows = (STATE.prs || []).filter(pr => {
+    const cat = classifyPR(pr);
+    if (cat === "design-todo" || cat === "infra") return false;
+    const L = lbls(pr), { req, appr, apprCount } = prReviewMeta(pr), engaged = req.length > 0 || apprCount > 0;
+    if (q1Mode === "in_review" && !engaged) return false;
+    if (q1Mode === "ready" && !(L.includes("ready-to-merge") || (apprCount >= 2 && !L.includes("v0.2-borderline")))) return false;
+    if (q1Mode === "one_left" && apprCount < 1) return false;
+    if (q1Mode === "borderline" && !L.includes("v0.2-borderline")) return false;
+    if (q1Mode === "fix" && cat !== "task-fix") return false;
+    if (q1Mode === "new" && !(cat === "new-task" && engaged)) return false;
+    if (q1Mode === "stock" && !(cat === "new-task" && !engaged)) return false;
+    if (revF && !req.includes(revF) && !appr.includes(revF)) return false;
+    if (q && !(`#${pr.number} ${pr.title} ${(pr.user&&pr.user.login)||''}`.toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a,b) => a.number - b.number);
+
+  document.getElementById("q1Body").innerHTML = rows.map(pr => {
+    const cat = classifyPR(pr), L = lbls(pr), { req, appr, apprCount } = prReviewMeta(pr);
+    const revs = [
+      ...appr.map(u => `<span class="badge b-em">✅@${u}</span>`),
+      ...req.map(u => `<span class="badge b-ink">⏳@${u}</span>`)
+    ].join(" ") || '<span class="badge b-ink">未派审</span>';
+    const bl = L.includes("v0.2-borderline") ? ' <span class="badge b-oc">BL</span>' : '';
+    return `<tr>
+      <td><a class="row-link" target="_blank" href="${pr.html_url}">#${pr.number}</a></td>
+      <td><span class="badge ${cat==='task-fix'?'b-em':'b-co'}">${cat}</span>${bl}</td>
+      <td><span class="badge ${cat==='task-fix'?'b-em':'b-oc'}">${cat==='task-fix'?'main':'v0.2'}</span></td>
+      <td style="font-family:var(--mono);font-weight:600">${apprCount}/2</td>
+      <td>${revs}</td>
+      <td><a class="row-link" target="_blank" href="${pr.html_url}">${pr.title}</a></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:22px">当前筛选无匹配 PR</td></tr>';
+}
+
+function renderQ2(items) {
+  document.getElementById("q2Body").innerHTML = items.map(it => {
+    const ass = (it.assignees || []).map(a => '@' + a.login).join(", ") || "—";
+    return `<tr>
+      <td><a class="row-link" target="_blank" href="${it.html_url}">#${it.number}</a></td>
+      <td><span class="badge ${it._kind==='PR'?'b-oc':'b-vm'}">${it._kind}</span></td>
+      <td style="font-family:var(--mono);font-size:11.5px">${ass}</td>
+      <td style="font-family:var(--mono)">${it.comments || 0}</td>
+      <td><a class="row-link" target="_blank" href="${it.html_url}">${it.title}</a></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:22px">暂无 design-todo 项</td></tr>';
+}
+
+function renderQ3() {
+  const tasks = STATE.v01_tasks || [];
+  const domSel = document.getElementById("q3Domain");
+  if (domSel.options.length <= 1 && tasks.length) {
+    [...new Set(tasks.map(t => t.domain))].sort().forEach(d => {
+      const o = document.createElement("option"); o.value = d; o.textContent = d; domSel.appendChild(o);
+    });
+  }
+  const ct = { Keep:0, Revise:0, Drop:0, Flagged:0, Pending:0 };
+  tasks.forEach(t => ct[t.status] = (ct[t.status] || 0) + 1);
+  const n = Math.max(1, tasks.length);
+  document.getElementById("q3Prog").innerHTML = `
+    <div style="width:${ct.Keep/n*100}%;background:var(--emerald)"></div>
+    <div style="width:${ct.Revise/n*100}%;background:var(--ochre)"></div>
+    <div style="width:${ct.Drop/n*100}%;background:var(--vermilion)"></div>
+    <div style="width:${ct.Flagged/n*100}%;background:#ea580c"></div>
+  `;
+  document.getElementById("q3Summary").textContent = tasks.length
+    ? `共 ${tasks.length} 题 · 社区已点名(高优先) ${ct.Flagged} · 待查 ${ct.Pending} · 保留 ${ct.Keep} · v0.2整改 ${ct.Revise} · 淘汰 ${ct.Drop}`
+    : "仅 vision-last-exam 仓库包含 v0.1 122 题体检清单";
+  const df = domSel.value, sf = document.getElementById("q3Status").value, q = (document.getElementById("q3Search").value||"").toLowerCase();
+  const rows = tasks.filter(t => (!df || t.domain===df) && (!sf || t.status===sf) && (!q || `${t.task_id} ${t.domain} ${t.auditor} ${t.solvability_reason} ${t.notes}`.toLowerCase().includes(q)));
+  const cls = { Keep:"b-em", Revise:"b-oc", Drop:"b-vm", Flagged:"b-vm", Pending:"b-ink" };
+  document.getElementById("q3Body").innerHTML = rows.map(t => {
+    const iss = (t.linked_issues||[]).map(num => `<a class="mini-link" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/issues/${num.replace('#','')}">${num}</a>`).join(" ") || "—";
+    const note = [t.solvability_reason, t.notes].filter(Boolean).join(" · ") || "—";
+    return `<tr>
+      <td><a class="row-link" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/tree/main/tasks/${t.task_id}" style="font-family:var(--mono);font-size:11.5px">${t.task_id}</a></td>
+      <td>${t.domain}</td>
+      <td>${t.capability}</td>
+      <td><span class="badge b-ink">${t.modality}</span></td>
+      <td>${iss}</td>
+      <td><span class="badge ${cls[t.status]||'b-ink'}">${t.status}</span></td>
+      <td style="font-family:var(--mono);font-size:11.5px">${t.auditor || "—"}</td>
+      <td style="font-size:11.5px;color:var(--ink-2)">${note}</td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:22px">暂无匹配记录</td></tr>';
+}
+
+function switchTab(t) {
+  document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+  ["overview","q1","q2","q3"].forEach(k => document.getElementById("tab-" + k).classList.toggle("hidden", k !== t));
+}
+document.querySelectorAll("#tabBar .tab").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelectorAll("#q1Filters .fchip").forEach(b => b.addEventListener("click", () => {
+  q1Mode = b.dataset.f;
+  document.querySelectorAll("#q1Filters .fchip").forEach(x => x.classList.toggle("active", x === b));
+  renderQ1();
+}));
+["q1RevFilter","q3Domain","q3Status"].forEach(id => document.getElementById(id).addEventListener("change", () => id.startsWith("q1") ? renderQ1() : renderQ3()));
+["q1Search","q3Search"].forEach(id => document.getElementById(id).addEventListener("input", () => id.startsWith("q1") ? renderQ1() : renderQ3()));
+
+const savedTok = localStorage.getItem("vle_ops_gh_token") || "";
+if (savedTok) document.getElementById("tokenInput").value = savedTok;
+document.getElementById("tokenInput").addEventListener("change", e => {
+  localStorage.setItem("vle_ops_gh_token", e.target.value.trim());
+  liveSync();
+});
+
+async function liveSync() {
+  const repo = document.getElementById("repoSelect").value;
+  const tok = document.getElementById("tokenInput").value.trim();
+  const hdrs = tok ? { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" } : { Accept: "application/vnd.github+json" };
+  const st = document.getElementById("syncStatus");
+  const dot = document.getElementById("pulseDot");
+  dot.className = "pulse syncing";
+  st.textContent = `SYNCING ALL PAGES · ${repo}...`;
+  try {
+    const [prs, rawIss, apprSearchRes, csvRes] = await Promise.all([
+      fetchAllPages(`https://api.github.com/repos/${repo}/pulls?state=open`, hdrs),
+      fetchAllPages(`https://api.github.com/repos/${repo}/issues?state=open`, hdrs),
+      fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${repo} is:pr is:open review:approved`)}&per_page=100`, { headers: hdrs }).catch(() => null),
+      repo === "vision-last-exam/vision-last-exam"
+        ? fetch(`https://raw.githubusercontent.com/${repo}/v0.2/audit/v01_audit.csv?t=${Date.now()}`).catch(() => null)
+        : Promise.resolve(null)
+    ]);
+
+    APPROVED_PR_SET = new Set();
+    if (apprSearchRes && apprSearchRes.ok) {
+      const sdata = await apprSearchRes.json();
+      (sdata.items || []).forEach(it => APPROVED_PR_SET.add(it.number));
+    }
+
+    if (tok && APPROVED_PR_SET.size > 0) {
+      await Promise.all([...APPROVED_PR_SET].slice(0, 50).map(async num => {
+        const target = prs.find(p => p.number === num);
+        if (!target) return;
+        const rRes = await fetch(`https://api.github.com/repos/${repo}/pulls/${num}/reviews?per_page=50`, { headers: hdrs });
+        if (rRes.ok) target.reviews = await rRes.json();
+      }));
+    }
+
+    STATE.prs = prs;
+    STATE.issues = rawIss.filter(i => !i.pull_request);
+    STATE.v01_tasks = [];
+    if (csvRes && csvRes.ok) {
+      const lines = (await csvRes.text()).trim().split(/\r?\n/).slice(1);
+      STATE.v01_tasks = lines.filter(Boolean).map(ln => {
+        const c = parseCsvLine(ln);
+        return {
+          task_id: c[0] || "",
+          domain: c[1] || "",
+          capability: c[2] || "",
+          modality: c[3] || "",
+          linked_issues: (c[4] || "").split(";").map(s => s.trim()).filter(Boolean),
+          status: c[5] || "Pending",
+          auditor: c[6] || "",
+          solvability_reason: c[7] || "",
+          notes: c[8] || ""
+        };
+      });
+    }
+    dot.className = "pulse";
+    st.textContent = `LIVE SYNC · ${prs.length} PRs · ${STATE.issues.length} ISSUES · ${STATE.v01_tasks.length} v0.1 · ${new Date().toLocaleTimeString()}`;
+    renderAll();
+  } catch (e) {
+    dot.className = "pulse err";
+    st.textContent = `SYNC ERROR (${e.message}) — 可填入 GitHub Token 解除每小时 60 次限流`;
+  }
+}
+
+document.getElementById("refreshBtn").addEventListener("click", liveSync);
+document.getElementById("repoSelect").addEventListener("change", () => {
+  document.getElementById("q3Domain").innerHTML = '<option value="">全部 12 Domain</option>';
+  liveSync();
+});
+
+liveSync();
+</script>
+</body>
+</html>
