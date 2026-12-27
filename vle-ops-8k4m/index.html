@@ -753,15 +753,61 @@ async function liveSync() {
   const hdrs = tok ? { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" } : { Accept: "application/vnd.github+json" };
   document.getElementById("syncDot").classList.add("busy");
   document.getElementById("syncText").textContent = "正在同步最新数据...";
+
+  // 1. Restore cached snapshot from localStorage if present
   try {
-    const [prs, rawIss, apprRes, csvRes] = await Promise.all([
-      fetchAllPages(`https://api.github.com/repos/${REPO}/pulls?state=open`, hdrs),
-      fetchAllPages(`https://api.github.com/repos/${REPO}/issues?state=open`, hdrs),
-      fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${REPO} is:pr is:open review:approved`)}&per_page=100`, { headers: hdrs }).catch(()=>null),
+    const cached = localStorage.getItem("vle_ops_cached_state_v2");
+    if (cached && (!STATE.prs || STATE.prs.length === 0)) {
+      const parsed = JSON.parse(cached);
+      if (parsed && Array.isArray(parsed.prs)) {
+        STATE = parsed;
+        renderAll();
+      }
+    }
+  } catch (_) {}
+
+  // 2. Always fetch zero-rate-limit server snapshot (./data.json) + raw CSV first
+  let snapshotTime = "";
+  try {
+    const [snapRes, csvRes] = await Promise.all([
+      fetch(`./data.json?t=${Date.now()}`).catch(()=>null),
       fetch(`https://raw.githubusercontent.com/${REPO}/v0.2/audit/v01_audit.csv?t=${Date.now()}`).catch(()=>null)
     ]);
-    APPROVED_SET = new Set();
-    if (apprRes && apprRes.ok) ((await apprRes.json()).items||[]).forEach(i => APPROVED_SET.add(i.number));
+    if (snapRes && snapRes.ok) {
+      const snap = await snapRes.json();
+      if (snap && Array.isArray(snap.prs)) {
+        STATE.prs = snap.prs;
+        STATE.issues = snap.issues || [];
+        if (Array.isArray(snap.v01_tasks) && snap.v01_tasks.length) STATE.v01_tasks = snap.v01_tasks;
+        if (Array.isArray(snap.approved_numbers)) APPROVED_SET = new Set(snap.approved_numbers);
+        snapshotTime = snap.generated_at ? new Date(snap.generated_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
+      }
+    }
+    if (csvRes && csvRes.ok) {
+      const lines = (await csvRes.text()).trim().split(/\r?\n/).slice(1);
+      STATE.v01_tasks = lines.filter(Boolean).map(ln => {
+        const c = parseCsvLine(ln);
+        return { task_id:c[0]||"", domain:c[1]||"", capability:c[2]||"", modality:c[3]||"", linked_issues:(c[4]||"").split(";").map(s=>s.trim()).filter(Boolean), status:c[5]||"Pending", auditor:c[6]||"" };
+      });
+    }
+    if (STATE.prs.length || STATE.issues.length || STATE.v01_tasks.length) {
+      try { localStorage.setItem("vle_ops_cached_state_v2", JSON.stringify(STATE)); } catch (_) {}
+      renderAll();
+    }
+  } catch (_) {}
+
+  // 3. Best-effort real-time upgrade via GitHub REST API (never wipes STATE on 403 rate-limit)
+  try {
+    const [prs, rawIss, apprRes] = await Promise.all([
+      fetchAllPages(`https://api.github.com/repos/${REPO}/pulls?state=open`, hdrs),
+      fetchAllPages(`https://api.github.com/repos/${REPO}/issues?state=open`, hdrs),
+      fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${REPO} is:pr is:open review:approved`)}&per_page=100`, { headers: hdrs }).catch(()=>null)
+    ]);
+    const prevReviews = new Map((STATE.prs||[]).map(p => [p.number, p.reviews]));
+    prs.forEach(p => { if (!p.reviews && prevReviews.get(p.number)) p.reviews = prevReviews.get(p.number); });
+    if (apprRes && apprRes.ok) {
+      APPROVED_SET = new Set(((await apprRes.json()).items||[]).map(i => i.number));
+    }
     if (tok && APPROVED_SET.size > 0) {
       await Promise.all([...APPROVED_SET].slice(0,50).map(async num => {
         const t = prs.find(p => p.number === num); if (!t) return;
@@ -771,17 +817,17 @@ async function liveSync() {
     }
     STATE.prs = prs;
     STATE.issues = rawIss.filter(i => !i.pull_request);
-    if (csvRes && csvRes.ok) {
-      const lines = (await csvRes.text()).trim().split(/\r?\n/).slice(1);
-      STATE.v01_tasks = lines.filter(Boolean).map(ln => {
-        const c = parseCsvLine(ln);
-        return { task_id:c[0]||"", domain:c[1]||"", capability:c[2]||"", modality:c[3]||"", linked_issues:(c[4]||"").split(";").map(s=>s.trim()).filter(Boolean), status:c[5]||"Pending", auditor:c[6]||"" };
-      });
-    }
+    try { localStorage.setItem("vle_ops_cached_state_v2", JSON.stringify(STATE)); } catch (_) {}
     document.getElementById("syncText").textContent = `已实时同步 · ${new Date().toLocaleTimeString()}`;
     renderAll();
   } catch (e) {
-    document.getElementById("syncText").textContent = "已加载本地快照（点击刷新同步）";
+    if (STATE.prs && STATE.prs.length > 0) {
+      document.getElementById("syncText").textContent = snapshotTime
+        ? `已同步最新数据（自动快照 ${snapshotTime}）`
+        : "已同步自动快照（当前网络触发 GitHub 匿名限流，已自动兜底）";
+    } else {
+      document.getElementById("syncText").textContent = "GitHub 匿名限流，请在页脚高级设置填入只读 Token";
+    }
   } finally {
     document.getElementById("syncDot").classList.remove("busy");
   }
