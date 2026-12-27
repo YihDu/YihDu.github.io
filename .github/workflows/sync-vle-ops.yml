@@ -2,7 +2,7 @@ name: Sync VLE Ops Dashboard Data
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
