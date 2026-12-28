@@ -22,7 +22,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import base64, csv, io, json, os, urllib.parse, urllib.request
+          import base64, csv, io, json, os, re, urllib.parse, urllib.request
           from datetime import datetime, timezone
           from pathlib import Path
 
@@ -157,17 +157,58 @@ jobs:
               for lbl in ("ai:strong-accept", "ai:borderline", "ai:needs-fix")
           )
           live_ai_labeled = sum(ai_tiers.values()) + closed_ai_reject + closed_ai_other
+          # Parse exact token & USD telemetry embedded by ai_prescreen_pr.py in PR comments
+          usage_re = re.compile(r"<!--\s*vle-prescreen-usage:\s*(\{[^\n]+\})\s*-->")
+          tracked_ids = set()
+          tracked_in = 0
+          tracked_out = 0
+          tracked_tot = 0
+          tracked_usd = 0.0
+          try:
+              for page in range(1, 5):
+                  batch = get_json(
+                      f"https://api.github.com/repos/{REPO}/issues/comments?sort=updated&direction=desc&per_page=100&page={page}"
+                  )
+                  if not isinstance(batch, list) or not batch:
+                      break
+                  for c in batch:
+                      cid = c.get("id")
+                      if cid in tracked_ids:
+                          continue
+                      m = usage_re.search(c.get("body") or "")
+                      if not m:
+                          continue
+                      try:
+                          u = json.loads(m.group(1))
+                      except Exception:
+                          continue
+                      tracked_ids.add(cid)
+                      tracked_in += int(u.get("in") or 0)
+                      tracked_out += int(u.get("out") or 0)
+                      tracked_tot += int(u.get("total") or (int(u.get("in") or 0) + int(u.get("out") or 0)))
+                      tracked_usd += float(u.get("usd") or 0.0)
+                  if len(batch) < 100:
+                      break
+          except Exception:
+              pass
+          tracked_runs = len(tracked_ids)
           base_labeled = int(prescreen_base.get("baseline_ai_labeled", 40))
           base_cnt = int(prescreen_base.get("baseline_count", prescreen_base.get("count", 0)))
           base_usd = float(prescreen_base.get("baseline_usd", prescreen_base.get("total_usd", 0.0)))
           est_low = float(prescreen_base.get("est_low_usd", 0.08))
           delta_online = max(0, live_ai_labeled - base_labeled)
-          tot_cnt = base_cnt + delta_online
-          tot_usd = round(base_usd + delta_online * est_low, 2)
+          untracked_delta = max(0, delta_online - tracked_runs)
+          tot_cnt = base_cnt + max(delta_online, tracked_runs)
+          tot_usd = round(base_usd + tracked_usd + untracked_delta * est_low, 2)
           prescreen_meta = {
               "count": tot_cnt,
               "total_usd": tot_usd,
               "avg_usd": round(tot_usd / tot_cnt, 2) if tot_cnt else 0.0,
+              "tracked_runs": tracked_runs,
+              "tracked_in_tokens": tracked_in,
+              "tracked_out_tokens": tracked_out,
+              "tracked_total_tokens": tracked_tot,
+              "tracked_usd": round(tracked_usd, 4),
               "live_ai_labeled": live_ai_labeled,
               "online_since_baseline": delta_online,
               "open_tiers": ai_tiers,

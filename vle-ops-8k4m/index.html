@@ -197,8 +197,9 @@
     padding: 16px 18px; margin-bottom: 18px; font-size: 12.5px; color: var(--ink2);
   }
   .wl-kpi-row {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
   }
+  @media (max-width: 960px) { .wl-kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .wl-kpi {
     background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
   }
@@ -967,20 +968,41 @@ function renderWorkload(load, designItems, v01) {
   }).join("");
 
   const ps = STATE.prescreen || null;
+  const fmtTok = n => {
+    const v = Number(n || 0);
+    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)}M`;
+    if (v >= 1_000) return `${(v / 1_000).toFixed(1)}k`;
+    return String(v);
+  };
   const psLinks = en
     ? ` · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">Pre-Screen Rubric</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/scripts/ai_prescreen_pr.py">Script</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/workflows/pr-queue.yml">Workflow</a>`
     : ` · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">防 Slop 规则</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/scripts/ai_prescreen_pr.py">预筛脚本</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/workflows/pr-queue.yml">自动流水线</a>`;
   const psTiers = ps && ps.open_tiers
     ? (en ? ` · Open AI labels: Strong <b>${ps.open_tiers.strong_accept||0}</b> / Borderline <b>${ps.open_tiers.borderline||0}</b> / Fix <b>${ps.open_tiers.needs_fix||0}</b> / Closed Reject <b>${ps.closed_reject||0}</b>` : ` · 在审 ai 标签：Strong <b>${ps.open_tiers.strong_accept||0}</b> / Borderline <b>${ps.open_tiers.borderline||0}</b> / Fix <b>${ps.open_tiers.needs_fix||0}</b> / 已关 Reject <b>${ps.closed_reject||0}</b>`)
     : "";
+  const trRuns = Number((ps && ps.tracked_runs) || 0);
+  const trIn = Number((ps && ps.tracked_in_tokens) || 0);
+  const trOut = Number((ps && ps.tracked_out_tokens) || 0);
+  const trTot = Number((ps && ps.tracked_total_tokens) || (trIn + trOut));
+  const trUsd = Number((ps && ps.tracked_usd) || 0);
+  const tokNote = trRuns > 0
+    ? (en ? ` · Tracked ${trRuns} runs: <b>${fmtTok(trTot)}</b> tok (${fmtTok(trIn)} in / ${fmtTok(trOut)} out, $${trUsd.toFixed(2)})` : ` · 实测 ${trRuns} 题：<b>${fmtTok(trTot)}</b> tok（${fmtTok(trIn)} in / ${fmtTok(trOut)} out，实付 $${trUsd.toFixed(2)}）`)
+    : "";
+  const psKpiVal = ps ? `$${Number(ps.total_usd || 0).toFixed(2)}` : "—";
+  const psKpiSub = ps
+    ? (trRuns > 0
+        ? (en ? `${ps.count||0} tasks (~$${Number(ps.avg_usd||0).toFixed(2)}/ea) · ${fmtTok(trTot)} tok (${trRuns} tracked)` : `已筛 ${ps.count||0} 题（~$${Number(ps.avg_usd||0).toFixed(2)}/题）· 实测 ${fmtTok(trTot)} tok`)
+        : (en ? `${ps.count||0} tasks (~$${Number(ps.avg_usd||0).toFixed(2)}/ea) · live token meter active` : `已筛 ${ps.count||0} 题（~$${Number(ps.avg_usd||0).toFixed(2)}/题）· 新题起实时累计 Token`))
+    : (en ? "Active in CI" : "已接入流水线");
   const psLine = ps
-    ? (en ? `<div>AI Anti-Slop Pre-Screen (low tier): <b>${ps.count||0}</b> tasks screened · est. <b>$${Number(ps.total_usd||0).toFixed(2)}</b> (~$${Number(ps.avg_usd||0).toFixed(2)}/task${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""})${psLinks}</div>` : `<div>AI 防 Slop 预筛（low 档）：累计已筛 <b>${ps.count||0}</b> 题 · 累计估算 <b>$${Number(ps.total_usd||0).toFixed(2)}</b>（均价 ~$${Number(ps.avg_usd||0).toFixed(2)}/题${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""}）${psLinks}</div>`)
+    ? (en ? `<div>AI Anti-Slop Pre-Screen (low tier): <b>${ps.count||0}</b> tasks screened · total <b>$${Number(ps.total_usd||0).toFixed(2)}</b> (~$${Number(ps.avg_usd||0).toFixed(2)}/task${tokNote}${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""})${psLinks}</div>` : `<div>AI 防 Slop 预筛（low 档）：累计已筛 <b>${ps.count||0}</b> 题 · 累计 <b>$${Number(ps.total_usd||0).toFixed(2)}</b>（均价 ~$${Number(ps.avg_usd||0).toFixed(2)}/题${tokNote}${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""}）${psLinks}</div>`)
     : `<div>${en ? "AI Anti-Slop Pre-Screen: active in CI" : "AI 防 Slop 预筛：已接入流水线"}${psLinks}</div>`;
 
   document.getElementById("workloadBody").innerHTML = `
     <div class="wl-kpi-row">
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? `${REVIEWERS.length} Core Reviewers · Completed` : `审题 ${REVIEWERS.length} 人 · 累计已做`}</div><div class="wl-kpi-v" style="color:var(--em)">${totDone}</div><div class="wl-kpi-s">${en ? `Open ${totOpenDone} + Closed ${totClosed}` : `本轮 Open ${totOpenDone} + 已结 ${totClosed}`}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? `${REVIEWERS.length} Core Reviewers · Pending` : `审题 ${REVIEWERS.length} 人 · 当前还没做`}</div><div class="wl-kpi-v" style="color:var(--oc)">${totPend}</div><div class="wl-kpi-s">${en ? `Fixes ${totFix} + New ${totNew} + Issues ${totIss}` : `修 Bug ${totFix} + 新题 ${totNew} + Fix Issue ${totIss}`}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">${en ? "AI Pre-Screen · Cost & Tokens" : "AI 预筛 · 费用与 Token"}</div><div class="wl-kpi-v" style="color:var(--pu)">${psKpiVal}</div><div class="wl-kpi-s">${psKpiSub}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 3 · Design Decisions" : "队列 3 · 原则裁定"}</div><div class="wl-kpi-v">${closedDesign} / ${designTot}</div><div class="wl-kpi-s">${en ? `Closed ${closedDesign} · Open ${designItems.length} (${designIssCnt} Iss + ${designPrCnt} PR)` : `已结 ${closedDesign} · 剩 ${designItems.length}（${designIssCnt} Issue + ${designPrCnt} PR）`}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 4 · v0.1 122 Audit" : "队列 4 · 122 题体检"}</div><div class="wl-kpi-v">${doneAudit.length} / ${v01.length}</div><div class="wl-kpi-s">${doneAudit.length ? (en ? `${auditPct}% complete` : `已完成 ${auditPct}%`) : (en ? "Awaiting team sign-up" : "待团队认领填写")}</div></div>
     </div>
