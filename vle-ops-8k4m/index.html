@@ -316,7 +316,7 @@
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @hongxing-pan 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="lijm48">@lijm48 <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/lijm48" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @lijm48 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="WangRongsheng">@WangRongsheng <span class="role-mini">新题审</span><a class="gh-ext" href="https://github.com/WangRongsheng" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @WangRongsheng 的 GitHub 主页">↗</a></div>
-      <div class="person" role="button" tabindex="0" data-user="tongxuluo">@tongxuluo <span class="role-mini">原则裁定</span><a class="gh-ext" href="https://github.com/tongxuluo" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @tongxuluo 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="tongxuluo">@tongxuluo <span class="role-mini">复审+Idea+原则</span><a class="gh-ext" href="https://github.com/tongxuluo" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @tongxuluo 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="YihDu">@YihDu <span class="role-mini">最终合并</span><a class="gh-ext" href="https://github.com/YihDu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @YihDu 的 GitHub 主页">↗</a></div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
@@ -697,12 +697,26 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
         <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Aready-to-merge">打开待合入列表</a>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Av0.2-borderline">看 Borderline 池</a>
       </div>`;
-  } else if (CURRENT_USER === "tongxuluo" || CURRENT_USER === "bijiaxihh") {
-    const partner = CURRENT_USER === "tongxuluo" ? "bijiaxihh" : "tongxuluo";
+  } else if (CURRENT_USER === "tongxuluo") {
+    const prsAll = STATE.prs || [], issAll = STATE.issues || [];
+    const reqPrs = prsAll.filter(p => (p.reviewRequests || []).some(r => (r.login || "").toLowerCase() === "tongxuluo"));
+    const reqFix = reqPrs.filter(p => lbls(p).includes("task-fix")).length;
+    const reqNew = reqPrs.filter(p => lbls(p).includes("new-task")).length;
+    const ideaIss = issAll.filter(i => lbls(i).includes("idea") && (i.assignees || []).some(a => (a.login || "").toLowerCase() === "tongxuluo")).length;
     box.style.borderLeftColor = "var(--vm)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}（队列 3 · 原则与冻结数据裁定 · 免派审题）</b></div>
-      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink(partner)} 拍板（同时拥有 v0.2 合入权限，不派老题修复与新题审题）。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("tongxuluo")}</b> · 待复审 PR <b style="color:var(--co)">${reqPrs.length}</b>（修 Bug ${reqFix} + Strong 新题 ${reqNew}）· [Idea] <b style="color:var(--em)">${ideaIss}</b> · 原则裁定 <b style="color:var(--oc)">${designCnt}</b></div>
+      <div class="pb-sub">点右侧 3 个直达按钮即可在 GitHub 一页清空全部待办；你点 Approve 满 2 票后 PR 会自动切 base 到 <b>v0.2</b> 并进入待合入（你本人可直接 Squash Merge）。</div></div>
+      <div class="pb-actions">
+        <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3Atongxuluo">待复审 PR (${reqPrs.length}) ↗</a>
+        <a class="btn" target="_blank" href="https://github.com/${REPO}/issues?q=is%3Aissue+is%3Aopen+label%3Aidea+assignee%3Atongxuluo">看 [Idea] (${ideaIss}) ↗</a>
+        <a class="btn" target="_blank" href="https://github.com/${REPO}/labels/design-todo">原则裁定 (${designCnt}) ↗</a>
+      </div>`;
+  } else if (CURRENT_USER === "bijiaxihh") {
+    box.style.borderLeftColor = "var(--vm)";
+    box.innerHTML = `
+      <div><div class="pb-text"><b>你好 ${ghUserLink("bijiaxihh")}（队列 3 · 原则与冻结数据裁定 · 免派审题）</b></div>
+      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink("tongxuluo")} 拍板（同时拥有 v0.2 合入权限，不派老题修复与新题审题）。</div></div>
       <div class="pb-actions">
         <button class="btn btn-dark" onclick="openQueue('design')">看下方 ${designCnt} 项清单</button>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/labels/design-todo">去 GitHub 1 页处理 ↗</a>
@@ -942,7 +956,7 @@ function selectUser(u) {
   CURRENT_USER = u;
   localStorage.setItem("vle_whoami", CURRENT_USER);
   REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
-  if (CURRENT_USER === "tongxuluo" || CURRENT_USER === "bijiaxihh") openQueue("design");
+  if (CURRENT_USER === "bijiaxihh") openQueue("design");
   renderAll();
 }
 document.querySelectorAll("#whoRow .person").forEach(b => b.addEventListener("click", () => selectUser(b.dataset.user)));
