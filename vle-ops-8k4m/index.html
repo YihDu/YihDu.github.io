@@ -316,6 +316,7 @@
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @hongxing-pan 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="lijm48">@lijm48 <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/lijm48" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @lijm48 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="WangRongsheng">@WangRongsheng <span class="role-mini">新题审</span><a class="gh-ext" href="https://github.com/WangRongsheng" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @WangRongsheng 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="satsuki2486441738">@satsuki2486441738 <span class="role-mini">新题审</span><a class="gh-ext" href="https://github.com/satsuki2486441738" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @satsuki2486441738 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="tongxuluo">@tongxuluo <span class="role-mini">复审+Idea+原则</span><a class="gh-ext" href="https://github.com/tongxuluo" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @tongxuluo 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="YihDu">@YihDu <span class="role-mini">最终合并</span><a class="gh-ext" href="https://github.com/YihDu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @YihDu 的 GitHub 主页">↗</a></div>
     </div>
@@ -485,7 +486,7 @@
     <!-- QUEUE 2: NEW -->
     <div id="pane-new" class="hidden">
       <div class="guide-strip">
-        <div><div class="gs-k">谁来审</div><div class="gs-v">6 位新题审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/bijiaxihh">@bijiaxihh</a> 专注队列 3 原则裁定，<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/WangRongsheng">@WangRongsheng</a> 专注社区新题）</div></div>
+        <div><div class="gs-k">谁来审</div><div class="gs-v">7 位新题审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/bijiaxihh">@bijiaxihh</a> 专注队列 3 原则裁定，<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/WangRongsheng">@WangRongsheng</a> &amp; <a class="gh-user" target="_blank" rel="noopener" href="https://github.com/satsuki2486441738">@satsuki2486441738</a> 专注社区新题）</div></div>
         <div><div class="gs-k">3 档怎么点</div><div class="gs-v">惊艳：写 <b>[Strong Accept]</b> 点 Approve；一般合格：写 <b>[Borderline]</b> 点 Approve + 贴 <code>v0.2-borderline</code>；存在硬性可解性/真值/作弊/判分漏洞点 Request changes 打回（可控仿真与单模型解出的高质量题不自动拒收，由人工综合评估）</div></div>
         <div><div class="gs-k">AI 防 Slop 预筛系统 &amp; 审题规范（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5 维防 Slop 规则</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/scripts/ai_prescreen_pr.py">预筛脚本</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.github/workflows/pr-queue.yml">自动流水线</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/SKILL.md">审题 Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/docs/TASK_DESIGN_zh.md">4 维度标准</a></div></div>
       </div>
@@ -550,7 +551,7 @@
 
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
-const REVIEWERS = ["joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48", "WangRongsheng"];
+const REVIEWERS = ["joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48", "WangRongsheng", "satsuki2486441738"];
 let STATE = { prs: [], issues: [], v01_tasks: [], workload: null };
 let APPROVED_SET = new Set();
 let CURRENT_USER = localStorage.getItem("vle_whoami") || "all";
@@ -743,7 +744,7 @@ function renderRevCards(elId, load, kind) {
     const l = load[u] || { fix:0, nw:0, appr:0, chg:0, closed:0 };
     const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
-    const status = u === "WangRongsheng" && kind === "fix" ? '<span class="tag tg-gr">专注新题</span>' : "";
+    const status = (u === "WangRongsheng" || u === "satsuki2486441738") && kind === "fix" ? '<span class="tag tg-gr">专注新题</span>' : "";
     const reviewed = l.appr + l.chg;
     const tip = `本轮已审 ${reviewed}（通过 ${l.appr} / 退改 ${l.chg}）· 历史已结 ${l.closed}`;
     return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${tip}">
@@ -795,10 +796,10 @@ function renderWorkload(load, designItems, v01) {
   const totIss = items.reduce((s, x) => s + (x.l.fixIss || 0), 0);
   const maxTot = Math.max(1, ...items.map(x => x.tot));
 
-  document.getElementById("workloadBrief").textContent = `审题 6 人：已做 ${totDone} / 还没做 ${totPend} ｜ 原则裁定：已结 ${closedDesign} / 剩 ${designItems.length} ｜ 体检 ${doneAudit.length}/${v01.length}`;
+  document.getElementById("workloadBrief").textContent = `审题 ${REVIEWERS.length} 人：已做 ${totDone} / 还没做 ${totPend} ｜ 原则裁定：已结 ${closedDesign} / 剩 ${designItems.length} ｜ 体检 ${doneAudit.length}/${v01.length}`;
 
   const rowsHtml = items.map(({ u, l, done, pend, tot, pct }) => {
-    const role = u === "WangRongsheng" ? "仅新题（+合入）" : "修 Bug + 新题";
+    const role = u === "WangRongsheng" ? "仅新题（+合入）" : (u === "satsuki2486441738" ? "仅新题" : "修 Bug + 新题");
     const scale = (tot / maxTot) * 100;
     const wDone = tot ? (done / tot) * 100 : 0;
     const wFix  = tot ? (l.fix / tot) * 100 : 0;
@@ -831,8 +832,8 @@ function renderWorkload(load, designItems, v01) {
 
   document.getElementById("workloadBody").innerHTML = `
     <div class="wl-kpi-row">
-      <div class="wl-kpi"><div class="wl-kpi-k">审题 6 人 · 累计已做</div><div class="wl-kpi-v" style="color:var(--em)">${totDone}</div><div class="wl-kpi-s">本轮 Open ${totOpenDone} + 已结 ${totClosed}</div></div>
-      <div class="wl-kpi"><div class="wl-kpi-k">审题 6 人 · 当前还没做</div><div class="wl-kpi-v" style="color:var(--oc)">${totPend}</div><div class="wl-kpi-s">修 Bug ${totFix} + 新题 ${totNew} + Fix Issue ${totIss}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">审题 ${REVIEWERS.length} 人 · 累计已做</div><div class="wl-kpi-v" style="color:var(--em)">${totDone}</div><div class="wl-kpi-s">本轮 Open ${totOpenDone} + 已结 ${totClosed}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">审题 ${REVIEWERS.length} 人 · 当前还没做</div><div class="wl-kpi-v" style="color:var(--oc)">${totPend}</div><div class="wl-kpi-s">修 Bug ${totFix} + 新题 ${totNew} + Fix Issue ${totIss}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">队列 3 · 原则裁定</div><div class="wl-kpi-v">${closedDesign} / ${designTot}</div><div class="wl-kpi-s">已结 ${closedDesign} · 剩 ${designItems.length}（${designIssCnt} Issue + ${designPrCnt} PR）</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">队列 4 · 122 题体检</div><div class="wl-kpi-v">${doneAudit.length} / ${v01.length}</div><div class="wl-kpi-s">${doneAudit.length ? `已完成 ${auditPct}%` : "待团队认领填写"}</div></div>
     </div>
