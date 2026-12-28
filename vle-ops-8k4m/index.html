@@ -266,7 +266,7 @@
     <div class="who-row" id="whoRow">
       <span class="who-label">我是谁：</span>
       <div class="person active" role="button" tabindex="0" data-user="all">全盘总览</div>
-      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini">审题+原则</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @bijiaxihh 的 GitHub 主页">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini">原则裁定</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @bijiaxihh 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="joeyyhu">@joeyyhu <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/joeyyhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @joeyyhu 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="Qiming-Zhu">@Qiming-Zhu <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/Qiming-Zhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @Qiming-Zhu 的 GitHub 主页">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="rosierao">@rosierao <span class="role-mini">审题</span><a class="gh-ext" href="https://github.com/rosierao" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @rosierao 的 GitHub 主页">↗</a></div>
@@ -324,7 +324,7 @@
         </g>
         <path d="M 370 44 L 404 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="408" y="12" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#0f765a" stroke-width="1.3"/>
-        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700">6 人池分阶段双审</text>
+        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700">5 人池分阶段双审</text>
         <text x="420" y="50" fill="#4b4740" font-size="10.5">先 1 主审 → 1/2 扩第 2 审</text>
         <text x="420" y="65" fill="#7d766b" font-size="10">不点合并，交由 4 位合入维护者</text>
         <path d="M 574 44 L 614 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
@@ -416,7 +416,7 @@
     <!-- QUEUE 1: FIX -->
     <div id="pane-fix">
       <div class="guide-strip">
-        <div><div class="gs-k">谁来审</div><div class="gs-v">6 位审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；点击下方人名卡片只看自己的）</div></div>
+        <div><div class="gs-k">谁来审</div><div class="gs-v">5 位审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；点击下方人名卡片只看自己的）</div></div>
         <div><div class="gs-k">怎么审</div><div class="gs-v">只看是否修对 Bug 且没改真值/素材；没问题点 <b>Approve</b>（不点合并，满 2 票后自动切 <b>v0.2</b> 并指派 @YihDu / @tongxuluo / @bijiaxihh / @WangRongsheng 合入）</div></div>
         <div><div class="gs-k">规范与文档（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/docs/CONTRIBUTING_zh.md">查看流程</a> · <a class="tlink" target="_blank" href="https://github.com/vision-last-exam/vision-last-exam/edit/main/docs/CONTRIBUTING_zh.md">✏️ 编辑规范</a></div></div>
       </div>
@@ -433,7 +433,7 @@
     <!-- QUEUE 2: NEW -->
     <div id="pane-new" class="hidden">
       <div class="guide-strip">
-        <div><div class="gs-k">谁来审</div><div class="gs-v">6 位新题审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/bijiaxihh">@bijiaxihh</a> 专注老题修复与原则裁定，<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/WangRongsheng">@WangRongsheng</a> 专注社区新题）</div></div>
+        <div><div class="gs-k">谁来审</div><div class="gs-v">6 位新题审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/bijiaxihh">@bijiaxihh</a> 专注队列 3 原则裁定，<a class="gh-user" target="_blank" rel="noopener" href="https://github.com/WangRongsheng">@WangRongsheng</a> 专注社区新题）</div></div>
         <div><div class="gs-k">3 档怎么点</div><div class="gs-v">惊艳：写 <b>[Strong Accept]</b> 点 Approve；一般合格：写 <b>[Borderline]</b> 点 Approve + 贴 <code>v0.2-borderline</code>；存在硬性可解性/真值/作弊/判分漏洞点 Request changes 打回（可控仿真与单模型解出的高质量题不自动拒收，由人工综合评估）</div></div>
         <div><div class="gs-k">AI 防 Slop 预筛系统 &amp; 审题规范（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5 维防 Slop 规则</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/scripts/ai_prescreen_pr.py">预筛脚本</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.github/workflows/pr-queue.yml">自动流水线</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/SKILL.md">审题 Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/docs/TASK_DESIGN_zh.md">4 维度标准</a></div></div>
       </div>
@@ -507,7 +507,7 @@
 
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
-const REVIEWERS = ["bijiaxihh", "joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48", "WangRongsheng"];
+const REVIEWERS = ["joeyyhu", "Qiming-Zhu", "rosierao", "hongxing-pan", "lijm48", "WangRongsheng"];
 let STATE = { prs: [], issues: [], v01_tasks: [], workload: null };
 let APPROVED_SET = new Set();
 let CURRENT_USER = localStorage.getItem("vle_whoami") || "all";
@@ -646,18 +646,19 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
         <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Aready-to-merge">打开待合入列表</a>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Av0.2-borderline">看 Borderline 池</a>
       </div>`;
-  } else if (CURRENT_USER === "tongxuluo") {
+  } else if (CURRENT_USER === "tongxuluo" || CURRENT_USER === "bijiaxihh") {
+    const partner = CURRENT_USER === "tongxuluo" ? "bijiaxihh" : "tongxuluo";
     box.style.borderLeftColor = "var(--vm)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 ${ghUserLink("tongxuluo")}（队列 3 · 原则与冻结数据裁定）</b></div>
-      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink("bijiaxihh")} 拍板。采纳的 PR 请改目标分支到 <b>v0.2</b> 合入，不要直接合 main。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}（队列 3 · 原则与冻结数据裁定 · 免派审题）</b></div>
+      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink(partner)} 拍板（同时拥有 v0.2 合入权限，不派老题修复与新题审题）。</div></div>
       <div class="pb-actions">
         <button class="btn btn-dark" onclick="openQueue('design')">看下方 ${designCnt} 项清单</button>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/labels/design-todo">去 GitHub 1 页处理 ↗</a>
       </div>`;
   } else {
     const l = load[CURRENT_USER] || { fix: 0, nw: 0, appr: 0 };
-    const extra = CURRENT_USER === "bijiaxihh" ? ` · 另兼管 <b>${designCnt} 项</b> 原则争议` : "";
+    const extra = "";
     const inv = (CURRENT_USER === "hongxing-pan" || CURRENT_USER === "lijm48") && (l.fix + l.nw) === 0 ? "（请先接受 GitHub 邮件里的仓库写权限邀请，接受后立即均衡派题）" : "";
     box.style.borderLeftColor = "var(--co)";
     box.innerHTML = `
@@ -675,7 +676,7 @@ function renderRevCards(elId, load, kind) {
     const l = load[u] || { fix:0, nw:0, appr:0, chg:0, closed:0 };
     const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
-    const status = u === "bijiaxihh" && kind === "new" ? '<span class="tag tg-gr">免派新题</span>' : (u === "WangRongsheng" && kind === "fix" ? '<span class="tag tg-gr">专注新题</span>' : "");
+    const status = u === "WangRongsheng" && kind === "fix" ? '<span class="tag tg-gr">专注新题</span>' : "";
     const reviewed = l.appr + l.chg;
     const tip = `本轮已审 ${reviewed}（通过 ${l.appr} / 退改 ${l.chg}）· 历史已结 ${l.closed}`;
     return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${tip}">
