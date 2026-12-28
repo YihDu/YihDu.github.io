@@ -27,7 +27,7 @@ jobs:
           from pathlib import Path
 
           REPO = "vision-last-exam/vision-last-exam"
-          REVIEWERS = ["joeyyhu", "Qiming-Zhu", "hongxing-pan", "lijm48", "WangRongsheng", "satsuki2486441738"]
+          REVIEWERS = ["joeyyhu", "Qiming-Zhu", "hongxing-pan", "lijm48", "WangRongsheng", "satsuki2486441738", "haideraltahan"]
           DESIGN_ADMINS = ["tongxuluo", "bijiaxihh"]
           TOKEN = os.environ["GH_TOKEN"]
           HDRS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "vle-ops-sync"}
