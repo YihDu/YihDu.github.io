@@ -580,9 +580,27 @@ function linkifyAuditors(raw) {
   return parts.map(p => {
     const t = p.trim();
     if (!t || /^[,;/、\s]+$/.test(p)) return escHtml(p);
-    if (/^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(t)) return ghUserLink(t);
+    if (/^@?[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(t)) return ghUserLink(t, true);
     return escHtml(p);
   }).join("");
+}
+function ghItemUrl(it, kind) {
+  const candidates = [it && it.html_url, it && it.url];
+  for (const raw of candidates) {
+    if (typeof raw === "string" && raw.startsWith("https://github.com/")) return raw;
+  }
+  const num = it && it.number;
+  if (num) {
+    const isPr = kind === "PR" || (it && (it._kind === "PR" || it.pull_request || it.head || it.headRefOid));
+    return `https://github.com/${REPO}/${isPr ? "pull" : "issues"}/${num}`;
+  }
+  return `https://github.com/${REPO}`;
+}
+function normalizeItemUrls(items, kind) {
+  return (items || []).map(it => {
+    const webUrl = ghItemUrl(it, kind);
+    return { ...it, url: webUrl, html_url: webUrl };
+  });
 }
 function classifyPR(pr) {
   const L = lbls(pr), tl = (pr.title||"").toLowerCase();
@@ -699,7 +717,7 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
       </div>`;
   } else if (CURRENT_USER === "tongxuluo") {
     const prsAll = STATE.prs || [], issAll = STATE.issues || [];
-    const reqPrs = prsAll.filter(p => (p.reviewRequests || []).some(r => (r.login || "").toLowerCase() === "tongxuluo"));
+    const reqPrs = prsAll.filter(p => (p.reviewRequests || p.requested_reviewers || []).some(r => (r.login || "").toLowerCase() === "tongxuluo"));
     const reqFix = reqPrs.filter(p => lbls(p).includes("task-fix")).length;
     const reqNew = reqPrs.filter(p => lbls(p).includes("new-task")).length;
     const ideaIss = issAll.filter(i => lbls(i).includes("idea") && (i.assignees || []).some(a => (a.login || "").toLowerCase() === "tongxuluo")).length;
@@ -765,7 +783,7 @@ function renderWorkload(load, designItems, v01) {
   const designPrCnt = designItems.filter(x => x._kind === "PR").length;
   const designTot = closedDesign + designItems.length;
   const designPct = designTot ? Math.round((closedDesign / designTot) * 100) : 0;
-  const adminNote = ["tongxuluo", "bijiaxihh"].map(a => `${ghUserLink(a)} 参与 <b>${Number(byAdmin[a]||0)}</b> 项`).join(" · ");
+  const adminNote = ["tongxuluo", "bijiaxihh"].map(a => `${ghUserLink(a, true)} 参与 <b>${Number(byAdmin[a]||0)}</b> 项`).join(" · ");
   document.getElementById("designMeta").innerHTML = `<span>待裁定 <b>${designItems.length}</b></span><span>已有讨论 <b>${discussed}</b></span><span>已结案 <b>${closedDesign}</b></span><span>${adminNote}</span>`;
 
   const doneAudit = v01.filter(t => ["Keep","Revise","Drop"].includes(t.status));
@@ -900,7 +918,8 @@ function renderFix() {
   document.getElementById("fixBody").innerHTML = rows.map(pr => {
     const m = prMeta(pr);
     const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ");
-    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b></td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${escHtml(pr.title)}</a></td></tr>`;
+    const url = ghItemUrl(pr, "PR");
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b></td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
   }).join("") || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">当前筛选下无待办</td></tr>';
 }
 
@@ -921,7 +940,8 @@ function renderNew() {
     const L = lbls(pr), m = prMeta(pr);
     const st = L.includes("v0.2-borderline") ? '<span class="tag tg-oc">Borderline 备选</span>' : (m.cnt>=2 ? '<span class="tag tg-em">待合 v0.2</span>' : (m.req.length ? `<span class="tag tg-co">审核中 ${m.cnt}/2</span>` : '<span class="tag tg-gr">存量待放</span>'));
     const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ") || "—";
-    return `<tr><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">#${pr.number}</a></td><td>${st}</td><td>${revs}</td><td><a class="tlink" target="_blank" href="${pr.url||pr.html_url}">${escHtml(pr.title)}</a></td></tr>`;
+    const url = ghItemUrl(pr, "PR");
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${st}</td><td>${revs}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
   }).join("") || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">当前筛选下无待办</td></tr>';
 }
 
@@ -929,7 +949,8 @@ function renderDesign(items) {
   document.getElementById("designBody").innerHTML = items.map(it => {
     const ass = (it.assignees||[]).map(a=>ghUserLink(a.login)).join("、") || "—";
     const c = Array.isArray(it.comments) ? it.comments.length : (it.comments||0);
-    return `<tr><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" href="${it.url||it.html_url}">${escHtml(it.title)}</a></td></tr>`;
+    const url = ghItemUrl(it, it._kind);
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td></tr>`;
   }).join("");
 }
 
@@ -1004,6 +1025,8 @@ async function liveSync() {
     if (cached && (!STATE.prs || STATE.prs.length === 0)) {
       const parsed = JSON.parse(cached);
       if (parsed && Array.isArray(parsed.prs)) {
+        parsed.prs = normalizeItemUrls(parsed.prs, "PR");
+        parsed.issues = normalizeItemUrls(parsed.issues || [], "Issue");
         STATE = parsed;
         renderAll();
       }
@@ -1061,8 +1084,8 @@ async function liveSync() {
         if (rr.ok) t.reviews = await rr.json();
       }));
     }
-    STATE.prs = prs;
-    STATE.issues = rawIss.filter(i => !i.pull_request);
+    STATE.prs = normalizeItemUrls(prs, "PR");
+    STATE.issues = normalizeItemUrls(rawIss.filter(i => !i.pull_request), "Issue");
     try { localStorage.setItem("vle_ops_cached_state_v2", JSON.stringify(STATE)); } catch (_) {}
     document.getElementById("syncText").textContent = `已实时同步 · ${new Date().toLocaleTimeString()}`;
     renderAll();
