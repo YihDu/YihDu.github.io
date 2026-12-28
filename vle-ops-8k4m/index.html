@@ -729,10 +729,12 @@ function renderAll() {
       if (L.includes("v0.2-borderline")) bl++;
       else if (L.includes("ready-to-merge") || m.cnt>=2) readyV02++;
     }
-    if (c==="fix" || c==="new") {
+    if ((c==="fix" || c==="new") && !pr.draft) {
+      const reqLow = new Set(m.req.map(u => u.toLowerCase()));
       m.req.forEach(u => { if (load[u]) { if (c==="fix") load[u].fix++; else load[u].nw++; } });
-      m.openApprAny.forEach(u => { if (load[u]) load[u].appr++; });
-      m.openChgAny.forEach(u => { if (load[u]) load[u].chg++; });
+      // Deduplicate: if currently re-requested for this PR, count in Pending only (never double-count in Done + Pending)
+      m.openApprAny.forEach(u => { if (load[u] && !reqLow.has(u.toLowerCase())) load[u].appr++; });
+      m.openChgAny.forEach(u => { if (load[u] && !reqLow.has(u.toLowerCase())) load[u].chg++; });
     }
   });
   issues.forEach(iss => {
