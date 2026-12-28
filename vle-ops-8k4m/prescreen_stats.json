@@ -1,6 +1,7 @@
 {
-  "count": 90,
-  "total_usd": 15.19,
-  "avg_usd": 0.17,
-  "updated_at": "2026-12-27 21:26 UTC+8"
+  "count": 131,
+  "total_usd": 22.95,
+  "avg_usd": 0.18,
+  "updated_at": "2026-12-28",
+  "note": "Offline calibration + backlog/backfill + live Actions prescreen cumulative spend (no secrets/balances)."
 }
