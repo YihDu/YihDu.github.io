@@ -69,6 +69,15 @@ jobs:
           for p in prs_raw:
               num = p["number"]
               author_low = ((p.get("user") or {}).get("login") or "").lower()
+              lbl_names = [l["name"] for l in p.get("labels", [])]
+              lbl_set = set(lbl_names)
+              is_workload_pr = (
+                  not p.get("draft")
+                  and "design-todo" not in lbl_set
+                  and "infra" not in lbl_set
+                  and bool(lbl_set & {"task-fix", "new-task"})
+              )
+              req_logins_low = {r["login"].lower() for r in p.get("requested_reviewers", []) if r.get("login")}
               revs = []
               if num in reviewed_set or any(l["name"] in ("ready-to-merge", "v0.2-borderline") for l in p.get("labels", [])):
                   raw_revs = get_json(f"https://api.github.com/repos/{REPO}/pulls/{num}/reviews?per_page=50")
@@ -83,18 +92,21 @@ jobs:
                           latest_by_u[login] = st
                       elif st == "DISMISSED":
                           latest_by_u.pop(login, None)
-                  for login, st in latest_by_u.items():
-                      if login in wl_reviewers:
-                          if st == "APPROVED":
-                              wl_reviewers[login]["open_approved"] += 1
-                          elif st == "CHANGES_REQUESTED":
-                              wl_reviewers[login]["open_changes"] += 1
+                  if is_workload_pr:
+                      for login, st in latest_by_u.items():
+                          # Deduplicate: if the reviewer is currently re-requested, count this PR in Pending only (not Done + Pending).
+                          if login in wl_reviewers and login.lower() not in req_logins_low:
+                              if st == "APPROVED":
+                                  wl_reviewers[login]["open_approved"] += 1
+                              elif st == "CHANGES_REQUESTED":
+                                  wl_reviewers[login]["open_changes"] += 1
 
               prs.append({
                   "number": num,
                   "title": p["title"],
+                  "draft": bool(p.get("draft")),
                   "url": p["html_url"],
-                  "labels": [l["name"] for l in p.get("labels", [])],
+                  "labels": lbl_names,
                   "headRefOid": (p.get("head") or {}).get("sha", ""),
                   "reviewRequests": [{"login": r["login"]} for r in p.get("requested_reviewers", []) if r.get("login")],
                   "reviews": revs,
@@ -103,7 +115,9 @@ jobs:
               })
 
           for u in REVIEWERS:
-              wl_reviewers[u]["closed_reviewed"] = search_count(f"repo:{REPO} is:pr is:closed reviewed-by:{u} -author:{u}")
+              closed_pr_cnt = search_count(f"repo:{REPO} is:pr is:closed -label:design-todo -label:infra reviewed-by:{u} -author:{u}")
+              closed_iss_cnt = search_count(f"repo:{REPO} is:issue is:closed label:task-fix -label:design-todo assignee:{u}")
+              wl_reviewers[u]["closed_reviewed"] = closed_pr_cnt + closed_iss_cnt
 
           wl_design = {
               "closed_total": search_count(f"repo:{REPO} label:design-todo is:closed"),
