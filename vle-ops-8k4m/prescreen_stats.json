@@ -1,7 +1,11 @@
 {
+  "baseline_count": 131,
+  "baseline_usd": 22.95,
+  "baseline_ai_labeled": 40,
+  "est_low_usd": 0.08,
   "count": 131,
   "total_usd": 22.95,
   "avg_usd": 0.18,
   "updated_at": "2026-12-28",
-  "note": "Offline calibration + backlog/backfill + live Actions prescreen cumulative spend (no secrets/balances)."
+  "note": "Offline calibration + 40-PR backfill baseline + live GitHub Actions ai:* counter (no secrets/balances)."
 }

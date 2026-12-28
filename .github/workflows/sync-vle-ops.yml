@@ -2,7 +2,7 @@ name: Sync VLE Ops Dashboard Data
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -139,7 +139,41 @@ jobs:
 
           out_path = Path("vle-ops-8k4m/data.json")
           ps_path = Path("vle-ops-8k4m/prescreen_stats.json")
-          prescreen_meta = json.loads(ps_path.read_text(encoding="utf-8")) if ps_path.exists() else None
+          prescreen_base = json.loads(ps_path.read_text(encoding="utf-8")) if ps_path.exists() else {}
+          ai_tiers = {"strong_accept": 0, "borderline": 0, "needs_fix": 0, "reject": 0}
+          for p in prs:
+              pl = set(p.get("labels") or [])
+              if "ai:strong-accept" in pl:
+                  ai_tiers["strong_accept"] += 1
+              elif "ai:borderline" in pl:
+                  ai_tiers["borderline"] += 1
+              elif "ai:needs-fix" in pl:
+                  ai_tiers["needs_fix"] += 1
+              elif "ai:reject" in pl:
+                  ai_tiers["reject"] += 1
+          closed_ai_reject = search_count(f"repo:{REPO} is:pr is:closed label:ai:reject")
+          closed_ai_other = sum(
+              search_count(f"repo:{REPO} is:pr is:closed label:{lbl}")
+              for lbl in ("ai:strong-accept", "ai:borderline", "ai:needs-fix")
+          )
+          live_ai_labeled = sum(ai_tiers.values()) + closed_ai_reject + closed_ai_other
+          base_labeled = int(prescreen_base.get("baseline_ai_labeled", 40))
+          base_cnt = int(prescreen_base.get("baseline_count", prescreen_base.get("count", 0)))
+          base_usd = float(prescreen_base.get("baseline_usd", prescreen_base.get("total_usd", 0.0)))
+          est_low = float(prescreen_base.get("est_low_usd", 0.08))
+          delta_online = max(0, live_ai_labeled - base_labeled)
+          tot_cnt = base_cnt + delta_online
+          tot_usd = round(base_usd + delta_online * est_low, 2)
+          prescreen_meta = {
+              "count": tot_cnt,
+              "total_usd": tot_usd,
+              "avg_usd": round(tot_usd / tot_cnt, 2) if tot_cnt else 0.0,
+              "live_ai_labeled": live_ai_labeled,
+              "online_since_baseline": delta_online,
+              "open_tiers": ai_tiers,
+              "closed_reject": closed_ai_reject,
+              "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+          }
           core_new = {
               "prs": prs,
               "issues": issues,
@@ -147,6 +181,7 @@ jobs:
               "v01_tasks": v01_tasks,
               "workload": {"reviewers": wl_reviewers, "design": wl_design},
               "prescreen": prescreen_meta,
+              "merge_maintainers": ["YihDu", "tongxuluo", "bijiaxihh", "WangRongsheng"],
           }
           if out_path.exists():
               try:
