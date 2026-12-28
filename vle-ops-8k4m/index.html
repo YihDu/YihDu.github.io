@@ -193,21 +193,64 @@
   }
   .quiet-meta b { color: var(--ink2); font-weight: 600; font-family: var(--mono); }
   .workload-panel {
-    background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 10px 14px; margin-top: 14px; font-size: 12.5px; color: var(--ink2);
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 18px; font-size: 12.5px; color: var(--ink2);
   }
-  .workload-panel summary {
-    cursor: pointer; font-weight: 600; color: var(--muted); list-style: none;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  .wl-kpi-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;
   }
-  .workload-panel summary::-webkit-details-marker { display: none; }
-  .workload-panel summary:hover { color: var(--ink); }
-  .workload-panel[open] summary { color: var(--ink); margin-bottom: 10px; }
-  .wl-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  .wl-tbl th { position: static; background: var(--paper); border-bottom: 1px solid var(--line-strong); padding: 6px 8px; font-size: 11px; }
-  .wl-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
-  .wl-tbl td:first-child { font-family: var(--sans); }
-  .wl-foot { margin-top: 9px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .wl-kpi {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
+  }
+  .wl-kpi-k { font-size: 11px; color: var(--muted); }
+  .wl-kpi-v { font-family: var(--mono); font-size: 20px; font-weight: 700; margin: 2px 0; color: var(--ink); }
+  .wl-kpi-s { font-size: 11px; color: var(--muted); }
+  .wl-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+  .wl-lg { display: inline-flex; align-items: center; gap: 5px; }
+  .wl-dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .wl-rows { display: flex; flex-direction: column; }
+  .wl-row {
+    display: grid; grid-template-columns: 142px 1fr 128px; align-items: center; gap: 12px;
+    padding: 9px 6px; border-top: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+    transition: background 0.12s;
+  }
+  .wl-row:first-child { border-top: none; }
+  .wl-row:hover { background: rgba(24,23,21,0.03); }
+  .wl-who { font-weight: 700; font-size: 13px; color: var(--ink); }
+  .wl-role { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+  .wl-bar-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .wl-track {
+    height: 18px; background: #ece8df; border-radius: 5px; overflow: hidden; display: flex; width: 100%;
+  }
+  .wl-seg {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden;
+  }
+  .wl-done { background: #0f765a; }
+  .wl-fix  { background: #d97706; }
+  .wl-new  { background: #1d4ed8; }
+  .wl-iss  { background: #7c3aed; }
+  .wl-detail { font-size: 11px; color: var(--muted); }
+  .wl-nums { text-align: right; font-family: var(--mono); font-size: 12px; }
+  .wl-nums .d { color: #0f765a; font-weight: 700; }
+  .wl-nums .p { color: #b45309; font-weight: 700; }
+  .wl-nums .pct { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .wl-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .wl-subcard {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px;
+    cursor: pointer; transition: border-color 0.14s;
+  }
+  .wl-subcard:hover { border-color: var(--ink); }
+  .wl-subhd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .wl-submeta { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  .wl-submeta b { color: var(--ink2); font-family: var(--mono); }
+  .wl-foot { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  @media (max-width: 720px) {
+    .wl-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wl-row { grid-template-columns: 112px 1fr; }
+    .wl-nums { grid-column: 1 / -1; text-align: left; }
+    .wl-split { grid-template-columns: 1fr; }
+  }
 
   /* Filters & Table */
   .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
@@ -277,6 +320,15 @@
       <div class="person" role="button" tabindex="0" data-user="YihDu">@YihDu <span class="role-mini">最终合并</span><a class="gh-ext" href="https://github.com/YihDu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="打开 @YihDu 的 GitHub 主页">↗</a></div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
+  </section>
+
+  <!-- TEAM PROGRESS OVERVIEW: DONE VS PENDING -->
+  <section class="workload-panel" id="workloadPanel">
+    <div class="sec-hd" style="margin-bottom:10px">
+      <h2 class="sec-title">全员实时进度：每人已做 vs 还没做</h2>
+      <span id="workloadBrief" class="sec-hint" style="font-family:var(--mono)"></span>
+    </div>
+    <div id="workloadBody"></div>
   </section>
 
   <!-- HORIZONTAL TREE FLOWCHART -->
@@ -483,15 +535,6 @@
     </div>
   </section>
 
-  <!-- SUBTLE COLLAPSIBLE WORKLOAD SUMMARY -->
-  <details class="workload-panel" id="workloadPanel">
-    <summary>
-      <span>▸ 团队审题与推进参考（安静汇总 · 固定顺序不排行）</span>
-      <span id="workloadBrief" style="font-family:var(--mono);font-size:11px;font-weight:500"></span>
-    </summary>
-    <div id="workloadBody"></div>
-  </details>
-
   <!-- QUIET FOOTER -->
   <footer class="footer">
     <span>Vision's Last Exam 内部协作视图 · 数据实时来自 GitHub</span>
@@ -573,7 +616,7 @@ function renderAll() {
   const wlRev = (STATE.workload && STATE.workload.reviewers) || {};
   REVIEWERS.forEach(u => {
     const w = wlRev[u] || {};
-    load[u] = { fix: 0, nw: 0, appr: 0, chg: 0, closed: Number(w.closed_reviewed || 0) };
+    load[u] = { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: Number(w.closed_reviewed || 0) };
   });
 
   prs.forEach(pr => {
@@ -590,6 +633,14 @@ function renderAll() {
       m.req.forEach(u => { if (load[u]) { if (c==="fix") load[u].fix++; else load[u].nw++; } });
       m.openApprAny.forEach(u => { if (load[u]) load[u].appr++; });
       m.openChgAny.forEach(u => { if (load[u]) load[u].chg++; });
+    }
+  });
+  issues.forEach(iss => {
+    const L = lbls(iss);
+    if (L.includes("task-fix") && !L.includes("design-todo")) {
+      (iss.assignees || []).forEach(a => {
+        if (a && a.login && load[a.login]) load[a.login].fixIss++;
+      });
     }
   });
   REVIEWERS.forEach(u => {
@@ -657,13 +708,15 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
         <a class="btn" target="_blank" href="https://github.com/${REPO}/labels/design-todo">去 GitHub 1 页处理 ↗</a>
       </div>`;
   } else {
-    const l = load[CURRENT_USER] || { fix: 0, nw: 0, appr: 0 };
-    const extra = "";
-    const inv = (CURRENT_USER === "hongxing-pan" || CURRENT_USER === "lijm48") && (l.fix + l.nw) === 0 ? "（请先接受 GitHub 邮件里的仓库写权限邀请，接受后立即均衡派题）" : "";
+    const l = load[CURRENT_USER] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
+    const doneTot = l.appr + l.chg + l.closed;
+    const pendTot = l.fix + l.nw + (l.fixIss || 0);
+    const pct = (doneTot + pendTot) ? Math.round((doneTot / (doneTot + pendTot)) * 100) : 0;
+    const issTxt = l.fixIss ? ` + Fix Issue <b>${l.fixIss}</b>` : "";
     box.style.borderLeftColor = "var(--co)";
     box.innerHTML = `
-      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b> · 你名下待审：老题修 Bug <b>${l.fix}</b> 个 + 社区新题 <b>${l.nw}</b> 个${extra}</div>
-      <div class="pb-sub">只需点 Approve / Request changes，无需点合并；新题合标但不惊艳时请写 [Borderline] 并贴 v0.2-borderline 标签。${inv}</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b> · 已做 <b style="color:var(--em)">${doneTot}</b> / 还没做 <b style="color:var(--oc)">${pendTot}</b>（进度 ${pct}%：修 Bug <b>${l.fix}</b> + 新题 <b>${l.nw}</b>${issTxt}）</div>
+      <div class="pb-sub">只需点 Approve / Request changes，无需点合并；新题合标但不惊艳时请写 [Borderline] 并贴 v0.2-borderline 标签。</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}">去 GitHub 审我的题 ↗</a>
         <a class="btn" target="_blank" href="https://github.com/${REPO}/blob/main/docs/TASK_DESIGN_zh.md">看新题标准</a>
@@ -694,10 +747,15 @@ function renderWorkload(load, designItems, v01) {
   const discussed = designItems.filter(it => (Array.isArray(it.comments) ? it.comments.length : (it.comments||0)) > 0).length;
   const closedDesign = Number(dMeta.closed_total || 0);
   const byAdmin = dMeta.by_admin || {};
-  const adminNote = ["tongxuluo", "bijiaxihh"].map(a => `${ghUserLink(a)} 参与 ${Number(byAdmin[a]||0)} 项`).join(" · ");
+  const designIssCnt = designItems.filter(x => x._kind === "Issue").length;
+  const designPrCnt = designItems.filter(x => x._kind === "PR").length;
+  const designTot = closedDesign + designItems.length;
+  const designPct = designTot ? Math.round((closedDesign / designTot) * 100) : 0;
+  const adminNote = ["tongxuluo", "bijiaxihh"].map(a => `${ghUserLink(a)} 参与 <b>${Number(byAdmin[a]||0)}</b> 项`).join(" · ");
   document.getElementById("designMeta").innerHTML = `<span>待裁定 <b>${designItems.length}</b></span><span>已有讨论 <b>${discussed}</b></span><span>已结案 <b>${closedDesign}</b></span><span>${adminNote}</span>`;
 
   const doneAudit = v01.filter(t => ["Keep","Revise","Drop"].includes(t.status));
+  const auditPct = v01.length ? Math.round((doneAudit.length / v01.length) * 100) : 0;
   const audBy = {};
   doneAudit.forEach(t => {
     const k = (t.auditor||"").trim();
@@ -706,29 +764,90 @@ function renderWorkload(load, designItems, v01) {
   const audParts = Object.entries(audBy).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `${linkifyAuditors(k)} <b>${v}</b>`).join(" · ");
   document.getElementById("auditMeta").innerHTML = `<span>体检进度 <b>${doneAudit.length} / ${v01.length}</b></span>${audParts ? `<span>已填排查人：${audParts}</span>` : "<span>尚未有成员填完首题（在表格里填入排查人后自动汇总）</span>"}`;
 
-  const totReviewed = REVIEWERS.reduce((s,u)=>s + load[u].appr + load[u].chg, 0);
-  const totClosed = REVIEWERS.reduce((s,u)=>s + load[u].closed, 0);
-  document.getElementById("workloadBrief").textContent = `本轮已审 ${totReviewed} · 历史已结 ${totClosed} · 体检 ${doneAudit.length}/${v01.length}`;
+  const items = REVIEWERS.map(u => {
+    const l = load[u] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
+    const done = l.appr + l.chg + l.closed;
+    const pend = l.fix + l.nw + (l.fixIss || 0);
+    const tot = done + pend;
+    const pct = tot ? Math.round((done / tot) * 100) : 0;
+    return { u, l, done, pend, tot, pct };
+  });
+  const totDone = items.reduce((s, x) => s + x.done, 0);
+  const totOpenDone = items.reduce((s, x) => s + x.l.appr + x.l.chg, 0);
+  const totClosed = items.reduce((s, x) => s + x.l.closed, 0);
+  const totPend = items.reduce((s, x) => s + x.pend, 0);
+  const totFix = items.reduce((s, x) => s + x.l.fix, 0);
+  const totNew = items.reduce((s, x) => s + x.l.nw, 0);
+  const totIss = items.reduce((s, x) => s + (x.l.fixIss || 0), 0);
+  const maxTot = Math.max(1, ...items.map(x => x.tot));
 
-  const rows = REVIEWERS.map(u => {
-    const l = load[u];
-    const rev = l.appr + l.chg;
-    return `<tr><td>${ghUserLink(u)}</td><td>${l.fix} + ${l.nw} = <b>${l.fix+l.nw}</b></td><td><b>${rev}</b>（通过 ${l.appr} / 退改 ${l.chg}）</td><td>${l.closed}</td></tr>`;
+  document.getElementById("workloadBrief").textContent = `审题 6 人：已做 ${totDone} / 还没做 ${totPend} ｜ 原则裁定：已结 ${closedDesign} / 剩 ${designItems.length} ｜ 体检 ${doneAudit.length}/${v01.length}`;
+
+  const rowsHtml = items.map(({ u, l, done, pend, tot, pct }) => {
+    const role = u === "WangRongsheng" ? "仅新题（+合入）" : "修 Bug + 新题";
+    const scale = (tot / maxTot) * 100;
+    const wDone = tot ? (done / tot) * 100 : 0;
+    const wFix  = tot ? (l.fix / tot) * 100 : 0;
+    const wNew  = tot ? (l.nw  / tot) * 100 : 0;
+    const wIss  = tot ? ((l.fixIss || 0) / tot) * 100 : 0;
+    const doneDetail = done ? `通 ${l.appr} / 退 ${l.chg} / 结 ${l.closed}` : "尚未开始";
+    const pendDetail = `修Bug ${l.fix} · 新题 ${l.nw}${l.fixIss ? ` · Fix Issue ${l.fixIss}` : ""}`;
+    return `<div class="wl-row" onclick="selectUser('${u}')" title="点击切换为 @${u} 专属视图">
+      <div class="wl-who">${ghUserLink(u, true)}<span class="wl-role">${role}</span></div>
+      <div class="wl-bar-wrap">
+        <div class="wl-track" style="width:${scale.toFixed(1)}%">
+          ${done ? `<div class="wl-seg wl-done" style="width:${wDone.toFixed(1)}%">${done >= 4 ? done : ""}</div>` : ""}
+          ${l.fix ? `<div class="wl-seg wl-fix" style="width:${wFix.toFixed(1)}%">${l.fix >= 4 ? l.fix : ""}</div>` : ""}
+          ${l.nw ? `<div class="wl-seg wl-new" style="width:${wNew.toFixed(1)}%">${l.nw >= 4 ? l.nw : ""}</div>` : ""}
+          ${l.fixIss ? `<div class="wl-seg wl-iss" style="width:${wIss.toFixed(1)}%">${l.fixIss >= 4 ? l.fixIss : ""}</div>` : ""}
+        </div>
+        <div class="wl-detail">已做：${doneDetail} ｜ 还没做：${pendDetail}</div>
+      </div>
+      <div class="wl-nums">
+        <span class="d">已做 ${done}</span> / <span class="p">剩 ${pend}</span>
+        <span class="pct">总 ${tot} · 进度 ${pct}%</span>
+      </div>
+    </div>`;
   }).join("");
+
   const ps = STATE.prescreen || null;
   const psLinks = ` · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">防 Slop 规则</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/scripts/ai_prescreen_pr.py">预筛脚本</a> / <a class="tlink" target="_blank" rel="noopener" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.github/workflows/pr-queue.yml">自动流水线</a>`;
   const psTiers = ps && ps.open_tiers ? ` · 在审 ai 标签：Strong <b>${ps.open_tiers.strong_accept||0}</b> / Borderline <b>${ps.open_tiers.borderline||0}</b> / Fix <b>${ps.open_tiers.needs_fix||0}</b> / 已关 Reject <b>${ps.closed_reject||0}</b>` : "";
   const psLine = ps ? `<div>AI 防 Slop 预筛（low 档）：累计已筛 <b>${ps.count||0}</b> 题 · 累计估算 <b>$${Number(ps.total_usd||0).toFixed(2)}</b>（均价 ~$${Number(ps.avg_usd||0).toFixed(2)}/题${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""}）${psLinks}</div>` : `<div>AI 防 Slop 预筛：已接入流水线${psLinks}</div>`;
+
   document.getElementById("workloadBody").innerHTML = `
-    <table class="wl-tbl">
-      <thead><tr><th>审题成员</th><th>当前待审（修 Bug + 新题）</th><th>本轮已审（Open PR）</th><th>累计已结 PR</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="wl-foot">
-      <div>队列 3 原则裁定：待裁定 ${designItems.length} 项 · 已有讨论 ${discussed} 项 · 已结案 ${closedDesign} 项（${adminNote}）</div>
-      <div>队列 4 122 题体检：已完成 ${doneAudit.length} / ${v01.length} 题${audParts ? `（${audParts}）` : ""}</div>
-      ${psLine}
-    </div>`;
+    <div class="wl-kpi-row">
+      <div class="wl-kpi"><div class="wl-kpi-k">审题 6 人 · 累计已做</div><div class="wl-kpi-v" style="color:var(--em)">${totDone}</div><div class="wl-kpi-s">本轮 Open ${totOpenDone} + 已结 ${totClosed}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">审题 6 人 · 当前还没做</div><div class="wl-kpi-v" style="color:var(--oc)">${totPend}</div><div class="wl-kpi-s">修 Bug ${totFix} + 新题 ${totNew} + Fix Issue ${totIss}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">队列 3 · 原则裁定</div><div class="wl-kpi-v">${closedDesign} / ${designTot}</div><div class="wl-kpi-s">已结 ${closedDesign} · 剩 ${designItems.length}（${designIssCnt} Issue + ${designPrCnt} PR）</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">队列 4 · 122 题体检</div><div class="wl-kpi-v">${doneAudit.length} / ${v01.length}</div><div class="wl-kpi-s">${doneAudit.length ? `已完成 ${auditPct}%` : "待团队认领填写"}</div></div>
+    </div>
+    <div class="wl-legend" style="margin-bottom:8px">
+      <span class="wl-lg"><span class="wl-dot wl-done"></span>已做（Open 已审 + 已结）</span>
+      <span class="wl-lg"><span class="wl-dot wl-fix"></span>待审老题修 Bug PR</span>
+      <span class="wl-lg"><span class="wl-dot wl-new"></span>待审社区新题 PR</span>
+      <span class="wl-lg"><span class="wl-dot wl-iss"></span>待办 Fix Issue</span>
+    </div>
+    <div class="wl-rows">${rowsHtml}</div>
+    <div class="wl-split">
+      <div class="wl-subcard" onclick="openQueue('design')">
+        <div class="wl-subhd"><span>队列 3 · 原则裁定（@tongxuluo &amp; @bijiaxihh）</span><span style="color:var(--oc);font-family:var(--mono)">${designPct}%</span></div>
+        <div class="wl-track">
+          ${closedDesign ? `<div class="wl-seg wl-done" style="width:${designPct}%">${closedDesign}</div>` : ""}
+          ${designItems.length ? `<div class="wl-seg wl-fix" style="width:${100 - designPct}%">待裁定 ${designItems.length}</div>` : ""}
+        </div>
+        <div class="wl-submeta">已结案 <b>${closedDesign}</b> 项 · 还没做 <b>${designItems.length}</b> 项（${designIssCnt} Issue + ${designPrCnt} PR）<br/>讨论参与：${adminNote}</div>
+      </div>
+      <div class="wl-subcard" onclick="openQueue('audit')">
+        <div class="wl-subhd"><span>队列 4 · v0.1 122 题全量体检</span><span style="color:var(--muted);font-family:var(--mono)">${auditPct}%</span></div>
+        <div class="wl-track">
+          ${doneAudit.length ? `<div class="wl-seg wl-done" style="width:${auditPct}%">${doneAudit.length}</div>` : ""}
+          <div class="wl-seg wl-iss" style="width:${100 - auditPct}%;opacity:${doneAudit.length ? 0.55 : 0.4}">待认领 ${v01.length - doneAudit.length} 题</div>
+        </div>
+        <div class="wl-submeta">已完成 <b>${doneAudit.length}</b> 题 · 还没做 <b>${v01.length - doneAudit.length}</b> 题<br/>${audParts ? `排查人：${audParts}` : "在 v0.2 分支 audit/v01_audit.csv 填写排查人后自动汇总"}</div>
+      </div>
+    </div>
+    <div class="wl-foot">${psLine}</div>`;
 }
 
 function toggleRev(u) {
@@ -819,13 +938,14 @@ function renderAudit() {
   }).join("");
 }
 
-document.querySelectorAll("#whoRow .person").forEach(b => b.addEventListener("click", () => {
-  CURRENT_USER = b.dataset.user;
+function selectUser(u) {
+  CURRENT_USER = u;
   localStorage.setItem("vle_whoami", CURRENT_USER);
   REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
-  if (CURRENT_USER === "tongxuluo") openQueue("design");
+  if (CURRENT_USER === "tongxuluo" || CURRENT_USER === "bijiaxihh") openQueue("design");
   renderAll();
-}));
+}
+document.querySelectorAll("#whoRow .person").forEach(b => b.addEventListener("click", () => selectUser(b.dataset.user)));
 document.querySelectorAll("#tabBar .tab").forEach(b => b.addEventListener("click", () => openQueue(b.dataset.tab)));
 
 function saveTok() {
