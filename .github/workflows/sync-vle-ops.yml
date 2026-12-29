@@ -57,6 +57,45 @@ jobs:
               return out
 
           prs_raw = get_all(f"https://api.github.com/repos/{REPO}/pulls?state=open")
+          # Fetch exact latest 'waiting-on-reviewer' label timestamp per open PR via GraphQL (excludes waiting-on-author time)
+          waiting_since_map = {}
+          try:
+              gql = """
+              query($cursor: String) {
+                repository(owner: "vision-last-exam", name: "vision-last-exam") {
+                  pullRequests(states: OPEN, first: 100, after: $cursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      number
+                      timelineItems(itemTypes: [LABELED_EVENT], last: 30) {
+                        nodes { ... on LabeledEvent { createdAt label { name } } }
+                      }
+                    }
+                  }
+                }
+              }
+              """
+              cursor = None
+              for _ in range(10):
+                  body = json.dumps({"query": gql, "variables": {"cursor": cursor}}).encode("utf-8")
+                  req = urllib.request.Request("https://api.github.com/graphql", data=body, headers={**HDRS, "Content-Type": "application/json"}, method="POST")
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      res = json.loads(r.read().decode("utf-8"))
+                  pr_conn = ((res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
+                  for node in pr_conn.get("nodes") or []:
+                      evs = [
+                          ev["createdAt"]
+                          for ev in ((node.get("timelineItems") or {}).get("nodes") or [])
+                          if ev and (ev.get("label") or {}).get("name") == "waiting-on-reviewer" and ev.get("createdAt")
+                      ]
+                      if evs:
+                          waiting_since_map[node["number"]] = max(evs)
+                  pi = pr_conn.get("pageInfo") or {}
+                  if not pi.get("hasNextPage"):
+                      break
+                  cursor = pi.get("endCursor")
+          except Exception:
+              pass
           issues_raw = [i for i in get_all(f"https://api.github.com/repos/{REPO}/issues?state=open") if "pull_request" not in i]
           appr_items = get_json(f"https://api.github.com/search/issues?q=repo:{REPO}+is:pr+is:open+review:approved&per_page=100").get("items", [])
           chg_items = get_json(f"https://api.github.com/search/issues?q=repo:{REPO}+is:pr+is:open+review:changes_requested&per_page=100").get("items", [])
@@ -121,6 +160,7 @@ jobs:
                   "baseRef": (p.get("base") or {}).get("ref", ""),
                   "createdAt": p.get("created_at", ""),
                   "updatedAt": p.get("updated_at", ""),
+                  "waitingSince": waiting_since_map.get(num, ""),
                   "labels": lbl_names,
                   "headRefOid": (p.get("head") or {}).get("sha", ""),
                   "ciOk": ci_ok,

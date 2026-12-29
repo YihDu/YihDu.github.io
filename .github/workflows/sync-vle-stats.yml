@@ -81,6 +81,46 @@ jobs:
           ]
 
           now_utc = datetime.now(timezone.utc)
+          # Fetch latest 'waiting-on-reviewer' label timestamp per open PR via GraphQL (excludes waiting-on-author time)
+          waiting_since_map = {}
+          try:
+              gql = """
+              query($cursor: String) {
+                repository(owner: "vision-last-exam", name: "vision-last-exam") {
+                  pullRequests(states: OPEN, first: 100, after: $cursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      number
+                      timelineItems(itemTypes: [LABELED_EVENT], last: 30) {
+                        nodes { ... on LabeledEvent { createdAt label { name } } }
+                      }
+                    }
+                  }
+                }
+              }
+              """
+              cursor = None
+              for _ in range(10):
+                  body = json.dumps({"query": gql, "variables": {"cursor": cursor}}).encode("utf-8")
+                  req = urllib.request.Request("https://api.github.com/graphql", data=body, headers={**HDRS, "Content-Type": "application/json"}, method="POST")
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      res = json.loads(r.read().decode("utf-8"))
+                  pr_conn = ((res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
+                  for node in pr_conn.get("nodes") or []:
+                      evs = [
+                          ev["createdAt"]
+                          for ev in ((node.get("timelineItems") or {}).get("nodes") or [])
+                          if ev and (ev.get("label") or {}).get("name") == "waiting-on-reviewer" and ev.get("createdAt")
+                      ]
+                      if evs:
+                          waiting_since_map[node["number"]] = max(evs)
+                  pi = pr_conn.get("pageInfo") or {}
+                  if not pi.get("hasNextPage"):
+                      break
+                  cursor = pi.get("endCursor")
+          except Exception:
+              pass
+
           open_status = Counter()
           def _age_bucket(h):
               if h < 24: return "lt1d"
@@ -88,7 +128,7 @@ jobs:
               if h < 72: return "d2_3"
               return "ge3d"
 
-          aging_created = Counter()
+          aging_wait = Counter()
           aging_idle = Counter()
           aging_by_rev = defaultdict(lambda: {"total": 0, "ge1d": 0, "ge2d": 0, "ge3d": 0, "idle_ge1d": 0, "idle_ge2d": 0, "oldest_h": 0.0})
           aging_list = []
@@ -106,28 +146,30 @@ jobs:
               elif "waiting-on-reviewer" in L:
                   open_status["waiting_reviewer"] += 1
                   if "new-task" in L:
-                      c_dt = datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
+                      w_str = waiting_since_map.get(p["number"]) or p["created_at"]
+                      w_dt = datetime.fromisoformat(w_str.replace("Z", "+00:00"))
                       u_dt = datetime.fromisoformat(p["updated_at"].replace("Z", "+00:00"))
-                      age_h = max(0.0, (now_utc - c_dt).total_seconds() / 3600.0)
+                      wait_h = max(0.0, (now_utc - w_dt).total_seconds() / 3600.0)
                       idle_h = max(0.0, (now_utc - u_dt).total_seconds() / 3600.0)
-                      aging_created[_age_bucket(age_h)] += 1
+                      aging_wait[_age_bucket(wait_h)] += 1
                       aging_idle[_age_bucket(idle_h)] += 1
                       revs = [r["login"] for r in p.get("requested_reviewers", []) if r.get("login")]
                       for r in revs:
                           rd = aging_by_rev[r]
                           rd["total"] += 1
-                          if age_h >= 24: rd["ge1d"] += 1
-                          if age_h >= 48: rd["ge2d"] += 1
-                          if age_h >= 72: rd["ge3d"] += 1
+                          if wait_h >= 24: rd["ge1d"] += 1
+                          if wait_h >= 48: rd["ge2d"] += 1
+                          if wait_h >= 72: rd["ge3d"] += 1
                           if idle_h >= 24: rd["idle_ge1d"] += 1
                           if idle_h >= 48: rd["idle_ge2d"] += 1
-                          if age_h > rd["oldest_h"]: rd["oldest_h"] = age_h
+                          if wait_h > rd["oldest_h"]: rd["oldest_h"] = wait_h
                       aging_list.append({
                           "number": p["number"],
                           "title": p["title"],
                           "url": p["html_url"],
-                          "age_days": round(age_h / 24.0, 1),
+                          "wait_days": round(wait_h / 24.0, 1),
                           "idle_days": round(idle_h / 24.0, 1),
+                          "waiting_since": w_str,
                           "reviewers": revs,
                       })
               elif "waiting-on-author" in L:
@@ -135,10 +177,10 @@ jobs:
               else:
                   open_status["other"] += 1
 
-          aging_list.sort(key=lambda x: (-x["age_days"], x["number"]))
+          aging_list.sort(key=lambda x: (-x["wait_days"], x["number"]))
           review_aging = {
               "total": len(aging_list),
-              "by_created": {k: aging_created.get(k, 0) for k in ("lt1d", "d1_2", "d2_3", "ge3d")},
+              "by_wait": {k: aging_wait.get(k, 0) for k in ("lt1d", "d1_2", "d2_3", "ge3d")},
               "by_idle": {k: aging_idle.get(k, 0) for k in ("lt1d", "d1_2", "d2_3", "ge3d")},
               "by_reviewer": [
                   {
@@ -151,9 +193,9 @@ jobs:
                       "idle_ge2d": d["idle_ge2d"],
                       "oldest_days": round(d["oldest_h"] / 24.0, 1),
                   }
-                  for r, d in sorted(aging_by_rev.items(), key=lambda kv: (-kv[1]["ge2d"], -kv[1]["total"], kv[0].lower()))
+                  for r, d in sorted(aging_by_rev.items(), key=lambda kv: (-kv[1]["ge2d"], -kv[1]["ge1d"], -kv[1]["total"], kv[0].lower()))
               ],
-              "oldest_prs": aging_list[:12],
+              "oldest_prs": aging_list[:15],
           }
 
           merged_by_cat = Counter()
