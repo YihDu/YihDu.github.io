@@ -24,7 +24,7 @@ jobs:
           python3 - <<'PY'
           import json, os, urllib.request
           from collections import Counter, defaultdict
-          from datetime import datetime, timezone
+          from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
           REPO = "vision-last-exam/vision-last-exam"
@@ -66,17 +66,22 @@ jobs:
                   return "new-task"
               return "other"
 
+          BJT = timezone(timedelta(hours=8))
+          def to_bjt_date(ts):
+              return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(BJT).strftime("%Y-%m-%d")
+
+          today_bjt = datetime.now(BJT).strftime("%Y-%m-%d")
           daily_c, daily_m, daily_x = Counter(), Counter(), Counter()
           for p in all_prs:
-              daily_c[p["created_at"][:10]] += 1
+              daily_c[to_bjt_date(p["created_at"])] += 1
               if p.get("merged_at"):
-                  daily_m[p["merged_at"][:10]] += 1
+                  daily_m[to_bjt_date(p["merged_at"])] += 1
               elif p["state"] == "closed" and p.get("closed_at"):
-                  daily_x[p["closed_at"][:10]] += 1
+                  daily_x[to_bjt_date(p["closed_at"])] += 1
 
           all_dates = sorted(set(daily_c) | set(daily_m) | set(daily_x))
           daily = [
-              {"date": d, "created": daily_c.get(d, 0), "merged": daily_m.get(d, 0), "closed": daily_x.get(d, 0)}
+              {"date": d, "created": daily_c.get(d, 0), "merged": daily_m.get(d, 0), "closed": daily_x.get(d, 0), "partial": d == today_bjt}
               for d in all_dates
           ]
 

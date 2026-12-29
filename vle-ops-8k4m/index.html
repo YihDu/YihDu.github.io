@@ -749,7 +749,7 @@ function applyLangChrome() {
   document.getElementById("navOps").textContent = en ? "Review & Ops" : "审题与运维";
   document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
   document.getElementById("statsRuleHint").textContent = en ? "Merging into v0.2 = dev/staging candidate only; points & co-authorship require final Official Release (v0.2.0 on main)" : "合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准";
-  document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（新建 vs 已合入 vs 未合关闭）";
+  document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Beijing Time UTC+8 · Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（北京时间 UTC+8 · 新建 vs 已合入 vs 未合关闭）";
   document.getElementById("statsFunnelTitle").textContent = en ? "Overall PR Status Breakdown" : "全盘 PR 状态分布";
   document.getElementById("statsCoTitle").textContent = en ? "New-Task Co-Author Progress (Bar ≥ 3)" : "新题 Co-author 达标榜（门槛 ≥ 3 道）";
   document.getElementById("statsAgingTitle").textContent = en ? "New-Task Review Wait-Time Aging (waiting-on-reviewer)" : "在审新题积压时长分布（waiting-on-reviewer）";
@@ -1087,7 +1087,8 @@ function renderStatsPage() {
       barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="3" fill="${it.c}"/>`
         + `<text x="${(x + bw/2).toFixed(1)}" y="${(y-4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#181715" style="font-family:var(--mono)">${it.v}</text>`;
     });
-    barsSvg += `<text x="${(gx + (3*bw + 2*gap)/2).toFixed(1)}" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="#4b4740" style="font-family:var(--mono)">${escHtml(row.date.slice(5))}</text>`;
+    const dlbl = row.partial ? `${row.date.slice(5)}*` : row.date.slice(5);
+    barsSvg += `<text x="${(gx + (3*bw + 2*gap)/2).toFixed(1)}" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="${row.partial ? "#b45309" : "#4b4740"}" style="font-family:var(--mono)">${escHtml(dlbl)}</text>`;
   });
   document.getElementById("statsDailyWrap").innerHTML = `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} 212" style="width:100%;min-width:560px;height:212px;display:block">${gridSvg}${barsSvg}</svg></div>`;
 
