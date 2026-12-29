@@ -273,13 +273,35 @@
   a.tlink { color: var(--ink); font-weight: 600; text-decoration: none; }
   a.tlink:hover { color: var(--co); text-decoration: underline; }
 
-  .tag { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; display: inline-block; white-space: nowrap; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 5px; display: inline-block; white-space: nowrap; }
   .tg-em { background: var(--em-bg); color: var(--em); }
   .tg-co { background: var(--co-bg); color: var(--co); }
   .tg-oc { background: var(--oc-bg); color: var(--oc); }
   .tg-vm { background: var(--vm-bg); color: var(--vm); }
   .tg-pu { background: var(--pu-bg); color: var(--pu); }
   .tg-gr { background: #ece9e1; color: var(--ink2); }
+
+  /* Clean Queue Health Strip (no tiny cramped text) */
+  .health-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--paper); border: 1px solid var(--line-strong); border-radius: 9px;
+    padding: 10px 14px; margin-bottom: 14px; font-size: 13px;
+  }
+  .health-bar.alert { background: var(--vm-bg); border-color: var(--vm); }
+  .hb-status { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--em); cursor: pointer; }
+  .health-bar.alert .hb-status { color: var(--vm); }
+  .hb-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--em); display: inline-block; }
+  .health-bar.alert .hb-dot { background: var(--vm); }
+  .hb-pills { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hb-pill {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 3px 11px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: border-color 0.14s;
+  }
+  .hb-pill:hover { border-color: var(--ink); }
+  .hb-pill b { font-family: var(--mono); margin-left: 3px; }
+  .hb-pill.hi { background: var(--em-bg); border-color: var(--em); color: var(--em); }
+  .hb-pill.warn { background: var(--vm-bg); border-color: var(--vm); color: var(--vm); }
 
   .footer {
     margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line-strong);
@@ -381,7 +403,7 @@
         </g>
         <path d="M 370 44 L 404 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="408" y="12" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#0f765a" stroke-width="1.3"/>
-        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700" data-zh="4 人池分阶段双审" data-en="Staged 2-Reviewer Pool">4 人池分阶段双审</text>
+        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700" data-zh="5 人池分阶段双审" data-en="Staged 2-Reviewer Pool">5 人池分阶段双审</text>
         <text x="420" y="50" fill="#4b4740" font-size="10.5" data-zh="先 1 主审 → 1/2 扩第 2 审" data-en="1st reviewer → 2nd after 1/2">先 1 主审 → 1/2 扩第 2 审</text>
         <text x="420" y="65" fill="#7d766b" font-size="10" data-zh="不点合并，交由 4 位合入维护者" data-en="Approve only; 4 maintainers merge">不点合并，交由 4 位合入维护者</text>
         <path d="M 574 44 L 614 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
@@ -463,11 +485,13 @@
 
   <!-- LIVE QUEUES -->
   <section class="section" id="queuesSection">
+    <div class="health-bar" id="healthBar"></div>
     <div class="tabs" id="tabBar">
       <button class="tab active" data-tab="fix"><span id="tFixLbl">队列 1 · 老题修 Bug</span> <span class="cnt" id="cFix">-</span></button>
       <button class="tab" data-tab="new"><span id="tNewLbl">队列 2 · 社区新题</span> <span class="cnt" id="cNew">-</span></button>
       <button class="tab" data-tab="design"><span id="tDesignLbl">队列 3 · 原则争议</span> <span class="cnt" id="cDesign">-</span></button>
       <button class="tab" data-tab="audit"><span id="tAuditLbl">队列 4 · 122 题体检</span> <span class="cnt" id="cAudit">122</span></button>
+      <button class="tab" data-tab="ops"><span id="tOpsLbl">队列 5 · 运维待办</span> <span class="cnt" id="cOps">-</span></button>
     </div>
 
     <!-- QUEUE 1: FIX -->
@@ -523,6 +547,18 @@
       <div class="quiet-meta" id="auditMeta"></div>
       <div class="tbl-wrap"><table><thead><tr id="auditHead"><th>题目 ID</th><th>学科</th><th>能力维度</th><th>关联社区质疑</th><th>体检结论</th><th>排查人</th></tr></thead><tbody id="auditBody"></tbody></table></div>
     </div>
+
+    <!-- QUEUE 5: MAINTAINER OPS -->
+    <div id="pane-ops" class="hidden">
+      <div class="toolbar">
+        <button class="fchip active" data-qo="ready" onclick="setOpsFilter('ready',this)" id="opsChipReady">待合入 v0.2</button>
+        <button class="fchip" data-qo="infra" onclick="setOpsFilter('infra',this)" id="opsChipInfra">Infra PR</button>
+        <button class="fchip" data-qo="issues" onclick="setOpsFilter('issues',this)" id="opsChipIssues">其他 Issues</button>
+        <button class="fchip" data-qo="anomalies" onclick="setOpsFilter('anomalies',this)" id="opsChipAnom">异常与申诉</button>
+        <input id="opsSearch" type="text" placeholder="搜编号 / 作者 / 标题..." oninput="renderOps()" />
+      </div>
+      <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th></tr></thead><tbody id="opsBody"></tbody></table></div>
+    </div>
   </section>
 
   <!-- QUIET FOOTER -->
@@ -551,6 +587,7 @@ let CURRENT_USER = URL_PARAMS.get("user") || localStorage.getItem("vle_whoami") 
 if (URL_PARAMS.get("user")) localStorage.setItem("vle_whoami", CURRENT_USER);
 let FIX_FILTER = "all";
 let NEW_FILTER = "in_review";
+let OPS_FILTER = "ready";
 let REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
 
 function isEn() { return LANG === "en"; }
@@ -586,16 +623,17 @@ function applyLangChrome() {
   document.getElementById("tNewLbl").textContent = en ? "Queue 2 · Community New Tasks" : "队列 2 · 社区新题";
   document.getElementById("tDesignLbl").textContent = en ? "Queue 3 · Design Decisions" : "队列 3 · 原则争议";
   document.getElementById("tAuditLbl").textContent = en ? "Queue 4 · v0.1 122 Audit" : "队列 4 · 122 题体检";
+  document.getElementById("tOpsLbl").textContent = en ? "Queue 5 · Maintainer Ops" : "队列 5 · 运维待办";
 
   const docContrib = en ? "docs/CONTRIBUTING.md" : "docs/CONTRIBUTING_zh.md";
   const docDesign = en ? "docs/TASK_DESIGN.md" : "docs/TASK_DESIGN_zh.md";
   const docAudit = en ? "audit/AUDIT_GUIDE_en.md" : "audit/AUDIT_GUIDE.md";
 
   document.getElementById("guideFix").innerHTML = en ? `
-    <div><div class="gs-k">Who Reviews</div><div class="gs-v">4-reviewer staged 2-pass pool (1 primary reviewer first → 2nd added after 1/2 Approve; click a card below to filter)</div></div>
+    <div><div class="gs-k">Who Reviews</div><div class="gs-v">5-reviewer staged 2-pass pool (1 primary reviewer first → 2nd added after 1/2 Approve; click a card below to filter)</div></div>
     <div><div class="gs-k">How to Review</div><div class="gs-v"><b>Priority:</b> ① 1/2 Approved first → ② Oldest PR (# smallest) first (default table sort). Verify the bug fix without changing ground truth or raw media; click <b>Approve</b> (do not merge — at 2/2, PR auto-retargets to <b>v0.2</b> for @YihDu / @tongxuluo / @bijiaxihh / @WangRongsheng)</div></div>
     <div><div class="gs-k">Guidelines &amp; Docs</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docContrib}">Workflow Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/main/${docContrib}">✏️ Edit Doc</a></div></div>` : `
-    <div><div class="gs-k">谁来审</div><div class="gs-v">4 位审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；点击下方人名卡片只看自己的）</div></div>
+    <div><div class="gs-k">谁来审</div><div class="gs-v">5 位审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；点击下方人名卡片只看自己的）</div></div>
     <div><div class="gs-k">怎么审</div><div class="gs-v"><b>审题顺序：</b>① 只差 1 票（1/2）优先 → ② 提交时间从早到晚（编号小优先，下表已默认排好）。只看是否修对 Bug 且没改真值/素材；没问题点 <b>Approve</b>（不点合并，满 2 票后自动切 <b>v0.2</b> 并指派合入维护者）</div></div>
     <div><div class="gs-k">规范与文档（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docContrib}">查看流程</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/main/${docContrib}">✏️ 编辑规范</a></div></div>`;
 
@@ -608,10 +646,10 @@ function applyLangChrome() {
     <div><div class="gs-k">AI 防 Slop 预筛系统 &amp; 审题规范（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5 维防 Slop 规则</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/scripts/ai_prescreen_pr.py">预筛脚本</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/workflows/pr-queue.yml">自动流水线</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/SKILL.md">审题 Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">4 维度标准</a></div></div>`;
 
   document.getElementById("guideDesign").innerHTML = en ? `
-    <div><div class="gs-k">Owners</div><div class="gs-v">${ghUserLink("tongxuluo")} &amp; ${ghUserLink("bijiaxihh")} (auto-excluded from the 6-reviewer pool)</div></div>
+    <div><div class="gs-k">Owners</div><div class="gs-v">${ghUserLink("tongxuluo")} &amp; ${ghUserLink("bijiaxihh")} (auto-excluded from the 9-reviewer pool)</div></div>
     <div><div class="gs-k">How to Resolve</div><div class="gs-v">Close if no change is needed; if modifying frozen tasks, <b>never merge into main</b> — retarget PRs to <b>v0.2</b></div></div>
     <div><div class="gs-k">Quick Link</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">Open all on GitHub ↗</a></div></div>` : `
-    <div><div class="gs-k">谁负责</div><div class="gs-v">${ghUserLink("tongxuluo")} &amp; ${ghUserLink("bijiaxihh")}（已自动屏蔽，不打扰 6 位审题人）</div></div>
+    <div><div class="gs-k">谁负责</div><div class="gs-v">${ghUserLink("tongxuluo")} &amp; ${ghUserLink("bijiaxihh")}（已自动屏蔽，不打扰 9 位审题人）</div></div>
     <div><div class="gs-k">怎么处理</div><div class="gs-v">决定不改的直接关闭；决定改的<b>不要合 main</b>，PR 改目标分支到 <b>v0.2</b> 再合入</div></div>
     <div><div class="gs-k">快捷操作</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">在 GitHub 1 页打开全部 ↗</a></div></div>`;
 
@@ -630,6 +668,7 @@ function applyLangChrome() {
   document.getElementById("fixSearch").placeholder = en ? "Search # / title..." : "搜编号 / 题目名...";
   document.getElementById("newSearch").placeholder = en ? "Search # / title / domain..." : "搜编号 / 题目名...";
   document.getElementById("audSearch").placeholder = en ? "Search task ID / auditor..." : "搜题目名 / 排查人...";
+  document.getElementById("opsSearch").placeholder = en ? "Search # / author / title..." : "搜编号 / 作者 / 标题...";
 
   document.getElementById("fixHead").innerHTML = en ? "<th>#</th><th>Votes</th><th>Reviewers</th><th>Title</th>" : "<th>编号</th><th>票数</th><th>审题人</th><th>内容</th>";
   document.getElementById("newHead").innerHTML = en ? "<th>#</th><th>Status</th><th>Reviewers</th><th>Task PR</th>" : "<th>编号</th><th>状态</th><th>审题人</th><th>题目</th>";
@@ -711,9 +750,36 @@ function prMeta(pr) {
   return { req, appr, openApprAny, openChgAny, cnt };
 }
 
+function computeOpsHealth(prs) {
+  const counts = {
+    waiting_reviewer: 0, waiting_author: 0, ready_to_merge: 0,
+    design_todo: 0, infra: 0, drafts: 0, pending_ci: 0,
+    no_queue_label: 0, unassigned_reviewer: 0
+  };
+  const anomalies = { no_queue_label: [], pending_ci: [], unassigned_reviewer: [], closed_appeals: [] };
+  (prs || []).forEach(p => {
+    const L = lbls(p), tl = (p.title || "").toLowerCase();
+    if (p.draft) { counts.drafts++; return; }
+    if (L.includes("infra") || tl.startsWith("[infra]")) { counts.infra++; return; }
+    const brief = { number: p.number, title: p.title, url: ghItemUrl(p, "PR") };
+    if (L.includes("design-todo")) counts.design_todo++;
+    else if (L.includes("ready-to-merge")) counts.ready_to_merge++;
+    else if (L.includes("waiting-on-reviewer")) {
+      counts.waiting_reviewer++;
+      const req = (p.reviewRequests || p.requested_reviewers || []).filter(r => r && r.login);
+      if (req.length === 0) { counts.unassigned_reviewer++; anomalies.unassigned_reviewer.push(brief); }
+    } else if (L.includes("waiting-on-author")) counts.waiting_author++;
+    else if (L.includes("pending-ci")) { counts.pending_ci++; anomalies.pending_ci.push(brief); }
+    else { counts.no_queue_label++; anomalies.no_queue_label.push(brief); }
+  });
+  const snapAppeals = (STATE.ops_health && STATE.ops_health.anomalies && STATE.ops_health.anomalies.closed_appeals) || [];
+  anomalies.closed_appeals = snapAppeals;
+  return { counts, anomalies };
+}
+
 function renderAll() {
   const prs = STATE.prs || [], issues = STATE.issues || [], v01 = STATE.v01_tasks || [];
-  let fixIn = 0, newIn = 0, newStock = 0, readyMain = 0, readyV02 = 0, bl = 0;
+  let fixIn = 0, newIn = 0, newStock = 0, readyMain = 0, readyV02 = 0, readyV02Bl = 0, bl = 0, infraCnt = 0;
   const load = {};
   const wlRev = (STATE.workload && STATE.workload.reviewers) || {};
   REVIEWERS.forEach(u => {
@@ -723,13 +789,18 @@ function renderAll() {
 
   prs.forEach(pr => {
     const c = classifyPR(pr), L = lbls(pr), m = prMeta(pr), engaged = m.req.length>0 || m.cnt>0;
-    if (c==="fix") {
+    if (c==="infra" && !pr.draft) {
+      infraCnt++;
+    } else if (c==="fix") {
       if (engaged) fixIn++;
-      if (L.includes("ready-to-merge") || m.cnt>=2) readyMain++;
+      if (!pr.draft && (L.includes("ready-to-merge") || m.cnt>=2)) readyMain++;
     } else if (c==="new") {
       if (engaged) newIn++; else newStock++;
       if (L.includes("v0.2-borderline")) bl++;
-      else if (L.includes("ready-to-merge") || m.cnt>=2) readyV02++;
+      if (!pr.draft && (L.includes("ready-to-merge") || m.cnt>=2)) {
+        readyV02++;
+        if (L.includes("v0.2-borderline")) readyV02Bl++;
+      }
     }
     if ((c==="fix" || c==="new") && !pr.draft) {
       const reqLow = new Set(m.req.map(u => u.toLowerCase()));
@@ -768,49 +839,83 @@ function renderAll() {
   document.getElementById("svgQ3").textContent = t(`当前 ${designItems.length} 项待裁定`, `${designItems.length} open decisions`);
   document.getElementById("svgQ4").textContent = t(`社区已点名 ${flaggedV01} 题优先查`, `${flaggedV01} community-flagged`);
 
+  const opsHealth = computeOpsHealth(prs);
+  const anomCnt = opsHealth.anomalies.no_queue_label.length
+    + opsHealth.anomalies.pending_ci.length
+    + opsHealth.anomalies.unassigned_reviewer.length
+    + opsHealth.anomalies.closed_appeals.length;
+  const otherIssues = issues.filter(i => !lbls(i).includes("design-todo"));
+
   document.getElementById("cFix").textContent = fixIn;
   document.getElementById("cNew").textContent = newIn;
   document.getElementById("cDesign").textContent = designItems.length;
   document.getElementById("cAudit").textContent = v01.length;
+  document.getElementById("cOps").textContent = (readyMain + readyV02) + infraCnt + anomCnt;
 
-  renderPersonalBanner(load, designItems.length, readyMain, readyV02, bl);
+  renderHealthBar(opsHealth, readyMain + readyV02, infraCnt, anomCnt);
+  renderPersonalBanner(load, designItems.length, readyMain, readyV02, readyV02Bl, bl, infraCnt, anomCnt);
   renderRevCards("revGridFix", load, "fix");
   renderRevCards("revGridNew", load, "new");
   renderFix();
   renderNew();
   renderDesign(designItems);
   renderAudit();
+  renderOps(opsHealth, otherIssues);
   renderWorkload(load, designItems, v01);
 }
 
-function renderPersonalBanner(load, designCnt, readyMain, readyV02, bl) {
+function renderHealthBar(opsHealth, readyTotal, infraCnt, anomCnt) {
+  const en = isEn();
+  const c = opsHealth.counts;
+  const bar = document.getElementById("healthBar");
+  bar.classList.toggle("alert", anomCnt > 0);
+  const statusText = anomCnt > 0
+    ? (en ? `Queue Alert · ${anomCnt} anomaly(s)` : `发现 ${anomCnt} 项异常（点此查看）`)
+    : (en ? "Queue Healthy · 0 Stuck / 0 Appeals" : "队列健康 · 0 卡单 / 0 未回申诉");
+  bar.innerHTML = `
+    <span class="hb-status" onclick="openOps('anomalies')"><span class="hb-dot"></span>${statusText}</span>
+    <div class="hb-pills">
+      <button class="hb-pill" onclick="openQueue('new')">${en ? "In Review" : "在审"} <b>${c.waiting_reviewer}</b></button>
+      <button class="hb-pill" onclick="openQueue('new')">${en ? "Waiting Author" : "待作者改"} <b>${c.waiting_author}</b></button>
+      <button class="hb-pill ${readyTotal > 0 ? "hi" : ""}" onclick="openOps('ready')">${en ? "Ready to Merge" : "待合入"} <b>${readyTotal}</b></button>
+      <button class="hb-pill" onclick="openOps('infra')">Infra <b>${infraCnt}</b></button>
+      <button class="hb-pill" onclick="openQueue('design')">${en ? "Design" : "原则争议"} <b>${c.design_todo}</b></button>
+      <button class="hb-pill" onclick="openQueue('new')">${en ? "Draft" : "草稿"} <b>${c.drafts}</b></button>
+      ${anomCnt > 0 ? `<button class="hb-pill warn" onclick="openOps('anomalies')">${en ? "Anomalies" : "异常/申诉"} <b>${anomCnt}</b></button>` : ""}
+    </div>`;
+}
+
+function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, bl, infraCnt, anomCnt) {
   const box = document.getElementById("personalBanner");
   const en = isEn();
   const docDesign = en ? "docs/TASK_DESIGN.md" : "docs/TASK_DESIGN_zh.md";
+  const newReadyTxt = readyV02Bl ? (en ? `${readyV02} (${readyV02Bl} Borderline)` : `${readyV02}（含 Borderline ${readyV02Bl}）`) : `${readyV02}`;
   document.querySelectorAll("#whoRow .person").forEach(b => b.classList.toggle("active", b.dataset.user === CURRENT_USER));
   if (CURRENT_USER === "all") {
     box.style.borderLeftColor = "#181715";
     box.innerHTML = en ? `
       <div><div class="pb-text"><b>Overview</b> · Select your handle above to view your personal queue and guide</div>
-      <div class="pb-sub">Ready for v0.2: Legacy Fixes <b>${readyMain}</b> · New Tasks <b>${readyV02}</b> · Borderline Pool <b>${bl}</b> · Design Decisions <b>${designCnt}</b> (Merge maintainers: @YihDu / @tongxuluo / @bijiaxihh / @WangRongsheng)</div></div>
-      <div class="pb-actions"><a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">Task Design Rubric (EN)</a></div>` : `
+      <div class="pb-sub">Ready for v0.2: Fixes <b>${readyMain}</b> · New Tasks <b>${newReadyTxt}</b> · Infra PRs <b>${infraCnt}</b> · Design Decisions <b>${designCnt}</b></div></div>
+      <div class="pb-actions"><button class="btn" onclick="openOps('ready')">Maintainer Ops (${readyMain + readyV02})</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">Task Design Rubric</a></div>` : `
       <div><div class="pb-text"><b>全盘视图</b> · 点上方你的名字，立刻切到你的专属待办与操作指南</div>
-      <div class="pb-sub">当前待合入 v0.2：老题修复 <b>${readyMain}</b> 个 · 社区新题 <b>${readyV02}</b> 个 · Borderline 备选 <b>${bl}</b> 个 · 原则争议 <b>${designCnt}</b> 项（合入维护者：@YihDu / @tongxuluo / @bijiaxihh / @WangRongsheng）</div></div>
-      <div class="pb-actions"><a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">新题 4 维度标准</a></div>`;
+      <div class="pb-sub">待合入 v0.2：修 Bug <b>${readyMain}</b> · 新题 <b>${newReadyTxt}</b> · Infra PR <b>${infraCnt}</b> · 原则争议 <b>${designCnt}</b></div></div>
+      <div class="pb-actions"><button class="btn" onclick="openOps('ready')">运维待办（待合 ${readyMain + readyV02}）</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">新题 4 维度标准</a></div>`;
   } else if (CURRENT_USER === "YihDu") {
-    box.style.borderLeftColor = "var(--em)";
+    box.style.borderLeftColor = anomCnt > 0 ? "var(--vm)" : "var(--em)";
     box.innerHTML = en ? `
-      <div><div class="pb-text"><b>Hi ${ghUserLink("YihDu")} (Merge &amp; Release Lead · 4 Merge Maintainers)</b></div>
-      <div class="pb-sub">Ready for v0.2 (Fixes): <b>${readyMain}</b> · Ready for v0.2 (New Tasks): <b>${readyV02}</b> · Borderline Pool: <b>${bl}</b> (2/2 PRs auto-retarget to v0.2)</div></div>
+      <div><div class="pb-text"><b>Hi ${ghUserLink("YihDu")} (Merge &amp; Ops Lead)</b></div>
+      <div class="pb-sub">Ready for v0.2: Fixes <b>${readyMain}</b> + New <b>${newReadyTxt}</b> · Open Infra <b>${infraCnt}</b> · Queue Anomalies <b>${anomCnt}</b> · Borderline Pool <b>${bl}</b></div></div>
       <div class="pb-actions">
-        <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Aready-to-merge">Ready-to-Merge List</a>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Av0.2-borderline">Borderline Pool</a>
+        <button class="btn btn-dark" onclick="openOps('ready')">Ready to Merge (${readyMain + readyV02})</button>
+        <button class="btn" onclick="openOps('infra')">Infra PRs (${infraCnt})</button>
+        <button class="btn" onclick="openOps('anomalies')">Health &amp; Appeals (${anomCnt})</button>
       </div>` : `
-      <div><div class="pb-text"><b>你好 ${ghUserLink("YihDu")}（合入与发版把关 · 共 4 位合入维护者）</b></div>
-      <div class="pb-sub">待合入 v0.2（修 Bug）：<b>${readyMain}</b> 个 · 待合入 v0.2（新题）：<b>${readyV02}</b> 个 · Borderline 备选池：<b>${bl}</b> 个（满 2 票已自动切 base 至 v0.2）</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("YihDu")}（合入与运维把关）</b></div>
+      <div class="pb-sub">待合入 v0.2：修 Bug <b>${readyMain}</b> + 新题 <b>${newReadyTxt}</b> · Infra PR <b>${infraCnt}</b> · 队列异常/申诉 <b>${anomCnt}</b> · Borderline 池 <b>${bl}</b></div></div>
       <div class="pb-actions">
-        <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Aready-to-merge">打开待合入列表</a>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+label%3Av0.2-borderline">看 Borderline 池</a>
+        <button class="btn btn-dark" onclick="openOps('ready')">看下方待合入 (${readyMain + readyV02})</button>
+        <button class="btn" onclick="openOps('infra')">Infra PR (${infraCnt})</button>
+        <button class="btn" onclick="openOps('anomalies')">异常与申诉 (${anomCnt})</button>
       </div>`;
   } else if (CURRENT_USER === "tongxuluo") {
     const prsAll = STATE.prs || [], issAll = STATE.issues || [];
@@ -1046,8 +1151,85 @@ function toggleRev(u) {
 
 function openQueue(q) {
   document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === q));
-  ["fix","new","design","audit"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== q));
+  ["fix","new","design","audit","ops"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== q));
   document.getElementById("queuesSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function openOps(sub) {
+  OPS_FILTER = sub || "ready";
+  document.querySelectorAll("#pane-ops .fchip").forEach(x => x.classList.toggle("active", x.dataset.qo === OPS_FILTER));
+  openQueue("ops");
+  renderOps();
+}
+
+function setOpsFilter(f, btn) {
+  OPS_FILTER = f;
+  btn.parentElement.querySelectorAll(".fchip").forEach(x => x.classList.toggle("active", x === btn));
+  renderOps();
+}
+
+function renderOps(opsHealthArg, otherIssuesArg) {
+  const en = isEn();
+  const prs = STATE.prs || [];
+  const opsHealth = opsHealthArg || computeOpsHealth(prs);
+  const otherIssues = otherIssuesArg || (STATE.issues || []).filter(i => !lbls(i).includes("design-todo"));
+  const readyRows = prs.filter(p => !p.draft && classifyPR(p) !== "infra" && (lbls(p).includes("ready-to-merge") || prMeta(p).cnt >= 2))
+    .sort((a,b) => a.number - b.number);
+  const infraRows = prs.filter(p => !p.draft && classifyPR(p) === "infra")
+    .sort((a,b) => b.number - a.number);
+  const anomRows = [
+    ...opsHealth.anomalies.no_queue_label.map(x => ({ ...x, kind: en ? "No Queue Label" : "缺队列标签", cls: "tg-vm", note: en ? "Needs queue sync" : "未打状态标签" })),
+    ...opsHealth.anomalies.pending_ci.map(x => ({ ...x, kind: "pending-ci", cls: "tg-oc", note: en ? "Waiting on CI" : "滞留 CI 检查" })),
+    ...opsHealth.anomalies.unassigned_reviewer.map(x => ({ ...x, kind: en ? "0 Reviewers" : "无人认领", cls: "tg-vm", note: en ? "waiting-on-reviewer with 0 assignees" : "在审但未派审稿人" })),
+    ...opsHealth.anomalies.closed_appeals.map(x => ({ ...x, kind: en ? "Closed PR Appeal" : "关闭 PR 申诉", cls: "tg-pu", note: x.author ? `@${x.author}` : (en ? "Author replied" : "作者有新回复") }))
+  ];
+
+  document.getElementById("opsChipReady").textContent = en ? `Ready for v0.2 (${readyRows.length})` : `待合入 v0.2 (${readyRows.length})`;
+  document.getElementById("opsChipInfra").textContent = `Infra PR (${infraRows.length})`;
+  document.getElementById("opsChipIssues").textContent = en ? `Other Issues (${otherIssues.length})` : `其他 Issues (${otherIssues.length})`;
+  document.getElementById("opsChipAnom").textContent = en ? `Anomalies & Appeals (${anomRows.length})` : `异常与申诉 (${anomRows.length})`;
+
+  const q = (document.getElementById("opsSearch").value || "").toLowerCase();
+  const head = document.getElementById("opsHead");
+  const body = document.getElementById("opsBody");
+
+  if (OPS_FILTER === "ready") {
+    head.innerHTML = en ? "<th>#</th><th>Type</th><th>Approvals &amp; CI</th><th>Title</th>" : "<th>编号</th><th>类别</th><th>审核与 CI</th><th>标题</th>";
+    const list = readyRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
+    body.innerHTML = list.map(pr => {
+      const L = lbls(pr), m = prMeta(pr), c = classifyPR(pr), url = ghItemUrl(pr, "PR");
+      const typeTags = [
+        c === "fix" ? `<span class="tag tg-em">${t("老题修 Bug","Fix")}</span>` : `<span class="tag tg-co">${t("社区新题","New Task")}</span>`,
+        L.includes("v0.2-borderline") ? `<span class="tag tg-oc">Borderline</span>` : ""
+      ].filter(Boolean).join(" ");
+      const ciBadge = pr.ciOk === true ? `<span class="tag tg-em">CI ✅</span>` : (pr.ciOk === false ? `<span class="tag tg-vm">CI ⚠️</span>` : "");
+      const revs = m.appr.map(u => ghTagLink(u, "tg-em", "✅")).join(" ") || `<b>${m.cnt}/2</b>`;
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${typeTags}</td><td>${revs} ${ciBadge}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
+    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无待合入 PR","No PRs ready to merge")}</td></tr>`;
+  } else if (OPS_FILTER === "infra") {
+    head.innerHTML = en ? "<th>#</th><th>Author</th><th>Base</th><th>Title</th>" : "<th>编号</th><th>作者</th><th>目标分支</th><th>标题</th>";
+    const list = infraRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
+    body.innerHTML = list.map(pr => {
+      const url = ghItemUrl(pr, "PR");
+      const author = pr.author || (pr.user && pr.user.login) || "";
+      const base = pr.baseRef || (pr.base && pr.base.ref) || "main";
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${author ? ghUserLink(author) : "—"}</td><td><span class="tag tg-gr">${escHtml(base)}</span></td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
+    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无 Open Infra PR","No open Infra PRs")}</td></tr>`;
+  } else if (OPS_FILTER === "issues") {
+    head.innerHTML = en ? "<th>#</th><th>Labels</th><th>Author</th><th>Title</th>" : "<th>编号</th><th>标签</th><th>作者</th><th>标题</th>";
+    const list = [...otherIssues].sort((a,b) => b.number - a.number).filter(i => !q || `#${i.number} ${i.author||""} ${i.title}`.toLowerCase().includes(q));
+    body.innerHTML = list.map(it => {
+      const url = ghItemUrl(it, "Issue");
+      const author = it.author || (it.user && it.user.login) || "";
+      const lTags = lbls(it).map(l => `<span class="tag ${l==='idea'?'tg-pu':(l==='task-fix'?'tg-em':'tg-gr')}">${escHtml(l)}</span>`).join(" ") || `<span class="tag tg-vm">${t("未打标","Unlabeled")}</span>`;
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td>${lTags}</td><td>${author ? ghUserLink(author) : "—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td></tr>`;
+    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无其他 Open Issue","No other open issues")}</td></tr>`;
+  } else {
+    head.innerHTML = en ? "<th>#</th><th>Alert</th><th>Detail</th><th>Title</th>" : "<th>编号</th><th>异常类型</th><th>说明</th><th>标题</th>";
+    const list = anomRows.filter(x => !q || `#${x.number} ${x.kind} ${x.title}`.toLowerCase().includes(q));
+    body.innerHTML = list.map(x => `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">#${x.number}</a></td><td><span class="tag ${x.cls}">${escHtml(x.kind)}</span></td><td>${escHtml(x.note)}</td><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">${escHtml(x.title)}</a></td></tr>`).join("")
+      || `<tr><td colspan="4" style="text-align:center;color:var(--em);font-weight:600;padding:18px">${t("✅ 当前 0 卡单、0 无人认领、0 未回复关闭申诉","✅ 0 stuck PRs, 0 unassigned PRs, 0 unanswered closed-PR appeals")}</td></tr>`;
+  }
 }
 
 function setFixFilter(f, btn) {
@@ -1150,7 +1332,8 @@ function selectUser(u) {
   CURRENT_USER = u;
   localStorage.setItem("vle_whoami", CURRENT_USER);
   REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
-  if (CURRENT_USER === "bijiaxihh") openQueue("design");
+  if (CURRENT_USER === "YihDu") openOps("ready");
+  else if (CURRENT_USER === "bijiaxihh") openQueue("design");
   else if (NEW_ONLY_REVIEWERS.has(CURRENT_USER)) openQueue("new");
   renderAll();
 }
@@ -1221,6 +1404,7 @@ async function liveSync() {
         STATE.issues = snap.issues || [];
         if (snap.workload) STATE.workload = snap.workload;
         if (snap.prescreen) STATE.prescreen = snap.prescreen;
+        if (snap.ops_health) STATE.ops_health = snap.ops_health;
         if (Array.isArray(snap.v01_tasks) && snap.v01_tasks.length) STATE.v01_tasks = snap.v01_tasks;
         if (Array.isArray(snap.approved_numbers)) APPROVED_SET = new Set(snap.approved_numbers);
         snapshotTime = snap.generated_at ? new Date(snap.generated_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
@@ -1247,7 +1431,11 @@ async function liveSync() {
       fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${REPO} is:pr is:open review:approved`)}&per_page=100`, { headers: hdrs }).catch(()=>null)
     ]);
     const prevReviews = new Map((STATE.prs||[]).map(p => [p.number, p.reviews]));
-    prs.forEach(p => { if (!p.reviews && prevReviews.get(p.number)) p.reviews = prevReviews.get(p.number); });
+    const prevCi = new Map((STATE.prs||[]).map(p => [p.number, p.ciOk]));
+    prs.forEach(p => {
+      if (!p.reviews && prevReviews.get(p.number)) p.reviews = prevReviews.get(p.number);
+      if (p.ciOk === undefined && prevCi.has(p.number)) p.ciOk = prevCi.get(p.number);
+    });
     if (apprRes && apprRes.ok) {
       APPROVED_SET = new Set(((await apprRes.json()).items||[]).map(i => i.number));
     }
@@ -1278,9 +1466,12 @@ async function liveSync() {
 
 document.getElementById("refreshBtn").addEventListener("click", liveSync);
 applyLangChrome();
-if (NEW_ONLY_REVIEWERS.has(CURRENT_USER)) {
+if (CURRENT_USER === "YihDu") {
+  document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === "ops"));
+  ["fix","new","design","audit","ops"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== "ops"));
+} else if (NEW_ONLY_REVIEWERS.has(CURRENT_USER)) {
   document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === "new"));
-  ["fix","new","design","audit"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== "new"));
+  ["fix","new","design","audit","ops"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== "new"));
 }
 renderAll();
 liveSync();
