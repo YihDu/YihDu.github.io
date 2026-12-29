@@ -658,9 +658,9 @@
         <span class="sec-hint" id="statsContribHint">点击任意 #PR 可直达 GitHub 查看</span>
       </div>
       <div class="toolbar">
-        <button class="fchip active" data-sf="ge3" onclick="setStatsFilter('ge3',this)" id="sfGe3">满足 ≥ 3</button>
+        <button class="fchip active" data-sf="ge3" onclick="setStatsFilter('ge3',this)" id="sfGe3">新题 ≥ 3 达标</button>
         <button class="fchip" data-sf="new" onclick="setStatsFilter('new',this)" id="sfNew">全部新题作者</button>
-        <button class="fchip" data-sf="all" onclick="setStatsFilter('all',this)" id="sfAll">全部 Merged 贡献者</button>
+        <button class="fchip" data-sf="all" onclick="setStatsFilter('all',this)" id="sfAll">全部 Merged（含 Fix/Infra）</button>
         <input id="statsSearch" type="text" placeholder="搜贡献者用户名..." oninput="renderStatsTable()" />
       </div>
       <div class="tbl-wrap" style="max-height:520px">
@@ -732,9 +732,9 @@ function applyLangChrome() {
   document.getElementById("statsCoTitle").textContent = en ? "New-Task Co-Author Progress (Bar ≥ 3)" : "新题 Co-author 达标榜（门槛 ≥ 3 道）";
   document.getElementById("statsContribTitle").textContent = en ? "Community Merged Contributors (excl. Core Maintainers)" : "社区 Merged 贡献者排行（已排除核心维护者）";
   document.getElementById("statsContribHint").textContent = en ? "Click any #PR to open on GitHub" : "点击任意 #PR 可直达 GitHub 查看";
-  document.getElementById("sfGe3").textContent = en ? "Merged ≥ 3" : "满足 ≥ 3";
+  document.getElementById("sfGe3").textContent = en ? "New Tasks ≥ 3" : "新题 ≥ 3 达标";
   document.getElementById("sfNew").textContent = en ? "All New-Task Authors" : "全部新题作者";
-  document.getElementById("sfAll").textContent = en ? "All Merged Contributors" : "全部 Merged 贡献者";
+  document.getElementById("sfAll").textContent = en ? "All Merged (incl. Fix/Infra)" : "全部 Merged（含 Fix/Infra）";
   document.getElementById("statsSearch").placeholder = en ? "Search contributor handle..." : "搜贡献者用户名...";
   document.getElementById("statsTblHead").innerHTML = en ? "<th>Contributor</th><th>Status</th><th>Breakdown</th><th>Merged PRs</th>" : "<th>贡献者</th><th>状态</th><th>Merged 构成</th><th>已合入 PR</th>";
   document.getElementById("whoLabel").textContent = en ? "Who am I:" : "我是谁：";
@@ -1025,11 +1025,13 @@ function renderStatsPage() {
     : `统计快照更新于 <b>${escHtml(ts)}</b> · 每 <b>6 小时</b>自动同步一次（不消耗实时 API 配额）`;
 
   const os = s.open_status || {};
+  const ntAllForKpi = s.new_task_contributors || [];
+  const nearGe3 = ntAllForKpi.filter(x => x.total === 2).length;
   document.getElementById("statsKpiRow").innerHTML = `
     <div class="stats-kpi"><div class="sk-k">${en ? "Total PRs" : "累计 PR"}</div><div class="sk-v">${T.all}</div><div class="sk-s">${s.daily && s.daily.length ? `${escHtml(s.daily[0].date.slice(5))} ~ ${escHtml(s.daily[s.daily.length-1].date.slice(5))}` : ""}</div></div>
     <div class="stats-kpi"><div class="sk-k">${en ? "Merged PRs" : "已合入 Merged"}</div><div class="sk-v" style="color:var(--em)">${T.merged}</div><div class="sk-s">${en ? `${T.active_new_tasks} New · ${T.merged_task_fix} Fix · ${T.merged_infra} Infra` : `${T.active_new_tasks} 新题 · ${T.merged_task_fix} 修 Bug · ${T.merged_infra} 基建`}</div></div>
     <div class="stats-kpi"><div class="sk-k">${en ? "Open Queue" : "当前 Open 队列"}</div><div class="sk-v" style="color:var(--co)">${T.open}</div><div class="sk-s">${en ? `${os.waiting_reviewer||0} Rev · ${os.waiting_author||0} Author · ${os.ready_to_merge||0} Ready` : `${os.waiting_reviewer||0} 在审 · ${os.waiting_author||0} 待改 · ${os.ready_to_merge||0} 待合`}</div></div>
-    <div class="stats-kpi"><div class="sk-k">${en ? "Contributors ≥ 3" : "满足 ≥ 3 贡献者"}</div><div class="sk-v" style="color:var(--oc)">${T.new_task_ge3_count} / ${T.community_merged_ge3_count}</div><div class="sk-s">${en ? `${T.new_task_ge3_count} New ≥3 · ${T.community_merged_ge3_count} Total ≥3` : `${T.new_task_ge3_count} 位新题 ≥3 · ${T.community_merged_ge3_count} 位总合 ≥3`}</div></div>`;
+    <div class="stats-kpi"><div class="sk-k">${en ? "New Tasks ≥ 3" : "新题达标 ≥ 3"}</div><div class="sk-v" style="color:var(--oc)">${T.new_task_ge3_count}</div><div class="sk-s">${en ? `${nearGe3} at 2 tasks · ${ntAllForKpi.length} task authors` : `另有 ${nearGe3} 人已合 2 题 · 共 ${ntAllForKpi.length} 位新题作者`}</div></div>`;
 
   // Daily throughput SVG chart
   const daily = (s.daily || []).slice(-14);
@@ -1119,27 +1121,37 @@ function renderStatsTable() {
   const q = (document.getElementById("statsSearch").value || "").toLowerCase();
   const ntMap = new Map((s.new_task_contributors || []).map(x => [x.login, x]));
   const list = (s.community_merged || []).filter(x => {
-    if (STATS_FILTER === "ge3" && x.total < 3) return false;
+    if (STATS_FILTER === "ge3" && x.new_task < 3) return false;
     if (STATS_FILTER === "new" && x.new_task < 1) return false;
     if (q && !x.login.toLowerCase().includes(q)) return false;
     return true;
+  }).sort((a, b) => {
+    if (STATS_FILTER === "ge3" || STATS_FILTER === "new") {
+      return (b.new_task - a.new_task) || (b.new_strong - a.new_strong) || a.login.localeCompare(b.login);
+    }
+    return (b.total - a.total) || (b.new_task - a.new_task) || a.login.localeCompare(b.login);
   });
   document.getElementById("statsTblBody").innerHTML = list.map(x => {
     const badge = x.new_task >= 3
-      ? `<span class="tag tg-em">${en ? "✓ New Tasks ≥ 3" : "✓ 新题达标 ≥ 3"}</span>`
-      : (x.total >= 3
-        ? `<span class="tag tg-co">${en ? `Total ${x.total} · Fix/Infra` : `总合 ${x.total} · Fix/Infra`}</span>`
-        : (x.new_task === 2
-          ? `<span class="tag tg-oc">${en ? "2 New (1 left)" : "新题 2（差 1）"}</span>`
-          : `<span class="tag tg-gr">${en ? `Total ${x.total}` : `总合 ${x.total}`}</span>`));
+      ? `<span class="tag tg-em">${en ? `✓ ${x.new_task} New Tasks` : `✓ 新题 ≥ 3 达标`}</span>`
+      : (x.new_task === 2
+        ? `<span class="tag tg-oc">${en ? "2 New (1 left)" : "新题 2（差 1）"}</span>`
+        : (x.new_task === 1
+          ? `<span class="tag tg-co">${en ? "1 New Task" : "新题 1"}</span>`
+          : `<span class="tag tg-gr">${en ? "Fix / Infra Only" : "仅 Fix / Infra"}</span>`));
     const parts = [];
     if (x.new_task) parts.push(`<span class="tag tg-em">${en ? `New ${x.new_task}` : `新题 ${x.new_task}`} (${x.new_strong}S+${x.new_bl}B)</span>`);
-    if (x.task_fix) parts.push(`<span class="tag tg-co">${en ? `Fix ${x.task_fix}` : `修 Bug ${x.task_fix}`}</span>`);
-    if (x.infra) parts.push(`<span class="tag tg-pu">Infra ${x.infra}</span>`);
+    if (STATS_FILTER === "all") {
+      if (x.task_fix) parts.push(`<span class="tag tg-co">${en ? `Fix ${x.task_fix}` : `修 Bug ${x.task_fix}`}</span>`);
+      if (x.infra) parts.push(`<span class="tag tg-pu">Infra ${x.infra}</span>`);
+    }
     const ntInfo = ntMap.get(x.login);
     const strongNums = new Set((ntInfo ? ntInfo.prs.filter(p => !p.borderline) : []).map(p => p.number));
     const blNums = new Set((ntInfo ? ntInfo.prs.filter(p => p.borderline) : []).map(p => p.number));
-    const prLinks = (x.pr_numbers || []).map(num => {
+    const numsToShow = (STATS_FILTER === "ge3" || STATS_FILTER === "new")
+      ? (ntInfo ? ntInfo.prs.map(p => p.number) : [])
+      : (x.pr_numbers || []);
+    const prLinks = numsToShow.map(num => {
       const cls = strongNums.has(num) ? "strong" : (blNums.has(num) ? "bl" : "");
       return `<a class="pr-chip ${cls}" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${num}">#${num}</a>`;
     }).join("");
