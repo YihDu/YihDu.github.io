@@ -1,0 +1,227 @@
+name: Sync VLE Historical Stats & Contributors
+
+on:
+  schedule:
+    - cron: "15 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-vle-stats-data
+  cancel-in-progress: true
+
+jobs:
+  sync-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch all VLE PRs and build stats snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          from collections import Counter, defaultdict
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          REPO = "vision-last-exam/vision-last-exam"
+          MAINTAINERS = {"YihDu", "bijiaxihh", "tongxuluo"}
+          REVERTED_PRS = {11}
+          TOKEN = os.environ["GH_TOKEN"]
+          HDRS = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "vle-stats-sync"}
+
+          def get_json(url):
+              req = urllib.request.Request(url, headers=HDRS)
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.loads(r.read().decode("utf-8"))
+
+          def get_all(url):
+              out = []
+              for page in range(1, 20):
+                  sep = "&" if "?" in url else "?"
+                  batch = get_json(f"{url}{sep}per_page=100&page={page}")
+                  if not isinstance(batch, list) or not batch:
+                      break
+                  out.extend(batch)
+                  if len(batch) < 100:
+                      break
+              return out
+
+          all_prs = get_all(f"https://api.github.com/repos/{REPO}/pulls?state=all")
+          merged = [p for p in all_prs if p.get("merged_at")]
+          closed_unmerged = [p for p in all_prs if p["state"] == "closed" and not p.get("merged_at")]
+          opened = [p for p in all_prs if p["state"] == "open"]
+
+          def cat(p):
+              L = {l["name"] for l in p.get("labels", [])}
+              t = (p.get("title") or "").lower()
+              if "infra" in L or t.startswith("[infra]"):
+                  return "infra"
+              if "task-fix" in L or t.startswith("[fix]") or t.startswith("fix("):
+                  return "task-fix"
+              if "new-task" in L or t.startswith("[task]"):
+                  return "new-task"
+              return "other"
+
+          daily_c, daily_m, daily_x = Counter(), Counter(), Counter()
+          for p in all_prs:
+              daily_c[p["created_at"][:10]] += 1
+              if p.get("merged_at"):
+                  daily_m[p["merged_at"][:10]] += 1
+              elif p["state"] == "closed" and p.get("closed_at"):
+                  daily_x[p["closed_at"][:10]] += 1
+
+          all_dates = sorted(set(daily_c) | set(daily_m) | set(daily_x))
+          daily = [
+              {"date": d, "created": daily_c.get(d, 0), "merged": daily_m.get(d, 0), "closed": daily_x.get(d, 0)}
+              for d in all_dates
+          ]
+
+          open_status = Counter()
+          for p in opened:
+              L = {l["name"] for l in p.get("labels", [])}
+              if p.get("draft"):
+                  open_status["draft"] += 1
+              elif "infra" in L:
+                  open_status["infra"] += 1
+              elif "design-todo" in L:
+                  open_status["design_todo"] += 1
+              elif "ready-to-merge" in L:
+                  open_status["ready_to_merge"] += 1
+              elif "waiting-on-reviewer" in L:
+                  open_status["waiting_reviewer"] += 1
+              elif "waiting-on-author" in L:
+                  open_status["waiting_author"] += 1
+              else:
+                  open_status["other"] += 1
+
+          merged_by_cat = Counter()
+          strong_new = 0
+          bl_new = 0
+          reverted_cnt = 0
+          by_author = defaultdict(lambda: {"new_strong": [], "new_bl": [], "task_fix": [], "infra": [], "other": [], "reverted": []})
+
+          for p in merged:
+              num = p["number"]
+              u = (p.get("user") or {}).get("login", "")
+              L = {l["name"] for l in p.get("labels", [])}
+              c = cat(p)
+              merged_by_cat[c] += 1
+              rec = {"number": num, "title": p["title"], "url": p["html_url"], "merged_at": p["merged_at"][:10]}
+              if num in REVERTED_PRS:
+                  reverted_cnt += 1
+                  by_author[u]["reverted"].append(rec)
+              elif c == "new-task":
+                  if "v0.2-borderline" in L:
+                      bl_new += 1
+                      by_author[u]["new_bl"].append({**rec, "borderline": True})
+                  else:
+                      strong_new += 1
+                      by_author[u]["new_strong"].append({**rec, "borderline": False})
+              elif c == "task-fix":
+                  by_author[u]["task_fix"].append(rec)
+              elif c == "infra":
+                  by_author[u]["infra"].append(rec)
+              else:
+                  by_author[u]["other"].append(rec)
+
+          closed_reason = Counter()
+          for p in closed_unmerged:
+              L = {l["name"] for l in p.get("labels", [])}
+              if "ai:reject" in L:
+                  closed_reason["ai_reject"] += 1
+              elif "ai:needs-fix" in L:
+                  closed_reason["ai_needs_fix"] += 1
+              else:
+                  closed_reason["other"] += 1
+
+          new_task_contributors = []
+          community_merged = []
+          for u, d in by_author.items():
+              ns = len(d["new_strong"])
+              nb = len(d["new_bl"])
+              nt = ns + nb
+              tf = len(d["task_fix"])
+              inf = len(d["infra"])
+              oth = len(d["other"])
+              tot = nt + tf + inf + oth
+              if nt > 0:
+                  prs_nt = sorted(d["new_strong"] + d["new_bl"], key=lambda x: x["number"])
+                  new_task_contributors.append({
+                      "login": u,
+                      "strong": ns,
+                      "borderline": nb,
+                      "total": nt,
+                      "prs": prs_nt,
+                  })
+              if tot > 0 and u not in MAINTAINERS:
+                  community_merged.append({
+                      "login": u,
+                      "new_task": nt,
+                      "new_strong": ns,
+                      "new_bl": nb,
+                      "task_fix": tf,
+                      "infra": inf,
+                      "other": oth,
+                      "total": tot,
+                      "pr_numbers": sorted(
+                          r["number"] for k in ("new_strong", "new_bl", "task_fix", "infra", "other") for r in d[k]
+                      ),
+                  })
+
+          new_task_contributors.sort(key=lambda x: (-x["total"], -x["strong"], x["login"].lower()))
+          community_merged.sort(key=lambda x: (-x["total"], -x["new_task"], x["login"].lower()))
+
+          core_new = {
+              "totals": {
+                  "all": len(all_prs),
+                  "open": len(opened),
+                  "merged": len(merged),
+                  "closed_unmerged": len(closed_unmerged),
+                  "active_new_tasks": strong_new + bl_new,
+                  "strong_new_tasks": strong_new,
+                  "borderline_new_tasks": bl_new,
+                  "reverted_tasks": reverted_cnt,
+                  "merged_task_fix": merged_by_cat.get("task-fix", 0),
+                  "merged_infra": merged_by_cat.get("infra", 0),
+                  "new_task_ge3_count": sum(1 for x in new_task_contributors if x["total"] >= 3),
+                  "community_merged_ge3_count": sum(1 for x in community_merged if x["total"] >= 3),
+              },
+              "daily": daily,
+              "open_status": dict(open_status),
+              "closed_reason": dict(closed_reason),
+              "new_task_contributors": new_task_contributors,
+              "community_merged": community_merged,
+          }
+
+          out_path = Path("vle-ops-8k4m/stats.json")
+          if out_path.exists():
+              try:
+                  old = json.loads(out_path.read_text(encoding="utf-8"))
+                  old_core = {k: old.get(k) for k in core_new}
+                  if old_core == core_new:
+                      print("No historical stats changes; skip commit.")
+                      raise SystemExit(0)
+              except Exception:
+                  pass
+
+          snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), **core_new}
+          out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+          print(f"Updated {out_path}: {len(all_prs)} PRs, {len(new_task_contributors)} new-task authors, {len(community_merged)} community merged authors")
+          PY
+      - name: Commit updated stats snapshot if changed
+        run: |
+          if [ -n "$(git status --porcelain vle-ops-8k4m/stats.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add vle-ops-8k4m/stats.json
+            git commit -m "chore: refresh vle-ops 6h historical stats snapshot"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && break
+              echo "Push attempt ${attempt} conflicted; retrying..."
+              sleep 3
+            done
+          fi

@@ -303,6 +303,59 @@
   .hb-pill.hi { background: var(--em-bg); border-color: var(--em); color: var(--em); }
   .hb-pill.warn { background: var(--vm-bg); border-color: var(--vm); color: var(--vm); }
 
+  /* Top Page Navigation & Stats View (clean, readable, zero tiny text) */
+  .page-nav {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .pnav-btn {
+    padding: 8px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
+    border: 1.5px solid var(--line-strong); background: var(--card); color: var(--ink2);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.14s;
+  }
+  .pnav-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .pnav-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .stats-meta-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 11px 16px; margin-bottom: 16px; font-size: 13px; color: var(--ink2);
+  }
+  .stats-kpi-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px;
+  }
+  @media (max-width: 760px) { .stats-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .stats-kpi {
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px; padding: 14px 16px;
+  }
+  .sk-k { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .sk-v { font-family: var(--mono); font-size: 26px; font-weight: 700; margin: 4px 0 3px; color: var(--ink); }
+  .sk-s { font-size: 12.5px; color: var(--ink2); }
+  .stats-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 820px) { .stats-two { grid-template-columns: 1fr; } }
+  .sbar-list { display: flex; flex-direction: column; gap: 10px; }
+  .sbar-row { display: grid; grid-template-columns: 122px 1fr 56px; align-items: center; gap: 10px; font-size: 13px; }
+  .sbar-co { display: grid; grid-template-columns: 118px 1fr 96px; align-items: center; gap: 10px; font-size: 13px; }
+  .sbar-lbl { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sbar-track {
+    position: relative; height: 22px; background: #ece8df; border-radius: 6px; overflow: hidden; display: flex;
+  }
+  .sbar-seg {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: #fff;
+  }
+  .sbar-val { font-family: var(--mono); font-weight: 700; text-align: right; font-size: 13px; }
+  .sbar-target {
+    position: absolute; top: 0; bottom: 0; width: 2px; border-left: 2px dashed var(--em); pointer-events: none;
+  }
+  .pr-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pr-chip {
+    font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
+    background: var(--paper); border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none;
+  }
+  .pr-chip:hover { border-color: var(--co); color: var(--co); }
+  .pr-chip.strong { background: var(--em-bg); border-color: var(--em); color: var(--em); }
+  .pr-chip.bl { background: var(--oc-bg); border-color: var(--oc); color: var(--oc); }
+
   .footer {
     margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--line-strong);
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
@@ -328,6 +381,13 @@
     </div>
   </header>
 
+  <!-- TOP PAGE NAV -->
+  <nav class="page-nav" id="pageNav">
+    <button class="pnav-btn active" data-view="ops" id="navOps" onclick="switchView('ops')">审题与运维</button>
+    <button class="pnav-btn" data-view="stats" id="navStats" onclick="switchView('stats')">数据与贡献榜</button>
+  </nav>
+
+  <div id="view-ops">
   <!-- WHO AM I -->
   <section class="whoami">
     <div class="who-row" id="whoRow">
@@ -560,6 +620,57 @@
       <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th></tr></thead><tbody id="opsBody"></tbody></table></div>
     </div>
   </section>
+  </div><!-- /#view-ops -->
+
+  <!-- PAGE 2: HISTORICAL STATS & CONTRIBUTORS (6h snapshot, zero live API calls) -->
+  <div id="view-stats" class="hidden">
+    <div class="stats-meta-bar">
+      <span id="statsSnapText">正在加载 6 小时统计快照...</span>
+      <span id="statsRuleHint">Co-author 新题门槛：≥ 3 道独立原创题（最终以 v0.2.0 正式收录为准）</span>
+    </div>
+    <div class="stats-kpi-row" id="statsKpiRow"></div>
+    <section class="section">
+      <div class="sec-hd">
+        <h2 class="sec-title" id="statsDailyTitle">每日 PR 吞吐趋势（新建 vs 已合入 vs 未合关闭）</h2>
+        <div class="wl-legend" id="statsDailyLegend"></div>
+      </div>
+      <div id="statsDailyWrap"></div>
+    </section>
+    <div class="stats-two">
+      <section class="section" style="margin-bottom:0">
+        <div class="sec-hd">
+          <h2 class="sec-title" id="statsFunnelTitle">全盘 PR 状态分布</h2>
+          <span class="sec-hint" id="statsFunnelSub"></span>
+        </div>
+        <div id="statsFunnelWrap"></div>
+      </section>
+      <section class="section" style="margin-bottom:0">
+        <div class="sec-hd">
+          <h2 class="sec-title" id="statsCoTitle">新题 Co-author 达标榜（门槛 ≥ 3 道）</h2>
+          <div class="wl-legend" id="statsCoLegend"></div>
+        </div>
+        <div id="statsCoWrap"></div>
+      </section>
+    </div>
+    <section class="section">
+      <div class="sec-hd">
+        <h2 class="sec-title" id="statsContribTitle">社区 Merged 贡献者排行（已排除核心维护者）</h2>
+        <span class="sec-hint" id="statsContribHint">点击任意 #PR 可直达 GitHub 查看</span>
+      </div>
+      <div class="toolbar">
+        <button class="fchip active" data-sf="ge3" onclick="setStatsFilter('ge3',this)" id="sfGe3">满足 ≥ 3</button>
+        <button class="fchip" data-sf="new" onclick="setStatsFilter('new',this)" id="sfNew">全部新题作者</button>
+        <button class="fchip" data-sf="all" onclick="setStatsFilter('all',this)" id="sfAll">全部 Merged 贡献者</button>
+        <input id="statsSearch" type="text" placeholder="搜贡献者用户名..." oninput="renderStatsTable()" />
+      </div>
+      <div class="tbl-wrap" style="max-height:520px">
+        <table>
+          <thead><tr id="statsTblHead"><th>贡献者</th><th>状态</th><th>Merged 构成</th><th>已合入 PR</th></tr></thead>
+          <tbody id="statsTblBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
 
   <!-- QUIET FOOTER -->
   <footer class="footer">
@@ -581,13 +692,15 @@ const NEW_ONLY_REVIEWERS = new Set(["WangRongsheng", "satsuki2486441738", "haide
 const URL_PARAMS = new URLSearchParams(window.location.search);
 let LANG = ((URL_PARAMS.get("lang") || localStorage.getItem("vle_lang") || "zh").toLowerCase() === "en") ? "en" : "zh";
 if (URL_PARAMS.get("lang")) localStorage.setItem("vle_lang", LANG);
-let STATE = { prs: [], issues: [], v01_tasks: [], workload: null };
+let STATE = { prs: [], issues: [], v01_tasks: [], workload: null, stats: null };
 let APPROVED_SET = new Set();
 let CURRENT_USER = URL_PARAMS.get("user") || localStorage.getItem("vle_whoami") || "all";
 if (URL_PARAMS.get("user")) localStorage.setItem("vle_whoami", CURRENT_USER);
+let CURRENT_VIEW = (URL_PARAMS.get("view") === "stats") ? "stats" : "ops";
 let FIX_FILTER = "all";
 let NEW_FILTER = "in_review";
 let OPS_FILTER = "ready";
+let STATS_FILTER = "ge3";
 let REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
 
 function isEn() { return LANG === "en"; }
@@ -611,6 +724,19 @@ function applyLangChrome() {
   document.getElementById("topSub").textContent = en ? "Select your handle for personal tasks, or browse the live workflow and queues below" : "先选你的名字看个人待办，再看下方横向流程与实时队列";
   document.getElementById("refreshBtn").textContent = en ? "↻ Refresh" : "↻ 刷新";
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
+  document.getElementById("navOps").textContent = en ? "Review & Ops" : "审题与运维";
+  document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
+  document.getElementById("statsRuleHint").textContent = en ? "Co-author new-task bar: ≥ 3 original tasks (finalized upon v0.2.0 release)" : "Co-author 新题门槛：≥ 3 道独立原创题（最终以 v0.2.0 正式收录为准）";
+  document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（新建 vs 已合入 vs 未合关闭）";
+  document.getElementById("statsFunnelTitle").textContent = en ? "Overall PR Status Breakdown" : "全盘 PR 状态分布";
+  document.getElementById("statsCoTitle").textContent = en ? "New-Task Co-Author Progress (Bar ≥ 3)" : "新题 Co-author 达标榜（门槛 ≥ 3 道）";
+  document.getElementById("statsContribTitle").textContent = en ? "Community Merged Contributors (excl. Core Maintainers)" : "社区 Merged 贡献者排行（已排除核心维护者）";
+  document.getElementById("statsContribHint").textContent = en ? "Click any #PR to open on GitHub" : "点击任意 #PR 可直达 GitHub 查看";
+  document.getElementById("sfGe3").textContent = en ? "Merged ≥ 3" : "满足 ≥ 3";
+  document.getElementById("sfNew").textContent = en ? "All New-Task Authors" : "全部新题作者";
+  document.getElementById("sfAll").textContent = en ? "All Merged Contributors" : "全部 Merged 贡献者";
+  document.getElementById("statsSearch").placeholder = en ? "Search contributor handle..." : "搜贡献者用户名...";
+  document.getElementById("statsTblHead").innerHTML = en ? "<th>Contributor</th><th>Status</th><th>Breakdown</th><th>Merged PRs</th>" : "<th>贡献者</th><th>状态</th><th>Merged 构成</th><th>已合入 PR</th>";
   document.getElementById("whoLabel").textContent = en ? "Who am I:" : "我是谁：";
   document.getElementById("whoAll").textContent = en ? "All Overview" : "全盘总览";
   document.querySelectorAll("#whoRow .role-mini").forEach(el => { el.textContent = en ? (el.dataset.en || el.textContent) : (el.dataset.zh || el.textContent); });
@@ -862,6 +988,163 @@ function renderAll() {
   renderAudit();
   renderOps(opsHealth, otherIssues);
   renderWorkload(load, designItems, v01);
+  renderStatsPage();
+}
+
+function switchView(v) {
+  CURRENT_VIEW = (v === "stats") ? "stats" : "ops";
+  document.getElementById("view-ops").classList.toggle("hidden", CURRENT_VIEW !== "ops");
+  document.getElementById("view-stats").classList.toggle("hidden", CURRENT_VIEW !== "stats");
+  document.querySelectorAll("#pageNav .pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === CURRENT_VIEW));
+  try {
+    const u = new URL(window.location.href);
+    if (CURRENT_VIEW === "stats") u.searchParams.set("view", "stats");
+    else u.searchParams.delete("view");
+    window.history.replaceState({}, "", u.toString());
+  } catch (_) {}
+  if (CURRENT_VIEW === "stats") renderStatsPage();
+}
+
+function setStatsFilter(f, btn) {
+  STATS_FILTER = f;
+  btn.parentElement.querySelectorAll(".fchip").forEach(x => x.classList.toggle("active", x === btn));
+  renderStatsTable();
+}
+
+function renderStatsPage() {
+  const en = isEn();
+  const s = STATE.stats;
+  if (!s || !s.totals) {
+    document.getElementById("statsSnapText").textContent = en ? "Waiting for first 6-hour stats snapshot (stats.json)..." : "正在等待首次 6 小时统计快照（stats.json）...";
+    return;
+  }
+  const T = s.totals;
+  const ts = s.generated_at ? new Date(s.generated_at).toLocaleString([], {month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"}) : "—";
+  document.getElementById("statsSnapText").innerHTML = en
+    ? `Snapshot updated <b>${escHtml(ts)}</b> · Auto-refreshed every <b>6 hours</b> (zero live API quota used)`
+    : `统计快照更新于 <b>${escHtml(ts)}</b> · 每 <b>6 小时</b>自动同步一次（不消耗实时 API 配额）`;
+
+  const os = s.open_status || {};
+  document.getElementById("statsKpiRow").innerHTML = `
+    <div class="stats-kpi"><div class="sk-k">${en ? "Total PRs" : "累计 PR"}</div><div class="sk-v">${T.all}</div><div class="sk-s">${s.daily && s.daily.length ? `${escHtml(s.daily[0].date.slice(5))} ~ ${escHtml(s.daily[s.daily.length-1].date.slice(5))}` : ""}</div></div>
+    <div class="stats-kpi"><div class="sk-k">${en ? "Merged PRs" : "已合入 Merged"}</div><div class="sk-v" style="color:var(--em)">${T.merged}</div><div class="sk-s">${en ? `${T.active_new_tasks} New · ${T.merged_task_fix} Fix · ${T.merged_infra} Infra` : `${T.active_new_tasks} 新题 · ${T.merged_task_fix} 修 Bug · ${T.merged_infra} 基建`}</div></div>
+    <div class="stats-kpi"><div class="sk-k">${en ? "Open Queue" : "当前 Open 队列"}</div><div class="sk-v" style="color:var(--co)">${T.open}</div><div class="sk-s">${en ? `${os.waiting_reviewer||0} Rev · ${os.waiting_author||0} Author · ${os.ready_to_merge||0} Ready` : `${os.waiting_reviewer||0} 在审 · ${os.waiting_author||0} 待改 · ${os.ready_to_merge||0} 待合`}</div></div>
+    <div class="stats-kpi"><div class="sk-k">${en ? "Contributors ≥ 3" : "满足 ≥ 3 贡献者"}</div><div class="sk-v" style="color:var(--oc)">${T.new_task_ge3_count} / ${T.community_merged_ge3_count}</div><div class="sk-s">${en ? `${T.new_task_ge3_count} New ≥3 · ${T.community_merged_ge3_count} Total ≥3` : `${T.new_task_ge3_count} 位新题 ≥3 · ${T.community_merged_ge3_count} 位总合 ≥3`}</div></div>`;
+
+  // Daily throughput SVG chart
+  const daily = (s.daily || []).slice(-14);
+  document.getElementById("statsDailyLegend").innerHTML = `
+    <span class="wl-lg"><span class="wl-dot" style="background:#1d4ed8"></span>${en ? `Created (${T.all})` : `新建 PR (${T.all})`}</span>
+    <span class="wl-lg"><span class="wl-dot" style="background:#0f765a"></span>${en ? `Merged (${T.merged})` : `已合入 (${T.merged})`}</span>
+    <span class="wl-lg"><span class="wl-dot" style="background:#c2410c"></span>${en ? `Closed Unmerged (${T.closed_unmerged})` : `未合关闭 (${T.closed_unmerged})`}</span>`;
+  const maxV = Math.max(20, ...daily.map(d => Math.max(d.created, d.merged, d.closed)));
+  const niceMax = Math.ceil(maxV / 40) * 40;
+  const W = Math.max(680, daily.length * 106 + 50), base = 180, maxH = 152, startX = 50;
+  const step = (W - startX - 18) / Math.max(1, daily.length);
+  const bw = Math.min(24, Math.max(10, Math.floor((step - 18) / 3)));
+  const gap = 4;
+  let gridSvg = "";
+  for (let k = 0; k <= 4; k++) {
+    const val = Math.round((niceMax / 4) * k);
+    const y = base - (val / niceMax) * maxH;
+    gridSvg += `<line x1="40" y1="${y.toFixed(1)}" x2="${W-10}" y2="${y.toFixed(1)}" stroke="rgba(24,23,21,0.12)" ${k>0?'stroke-dasharray="3,3"':''}/>`
+      + `<text x="34" y="${(y+4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="#7d766b" style="font-family:var(--mono)">${val}</text>`;
+  }
+  let barsSvg = "";
+  daily.forEach((row, i) => {
+    const gx = startX + i * step + (step - (3*bw + 2*gap)) / 2;
+    [{v:row.created,c:"#1d4ed8"},{v:row.merged,c:"#0f765a"},{v:row.closed,c:"#c2410c"}].forEach((it, j) => {
+      if (!it.v) return;
+      const h = Math.max(3, (it.v / niceMax) * maxH);
+      const x = gx + j * (bw + gap), y = base - h;
+      barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${h.toFixed(1)}" rx="3" fill="${it.c}"/>`
+        + `<text x="${(x + bw/2).toFixed(1)}" y="${(y-4).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#181715" style="font-family:var(--mono)">${it.v}</text>`;
+    });
+    barsSvg += `<text x="${(gx + (3*bw + 2*gap)/2).toFixed(1)}" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="#4b4740" style="font-family:var(--mono)">${escHtml(row.date.slice(5))}</text>`;
+  });
+  document.getElementById("statsDailyWrap").innerHTML = `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} 212" style="width:100%;min-width:560px;height:212px;display:block">${gridSvg}${barsSvg}</svg></div>`;
+
+  // Funnel breakdown
+  const funnelItems = [
+    { lbl: en ? "Open · In Review" : "Open · 在审", v: os.waiting_reviewer||0, c: "#1d4ed8" },
+    { lbl: en ? "Closed Unmerged" : "Closed · 未合关闭", v: T.closed_unmerged||0, c: "#c2410c" },
+    { lbl: en ? "Open · Waiting Author" : "Open · 待作者改", v: os.waiting_author||0, c: "#d97706" },
+    { lbl: en ? "Merged · Task Fix" : "Merged · 老题修 Bug", v: T.merged_task_fix||0, c: "#0f765a" },
+    { lbl: en ? "Merged · Infra" : "Merged · Infra 基建", v: T.merged_infra||0, c: "#6d28d9" },
+    { lbl: en ? "Open · Draft" : "Open · 草稿 Draft", v: os.draft||0, c: "#7d766b" },
+    { lbl: en ? "Merged · Active New" : "Merged · 有效新题", v: T.active_new_tasks||0, c: "#0f765a", extra: `${T.strong_new_tasks||0}S+${T.borderline_new_tasks||0}B` },
+    { lbl: en ? "Open · Infra/Design" : "Open · Infra/争议", v: (os.infra||0)+(os.design_todo||0)+(os.ready_to_merge||0), c: "#6d28d9" },
+  ];
+  const fMax = Math.max(1, ...funnelItems.map(x => x.v));
+  document.getElementById("statsFunnelSub").textContent = en
+    ? `Active new: ${T.strong_new_tasks} Strong + ${T.borderline_new_tasks} Borderline`
+    : `有效新题：${T.strong_new_tasks} Strong + ${T.borderline_new_tasks} Borderline`;
+  document.getElementById("statsFunnelWrap").innerHTML = `<div class="sbar-list">${funnelItems.map(x => {
+    const w = Math.max(x.v ? 3 : 0, (x.v / fMax) * 100);
+    return `<div class="sbar-row"><div class="sbar-lbl">${x.lbl}</div><div class="sbar-track"><div class="sbar-seg" style="width:${w.toFixed(1)}%;background:${x.c}">${w > 14 ? x.v : ""}</div></div><div class="sbar-val">${x.v}</div></div>`;
+  }).join("")}</div>`;
+
+  // Co-author >= 3 new-task progress
+  document.getElementById("statsCoLegend").innerHTML = `
+    <span class="wl-lg"><span class="wl-dot" style="background:#0f765a"></span>Strong</span>
+    <span class="wl-lg"><span class="wl-dot" style="background:#d97706"></span>Borderline</span>`;
+  const ntAll = s.new_task_contributors || [];
+  const ntTop = ntAll.filter(x => x.total >= 2);
+  const ntOneStrong = ntAll.filter(x => x.total === 1 && x.strong === 1).length;
+  const ntOneBl = ntAll.filter(x => x.total === 1 && x.borderline === 1).length;
+  const coScaleMax = Math.max(4, ...ntTop.map(x => x.total));
+  const targetPct = (3 / coScaleMax) * 100;
+  const coRows = ntTop.map(x => {
+    const wS = (x.strong / coScaleMax) * 100, wB = (x.borderline / coScaleMax) * 100;
+    const badge = x.total >= 3
+      ? `<span class="tag tg-em">${en ? `✓ ${x.total} Met` : `✓ ${x.total} 道达标`}</span>`
+      : `<span class="tag tg-oc">${en ? `${x.total} (1 left)` : `${x.total} 道差 1`}</span>`;
+    return `<div class="sbar-co"><div class="sbar-lbl">${ghUserLink(x.login)}</div><div class="sbar-track">${x.strong?`<div class="sbar-seg" style="width:${wS.toFixed(1)}%;background:#0f765a">${x.strong}</div>`:""}${x.borderline?`<div class="sbar-seg" style="width:${wB.toFixed(1)}%;background:#d97706">${x.borderline}</div>`:""}<div class="sbar-target" style="left:${targetPct.toFixed(1)}%"></div></div><div style="text-align:right">${badge}</div></div>`;
+  });
+  if (ntOneStrong) {
+    coRows.push(`<div class="sbar-co"><div class="sbar-lbl">${en ? `${ntOneStrong} Strong Authors` : `${ntOneStrong} 位 Strong 作者`}</div><div class="sbar-track"><div class="sbar-seg" style="width:${(100/coScaleMax).toFixed(1)}%;background:#0f765a">1</div><div class="sbar-target" style="left:${targetPct.toFixed(1)}%"></div></div><div style="text-align:right"><span class="tag tg-gr">${en ? "1 each" : "各 1 道"}</span></div></div>`);
+  }
+  if (ntOneBl) {
+    coRows.push(`<div class="sbar-co"><div class="sbar-lbl">${en ? `${ntOneBl} BL Authors` : `${ntOneBl} 位 BL 作者`}</div><div class="sbar-track"><div class="sbar-seg" style="width:${(100/coScaleMax).toFixed(1)}%;background:#d97706">1</div><div class="sbar-target" style="left:${targetPct.toFixed(1)}%"></div></div><div style="text-align:right"><span class="tag tg-gr">${en ? "1 each" : "各 1 道"}</span></div></div>`);
+  }
+  document.getElementById("statsCoWrap").innerHTML = `<div class="sbar-list">${coRows.join("")}</div>`;
+
+  renderStatsTable();
+}
+
+function renderStatsTable() {
+  const en = isEn();
+  const s = STATE.stats;
+  if (!s) return;
+  const q = (document.getElementById("statsSearch").value || "").toLowerCase();
+  const ntMap = new Map((s.new_task_contributors || []).map(x => [x.login, x]));
+  const list = (s.community_merged || []).filter(x => {
+    if (STATS_FILTER === "ge3" && x.total < 3) return false;
+    if (STATS_FILTER === "new" && x.new_task < 1) return false;
+    if (q && !x.login.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById("statsTblBody").innerHTML = list.map(x => {
+    const badge = x.new_task >= 3
+      ? `<span class="tag tg-em">${en ? "✓ New Tasks ≥ 3" : "✓ 新题达标 ≥ 3"}</span>`
+      : (x.total >= 3
+        ? `<span class="tag tg-co">${en ? `Total ${x.total} · Fix/Infra` : `总合 ${x.total} · Fix/Infra`}</span>`
+        : (x.new_task === 2
+          ? `<span class="tag tg-oc">${en ? "2 New (1 left)" : "新题 2（差 1）"}</span>`
+          : `<span class="tag tg-gr">${en ? `Total ${x.total}` : `总合 ${x.total}`}</span>`));
+    const parts = [];
+    if (x.new_task) parts.push(`<span class="tag tg-em">${en ? `New ${x.new_task}` : `新题 ${x.new_task}`} (${x.new_strong}S+${x.new_bl}B)</span>`);
+    if (x.task_fix) parts.push(`<span class="tag tg-co">${en ? `Fix ${x.task_fix}` : `修 Bug ${x.task_fix}`}</span>`);
+    if (x.infra) parts.push(`<span class="tag tg-pu">Infra ${x.infra}</span>`);
+    const ntInfo = ntMap.get(x.login);
+    const strongNums = new Set((ntInfo ? ntInfo.prs.filter(p => !p.borderline) : []).map(p => p.number));
+    const blNums = new Set((ntInfo ? ntInfo.prs.filter(p => p.borderline) : []).map(p => p.number));
+    const prLinks = (x.pr_numbers || []).map(num => {
+      const cls = strongNums.has(num) ? "strong" : (blNums.has(num) ? "bl" : "");
+      return `<a class="pr-chip ${cls}" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${num}">#${num}</a>`;
+    }).join("");
+    return `<tr><td>${ghUserLink(x.login)}</td><td>${badge}</td><td>${parts.join(" ")}</td><td><div class="pr-chips">${prLinks}</div></td></tr>`;
+  }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("无匹配贡献者","No matching contributors")}</td></tr>`;
 }
 
 function renderHealthBar(opsHealth, readyTotal, infraCnt, anomCnt) {
@@ -1390,13 +1673,18 @@ async function liveSync() {
     }
   } catch (_) {}
 
-  // 2. Always fetch zero-rate-limit server snapshot (./data.json) + raw CSV first
+  // 2. Always fetch zero-rate-limit server snapshots (./data.json + ./stats.json) + raw CSV first
   let snapshotTime = "";
   try {
-    const [snapRes, csvRes] = await Promise.all([
+    const [snapRes, statsRes, csvRes] = await Promise.all([
       fetch(`./data.json?t=${Date.now()}`).catch(()=>null),
+      fetch(`./stats.json?t=${Date.now()}`).catch(()=>null),
       fetch(`https://raw.githubusercontent.com/${REPO}/v0.2/audit/v01_audit.csv?t=${Date.now()}`).catch(()=>null)
     ]);
+    if (statsRes && statsRes.ok) {
+      const st = await statsRes.json();
+      if (st && st.totals) STATE.stats = st;
+    }
     if (snapRes && snapRes.ok) {
       const snap = await snapRes.json();
       if (snap && Array.isArray(snap.prs)) {
@@ -1466,6 +1754,7 @@ async function liveSync() {
 
 document.getElementById("refreshBtn").addEventListener("click", liveSync);
 applyLangChrome();
+switchView(CURRENT_VIEW);
 if (CURRENT_USER === "YihDu") {
   document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === "ops"));
   ["fix","new","design","audit","ops"].forEach(k => document.getElementById("pane-" + k).classList.toggle("hidden", k !== "ops"));
