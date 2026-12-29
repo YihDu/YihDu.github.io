@@ -523,7 +523,7 @@
         <path d="M 574 300 L 596 300 L 596 231 L 614 231" fill="none" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arr)"/>
 
         <rect x="618" y="150" width="154" height="136" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.6"/>
-        <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700" data-zh="v0.2 预发布汇合" data-en="v0.2 Staging Branch">v0.2 预发布汇合</text>
+        <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700" data-zh="v0.2 开发版候选池" data-en="v0.2 Dev / Staging Pool">v0.2 开发版候选池</text>
         <text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="10.3" font-weight="600" data-zh="4 位维护者合入 v0.2" data-en="Merged by 4 Maintainers">4 位维护者合入 v0.2</text>
         <line x1="634" y1="210" x2="756" y2="210" stroke="#e5e0d5"/>
         <text x="695" y="229" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="600" data-zh="1/10 截稿横向择优" data-en="Jan 10 Cutoff Selection">1/10 截稿横向择优</text>
@@ -626,7 +626,7 @@
   <div id="view-stats" class="hidden">
     <div class="stats-meta-bar">
       <span id="statsSnapText">正在加载 6 小时统计快照...</span>
-      <span id="statsRuleHint">Co-author 新题门槛：≥ 3 道独立原创题（最终以 v0.2.0 正式收录为准）</span>
+      <span id="statsRuleHint" style="font-weight:600;color:var(--vm)">合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准</span>
     </div>
     <div class="stats-kpi-row" id="statsKpiRow"></div>
     <section class="section">
@@ -652,6 +652,27 @@
         <div id="statsCoWrap"></div>
       </section>
     </div>
+    <section class="section">
+      <div class="sec-hd">
+        <h2 class="sec-title" id="statsAgingTitle">在审新题积压时长分布（waiting-on-reviewer）</h2>
+        <span class="sec-hint" id="statsAgingSub"></span>
+      </div>
+      <div class="stats-two" style="margin-bottom:14px">
+        <div id="statsAgingCreated"></div>
+        <div id="statsAgingIdle"></div>
+      </div>
+      <div class="toolbar">
+        <button class="fchip active" data-af="rev" onclick="setAgingTab('rev',this)" id="afRev">按审稿人积压时长</button>
+        <button class="fchip" data-af="oldest" onclick="setAgingTab('oldest',this)" id="afOldest">等待最久 Top 12 新题</button>
+      </div>
+      <div class="tbl-wrap" style="max-height:360px">
+        <table>
+          <thead><tr id="statsAgingHead"><th>审稿人</th><th>在审新题</th><th>提交 ≥ 1 天</th><th>提交 ≥ 2 天</th><th>提交 ≥ 3 天</th><th>最久等待</th></tr></thead>
+          <tbody id="statsAgingBody"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="section">
       <div class="sec-hd">
         <h2 class="sec-title" id="statsContribTitle">社区 Merged 贡献者排行（已排除核心维护者）</h2>
@@ -701,6 +722,7 @@ let FIX_FILTER = "all";
 let NEW_FILTER = "in_review";
 let OPS_FILTER = "ready";
 let STATS_FILTER = "ge3";
+let AGING_TAB = "rev";
 let REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
 
 function isEn() { return LANG === "en"; }
@@ -726,10 +748,13 @@ function applyLangChrome() {
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
   document.getElementById("navOps").textContent = en ? "Review & Ops" : "审题与运维";
   document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
-  document.getElementById("statsRuleHint").textContent = en ? "Co-author new-task bar: ≥ 3 original tasks (finalized upon v0.2.0 release)" : "Co-author 新题门槛：≥ 3 道独立原创题（最终以 v0.2.0 正式收录为准）";
+  document.getElementById("statsRuleHint").textContent = en ? "Merging into v0.2 = dev/staging candidate only; points & co-authorship require final Official Release (v0.2.0 on main)" : "合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准";
   document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（新建 vs 已合入 vs 未合关闭）";
   document.getElementById("statsFunnelTitle").textContent = en ? "Overall PR Status Breakdown" : "全盘 PR 状态分布";
   document.getElementById("statsCoTitle").textContent = en ? "New-Task Co-Author Progress (Bar ≥ 3)" : "新题 Co-author 达标榜（门槛 ≥ 3 道）";
+  document.getElementById("statsAgingTitle").textContent = en ? "New-Task Review Wait-Time Aging (waiting-on-reviewer)" : "在审新题积压时长分布（waiting-on-reviewer）";
+  document.getElementById("afRev").textContent = en ? "By Reviewer Aging" : "按审稿人积压时长";
+  document.getElementById("afOldest").textContent = en ? "Oldest 12 Waiting New Tasks" : "等待最久 Top 12 新题";
   document.getElementById("statsContribTitle").textContent = en ? "Community Merged Contributors (excl. Core Maintainers)" : "社区 Merged 贡献者排行（已排除核心维护者）";
   document.getElementById("statsContribHint").textContent = en ? "Click any #PR to open on GitHub" : "点击任意 #PR 可直达 GitHub 查看";
   document.getElementById("sfGe3").textContent = en ? "New Tasks ≥ 3" : "新题 ≥ 3 达标";
@@ -1111,7 +1136,121 @@ function renderStatsPage() {
   }
   document.getElementById("statsCoWrap").innerHTML = `<div class="sbar-list">${coRows.join("")}</div>`;
 
+  renderAgingSection();
   renderStatsTable();
+}
+
+function setAgingTab(tab, btn) {
+  AGING_TAB = tab;
+  btn.parentElement.querySelectorAll(".fchip").forEach(x => x.classList.toggle("active", x === btn));
+  renderAgingSection();
+}
+
+function computeLiveAgingFromOpenPrs() {
+  const nowMs = Date.now();
+  const by_created = { lt1d: 0, d1_2: 0, d2_3: 0, ge3d: 0 };
+  const by_idle = { lt1d: 0, d1_2: 0, d2_3: 0, ge3d: 0 };
+  const byRev = {};
+  const list = [];
+  const bkt = h => h < 24 ? "lt1d" : (h < 48 ? "d1_2" : (h < 72 ? "d2_3" : "ge3d"));
+  (STATE.prs || []).forEach(p => {
+    if (p.draft) return;
+    const L = lbls(p);
+    if (!L.includes("new-task") || !L.includes("waiting-on-reviewer")) return;
+    const cStr = p.createdAt || p.created_at;
+    const uStr = p.updatedAt || p.updated_at || cStr;
+    if (!cStr) return;
+    const ageH = Math.max(0, (nowMs - Date.parse(cStr)) / 3600000);
+    const idleH = Math.max(0, (nowMs - Date.parse(uStr)) / 3600000);
+    by_created[bkt(ageH)]++;
+    by_idle[bkt(idleH)]++;
+    const revs = (p.reviewRequests || p.requested_reviewers || []).map(r => r.login).filter(Boolean);
+    revs.forEach(r => {
+      if (!byRev[r]) byRev[r] = { login: r, total: 0, ge1d: 0, ge2d: 0, ge3d: 0, idle_ge1d: 0, idle_ge2d: 0, oldest_h: 0 };
+      const d = byRev[r];
+      d.total++;
+      if (ageH >= 24) d.ge1d++;
+      if (ageH >= 48) d.ge2d++;
+      if (ageH >= 72) d.ge3d++;
+      if (idleH >= 24) d.idle_ge1d++;
+      if (idleH >= 48) d.idle_ge2d++;
+      if (ageH > d.oldest_h) d.oldest_h = ageH;
+    });
+    list.push({ number: p.number, title: p.title, url: ghItemUrl(p, "PR"), age_days: +(ageH / 24).toFixed(1), idle_days: +(idleH / 24).toFixed(1), reviewers: revs });
+  });
+  if (!list.length) return null;
+  list.sort((a, b) => (b.age_days - a.age_days) || (a.number - b.number));
+  const by_reviewer = Object.values(byRev)
+    .map(d => ({ ...d, oldest_days: +(d.oldest_h / 24).toFixed(1) }))
+    .sort((a, b) => (b.ge2d - a.ge2d) || (b.total - a.total) || a.login.localeCompare(b.login));
+  return { total: list.length, by_created, by_idle, by_reviewer, oldest_prs: list.slice(0, 12) };
+}
+
+function renderAgingSection() {
+  const en = isEn();
+  const ag = computeLiveAgingFromOpenPrs() || (STATE.stats && STATE.stats.review_aging) || null;
+  if (!ag) {
+    document.getElementById("statsAgingSub").textContent = en ? "Awaiting aging data..." : "等待积压时长数据同步...";
+    return;
+  }
+  const bc = ag.by_created || {}, bi = ag.by_idle || {};
+  const ge1c = (bc.d1_2||0) + (bc.d2_3||0) + (bc.ge3d||0);
+  const ge2c = (bc.d2_3||0) + (bc.ge3d||0);
+  document.getElementById("statsAgingSub").innerHTML = en
+    ? `Total <b>${ag.total}</b> waiting new tasks · Submitted ≥1d: <b>${ge1c}</b> · ≥2d: <b>${ge2c}</b> · ≥3d: <b>${bc.ge3d||0}</b>`
+    : `在审新题共 <b>${ag.total}</b> 个 · 提交 ≥1天：<b>${ge1c}</b> · ≥2天：<b>${ge2c}</b> · ≥3天：<b>${bc.ge3d||0}</b>`;
+
+  const mkBars = (title, obj) => {
+    const items = [
+      { lbl: en ? "< 1 day (<24h)" : "1 天以内 (<24h)", v: obj.lt1d||0, c: "#0f765a" },
+      { lbl: en ? "1–2 days" : "1–2 天 (24–48h)", v: obj.d1_2||0, c: "#1d4ed8" },
+      { lbl: en ? "2–3 days" : "2–3 天 (48–72h)", v: obj.d2_3||0, c: "#d97706" },
+      { lbl: en ? "≥ 3 days (≥72h)" : "≥ 3 天 (≥72h)", v: obj.ge3d||0, c: "#c2410c" },
+    ];
+    const mx = Math.max(1, ...items.map(x => x.v));
+    return `<div style="background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:12px 14px">
+      <div style="font-weight:700;font-size:13px;margin-bottom:9px">${title}</div>
+      <div class="sbar-list">${items.map(x => {
+        const w = Math.max(x.v ? 4 : 0, (x.v / mx) * 100);
+        return `<div class="sbar-row"><div class="sbar-lbl">${x.lbl}</div><div class="sbar-track"><div class="sbar-seg" style="width:${w.toFixed(1)}%;background:${x.c}">${w > 15 ? x.v : ""}</div></div><div class="sbar-val">${x.v}</div></div>`;
+      }).join("")}</div>
+    </div>`;
+  };
+  document.getElementById("statsAgingCreated").innerHTML = mkBars(en ? "By PR Created Time (Total Wait)" : "按 PR 提交时间（总等待时长）", bc);
+  document.getElementById("statsAgingIdle").innerHTML = mkBars(en ? "By Last Activity (Idle Wait)" : "按最近更新（静置无动静时长）", bi);
+
+  const head = document.getElementById("statsAgingHead");
+  const body = document.getElementById("statsAgingBody");
+  if (AGING_TAB === "rev") {
+    head.innerHTML = en
+      ? "<th>Reviewer</th><th>Waiting New</th><th>≥ 1d</th><th>≥ 2d</th><th>≥ 3d</th><th>Idle ≥ 2d</th><th>Oldest</th>"
+      : "<th>审稿人</th><th>在审新题</th><th>提交 ≥ 1 天</th><th>提交 ≥ 2 天</th><th>提交 ≥ 3 天</th><th>静置 ≥ 2 天</th><th>最久等待</th>";
+    body.innerHTML = (ag.by_reviewer || []).map(r => `<tr>
+      <td>${ghUserLink(r.login)}</td>
+      <td><b>${r.total}</b></td>
+      <td>${r.ge1d}</td>
+      <td>${r.ge2d > 0 ? `<span class="tag tg-oc">${r.ge2d}</span>` : "0"}</td>
+      <td>${r.ge3d > 0 ? `<span class="tag tg-vm">${r.ge3d}</span>` : "0"}</td>
+      <td>${r.idle_ge2d > 0 ? `<span class="tag tg-vm">${r.idle_ge2d}</span>` : "0"}</td>
+      <td style="font-family:var(--mono)">${r.oldest_days}d</td>
+    </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:16px">${t("暂无积压数据","No aging data")}</td></tr>`;
+  } else {
+    head.innerHTML = en
+      ? "<th>#</th><th>Age</th><th>Idle</th><th>Reviewer</th><th>Task PR</th>"
+      : "<th>编号</th><th>提交时长</th><th>静置时长</th><th>指派审稿人</th><th>题目</th>";
+    body.innerHTML = (ag.oldest_prs || []).map(p => {
+      const revs = (p.reviewers || []).map(u => ghTagLink(u, "tg-gr", "⏳")).join(" ") || "—";
+      const ageCls = p.age_days >= 3 ? "tg-vm" : (p.age_days >= 2 ? "tg-oc" : "tg-co");
+      const idleCls = p.idle_days >= 2 ? "tg-vm" : (p.idle_days >= 1 ? "tg-oc" : "tg-gr");
+      return `<tr>
+        <td><a class="tlink" target="_blank" rel="noopener" href="${p.url}">#${p.number}</a></td>
+        <td><span class="tag ${ageCls}">${p.age_days}d</span></td>
+        <td><span class="tag ${idleCls}">${p.idle_days}d</span></td>
+        <td>${revs}</td>
+        <td><a class="tlink" target="_blank" rel="noopener" href="${p.url}">${escHtml(p.title)}</a></td>
+      </tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">${t("暂无数据","No items")}</td></tr>`;
+  }
 }
 
 function renderStatsTable() {

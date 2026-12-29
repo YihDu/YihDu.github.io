@@ -119,6 +119,7 @@ jobs:
                   "url": p["html_url"],
                   "author": (p.get("user") or {}).get("login", ""),
                   "baseRef": (p.get("base") or {}).get("ref", ""),
+                  "createdAt": p.get("created_at", ""),
                   "updatedAt": p.get("updated_at", ""),
                   "labels": lbl_names,
                   "headRefOid": (p.get("head") or {}).get("sha", ""),

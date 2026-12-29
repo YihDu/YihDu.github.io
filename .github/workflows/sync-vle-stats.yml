@@ -80,7 +80,19 @@ jobs:
               for d in all_dates
           ]
 
+          now_utc = datetime.now(timezone.utc)
           open_status = Counter()
+          def _age_bucket(h):
+              if h < 24: return "lt1d"
+              if h < 48: return "d1_2"
+              if h < 72: return "d2_3"
+              return "ge3d"
+
+          aging_created = Counter()
+          aging_idle = Counter()
+          aging_by_rev = defaultdict(lambda: {"total": 0, "ge1d": 0, "ge2d": 0, "ge3d": 0, "idle_ge1d": 0, "idle_ge2d": 0, "oldest_h": 0.0})
+          aging_list = []
+
           for p in opened:
               L = {l["name"] for l in p.get("labels", [])}
               if p.get("draft"):
@@ -93,10 +105,56 @@ jobs:
                   open_status["ready_to_merge"] += 1
               elif "waiting-on-reviewer" in L:
                   open_status["waiting_reviewer"] += 1
+                  if "new-task" in L:
+                      c_dt = datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
+                      u_dt = datetime.fromisoformat(p["updated_at"].replace("Z", "+00:00"))
+                      age_h = max(0.0, (now_utc - c_dt).total_seconds() / 3600.0)
+                      idle_h = max(0.0, (now_utc - u_dt).total_seconds() / 3600.0)
+                      aging_created[_age_bucket(age_h)] += 1
+                      aging_idle[_age_bucket(idle_h)] += 1
+                      revs = [r["login"] for r in p.get("requested_reviewers", []) if r.get("login")]
+                      for r in revs:
+                          rd = aging_by_rev[r]
+                          rd["total"] += 1
+                          if age_h >= 24: rd["ge1d"] += 1
+                          if age_h >= 48: rd["ge2d"] += 1
+                          if age_h >= 72: rd["ge3d"] += 1
+                          if idle_h >= 24: rd["idle_ge1d"] += 1
+                          if idle_h >= 48: rd["idle_ge2d"] += 1
+                          if age_h > rd["oldest_h"]: rd["oldest_h"] = age_h
+                      aging_list.append({
+                          "number": p["number"],
+                          "title": p["title"],
+                          "url": p["html_url"],
+                          "age_days": round(age_h / 24.0, 1),
+                          "idle_days": round(idle_h / 24.0, 1),
+                          "reviewers": revs,
+                      })
               elif "waiting-on-author" in L:
                   open_status["waiting_author"] += 1
               else:
                   open_status["other"] += 1
+
+          aging_list.sort(key=lambda x: (-x["age_days"], x["number"]))
+          review_aging = {
+              "total": len(aging_list),
+              "by_created": {k: aging_created.get(k, 0) for k in ("lt1d", "d1_2", "d2_3", "ge3d")},
+              "by_idle": {k: aging_idle.get(k, 0) for k in ("lt1d", "d1_2", "d2_3", "ge3d")},
+              "by_reviewer": [
+                  {
+                      "login": r,
+                      "total": d["total"],
+                      "ge1d": d["ge1d"],
+                      "ge2d": d["ge2d"],
+                      "ge3d": d["ge3d"],
+                      "idle_ge1d": d["idle_ge1d"],
+                      "idle_ge2d": d["idle_ge2d"],
+                      "oldest_days": round(d["oldest_h"] / 24.0, 1),
+                  }
+                  for r, d in sorted(aging_by_rev.items(), key=lambda kv: (-kv[1]["ge2d"], -kv[1]["total"], kv[0].lower()))
+              ],
+              "oldest_prs": aging_list[:12],
+          }
 
           merged_by_cat = Counter()
           strong_new = 0
@@ -193,6 +251,7 @@ jobs:
               "daily": daily,
               "open_status": dict(open_status),
               "closed_reason": dict(closed_reason),
+              "review_aging": review_aging,
               "new_task_contributors": new_task_contributors,
               "community_merged": community_merged,
           }
