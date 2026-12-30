@@ -1,0 +1,797 @@
+#!/usr/bin/env python3
+"""Generate vle-ops-8k4m/data.json with full 12-domain, multi-pool, and queue metadata."""
+from __future__ import annotations
+
+import base64
+import csv
+import io
+import json
+import os
+import re
+import time
+import tomllib
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+REPO = "vision-last-exam/vision-last-exam"
+STAGING_BRANCH = "v0.2-candidates"
+REVIEWERS = [
+    "joeyyhu",
+    "Qiming-Zhu",
+    "hongxing-pan",
+    "lijm48",
+    "rosierao",
+    "WangRongsheng",
+    "satsuki2486441738",
+    "haideraltahan",
+    "hxwxss",
+]
+REVIEWER_CAPS = {"haideraltahan": 12}
+DESIGN_ADMINS = ["tongxuluo", "bijiaxihh"]
+MERGE_MAINTAINERS = ["YihDu", "tongxuluo", "bijiaxihh", "WangRongsheng"]
+REVERTED_PRS = {7, 9, 11, 45, 105, 140, 146, 196, 209}
+
+DOMAIN_META = {
+    "phys": ("D01", "Physical Sciences", "物理科学"),
+    "med": ("D02", "Clinical Medicine", "临床医学"),
+    "bio": ("D03", "Life Sciences & Agri-Food", "生命与农林"),
+    "ind": ("D04", "Industrial Engineering", "工业工程"),
+    "geo": ("D05", "Civil & Earth Sciences", "土木与地学"),
+    "trans": ("D06", "Transportation & Aerospace", "交通与航宇"),
+    "sport": ("D07", "Competitive Sports", "竞技体育"),
+    "game": ("D08", "Games & Magic", "博弈与魔术"),
+    "music": ("D09", "Music & Acoustics", "音乐与声学"),
+    "art": ("D10", "Arts & Media", "艺术与传媒"),
+    "comm": ("D11", "Human Communication", "人类交流"),
+    "forensics": ("D12", "Forensics & Authentication", "刑侦与鉴伪"),
+}
+
+# Built-in empirical audit findings on v0.1 tasks (2026-12-30 calibration)
+V01_AUDIT_RISKS = {
+    "ind-pulley-phase-001": ("retired", "已在 v0.2 下线淘汰 (Retired)"),
+    "forensics-forensic-splicing-001": ("tier1_cv", "Tier1 经典CV满分：5行 JPEG ELA 在 13/15 宽参数拿 9/9 满分 (§2.1 #2)"),
+    "geo-shaketable-drift-001": ("tier1_cv", "Tier1 经典CV满分：未调参光流/相位相关 + FFT 拿 7/7 满分 (§2.1 #2)"),
+    "med-respiration-rate-001": ("tier1_cv", "Tier1 经典CV满分：全画幅光流 + 带通峰值计数 12/12 宽参数满分，且无传感器真值 (§2.1)"),
+    "ind-composite-tap-001": ("tier1_shortcut", "Tier1 零像素捷径：仅凭题面查询点 x 坐标直接 8/8 满分 (#132 / §4.1)"),
+    "forensics-foley-mismatch-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频自相关 & MP4 AAC 包大小直接 10/10 满分 (#163, #273)"),
+    "forensics-av-forgery-001": ("tier1_shortcut", "Tier1 非视觉捷径：仅读 MP4 AAC 包大小直接满分 (#273, #368)"),
+    "sport-badminton-tension-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频频谱排序 & AAC 包大小直接 7/7 满分 (#165, #273)"),
+    "forensics-coin-ping-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频一维 2-means 聚类直接 8/8 满分 (#165, #496)"),
+    "geo-tile-hollow-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频低频能量占比直接满分 (#165)"),
+    "bio-bioscan-cryptic-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：9 张独立昆虫静图，未调参手工特征 + 3-NN/SVM 已达 8/9 (88.9%)"),
+    "med-brain-mri-tumor-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：12 张独立脑 MRI 切片静态分类打包"),
+    "med-chest-xray-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：12 张独立胸片静态分类打包"),
+    "med-dermoscopy-lesion-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：12 张独立皮肤镜病变静态分类打包"),
+    "med-fundus-dr-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：10 张独立眼底照 DR 分级静态打包"),
+    "geo-disaster-damage-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：12 对独立灾前/灾后卫星图建筑损毁分级打包"),
+    "ind-mvtec-defect-001": ("static_wrapper", "静图检测套壳 (§2.1 #5)：10 张独立 MVTec 公开工业零件静图打包"),
+    "trans-rover-slip-001": ("tier2_watch", "Tier2 边界观察：纯视觉相位相关 + 匈牙利匹配达 24/30，社区报告脚本可 30/30"),
+    "phys-photoelastic-stress-001": ("tier2_watch", "Tier2 边界观察：未调参全局梯度均值排序达 6/8 (τ=0.93)"),
+    "forensics-ballistics-match-001": ("tier2_watch", "Tier2 边界观察：未调参极坐标 1D FFT 互相关达 7/12"),
+    "phys-honeycomb-pressure-001": ("tier2_watch", "Tier2 边界观察：给 82 张标注参考图 + 候选表，需防几何特征+KNN破防"),
+}
+
+V02_WATCH_NOTES = {
+    "comm-kana-collation-001": "PDF 内部复盘点名项（36 组日文假名翻转拼卡，未标 borderline，建议终选重点复核）",
+    "forensics-photometric-toolmark-001": "高饱和观察：Astra xhigh 自测已达 63/64 (98.4%)，终选需看多模型跑分是否过饱和",
+    "ind-steel-microstructure-001": "14 张跨显微镜独立静图分类套壳（Astra 8/14=57.1%，低于 75% 红线，留 borderline 候选）",
+}
+
+TASK_ID_RE = re.compile(r"\b(phys|med|bio|ind|geo|trans|sport|game|music|art|comm|forensics)-[a-z0-9-]+\b", re.I)
+VERDICT_TAG_RE = re.compile(
+    r"(?i)\[\s*(strong\s+accept|borderline|needs?\s*fix|(?:strong\s+)?reject)\s*\]"
+)
+
+
+def make_headers(token: str) -> dict[str, str]:
+    h = {"Accept": "application/vnd.github+json", "User-Agent": "vle-ops-sync"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
+def get_json(url: str, hdrs: dict[str, str]) -> object:
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers=hdrs)
+            with urllib.request.urlopen(req, timeout=35) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as exc:
+            last_err = exc
+            time.sleep(1.5 * (attempt + 1))
+    raise RuntimeError(f"GET failed for {url}: {last_err}")
+
+
+def post_gql(query: str, variables: dict, hdrs: dict[str, str]) -> dict:
+    body = json.dumps({"query": query, "variables": variables}).encode("utf-8")
+    gql_hdrs = {**hdrs, "Content-Type": "application/json"}
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request("https://api.github.com/graphql", data=body, headers=gql_hdrs, method="POST")
+            with urllib.request.urlopen(req, timeout=40) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            if res.get("errors") and not res.get("data"):
+                raise RuntimeError(str(res["errors"]))
+            return res
+        except Exception as exc:
+            last_err = exc
+            time.sleep(1.5 * (attempt + 1))
+    raise RuntimeError(f"GraphQL failed: {last_err}")
+
+
+def search_count(query: str, hdrs: dict[str, str]) -> int:
+    q = urllib.parse.quote(query, safe="")
+    try:
+        data = get_json(f"https://api.github.com/search/issues?q={q}&per_page=1", hdrs)
+        return int((data or {}).get("total_count", 0))  # type: ignore[union-attr]
+    except Exception:
+        return 0
+
+
+def get_all(url: str, hdrs: dict[str, str], max_pages: int = 10) -> list[dict]:
+    out: list[dict] = []
+    for page in range(1, max_pages + 1):
+        sep = "&" if "?" in url else "?"
+        batch = get_json(f"{url}{sep}per_page=100&page={page}", hdrs)
+        if not isinstance(batch, list) or not batch:
+            break
+        out.extend(batch)
+        if len(batch) < 100:
+            break
+    return out
+
+
+def infer_domain_key(task_id: str, title: str = "") -> str:
+    if task_id and "-" in task_id:
+        p = task_id.split("-", 1)[0].lower()
+        if p in DOMAIN_META:
+            return p
+    m = TASK_ID_RE.search(f"{task_id} {title}")
+    if m:
+        return m.group(1).lower()
+    return ""
+
+
+def normalize_cap_short(cap: str) -> str:
+    c = (cap or "").strip()
+    cl = c.lower()
+    if "micro" in cl or cl.startswith("i.") or cl.startswith("i "):
+        return "I. Micro-Perception"
+    if "hyper" in cl or cl.startswith("ii.") or cl.startswith("ii "):
+        return "II. Hyper-Capacity"
+    if "super" in cl or "decod" in cl or cl.startswith("iii.") or cl.startswith("iii "):
+        return "III. Super-Decoding"
+    return c
+
+
+def parse_task_toml_bytes(raw_text: str) -> dict[str, str]:
+    try:
+        cfg = tomllib.loads(raw_text)
+        meta = cfg.get("metadata") or {}
+        return {
+            "domain": str(meta.get("domain") or ""),
+            "capability": normalize_cap_short(str(meta.get("capability") or "")),
+            "modality": str(meta.get("modality") or ""),
+            "source_platform": str(meta.get("source_platform") or ""),
+            "source_license": str(meta.get("source_license") or ""),
+            "face_policy": str(meta.get("face_policy") or ""),
+        }
+    except Exception:
+        return {}
+
+
+def fetch_task_toml_batch_gql(items: list[tuple[str, str, str]], hdrs: dict[str, str]) -> dict[str, dict[str, str]]:
+    """Batch-fetch `tasks/<tid>/task.toml` at `<ref>` via GraphQL aliases (`key -> parsed metadata`)."""
+    results: dict[str, dict[str, str]] = {}
+    chunk_size = 35
+    for start in range(0, len(items), chunk_size):
+        chunk = items[start : start + chunk_size]
+        fields = []
+        alias_map = {}
+        for idx, (cache_key, ref, tid) in enumerate(chunk):
+            alias = f"f{idx}"
+            expr = f"{ref}:tasks/{tid}/task.toml".replace('"', "")
+            fields.append(f'{alias}: object(expression: "{expr}") {{ ... on Blob {{ text }} }}')
+            alias_map[alias] = cache_key
+        q = f'query {{ repository(owner: "vision-last-exam", name: "vision-last-exam") {{\n' + "\n".join(fields) + "\n} }"
+        try:
+            res = post_gql(q, {}, hdrs)
+            repo_obj = ((res.get("data") or {}).get("repository")) or {}
+            for alias, ckey in alias_map.items():
+                blob = repo_obj.get(alias)
+                if isinstance(blob, dict) and blob.get("text"):
+                    results[ckey] = parse_task_toml_bytes(str(blob["text"]))
+        except Exception as exc:
+            print(f"::warning::Batch task.toml GraphQL chunk failed: {exc}")
+    return results
+
+
+def main() -> int:
+    for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
+        if os.environ.get(k):
+            os.environ[k] = os.environ[k].strip()
+
+    token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+    if not token:
+        raise RuntimeError("GH_TOKEN or GITHUB_TOKEN is required")
+    hdrs = make_headers(token)
+
+    out_path = Path("vle-ops-8k4m/data.json")
+    prev_data: dict = {}
+    if out_path.exists():
+        try:
+            prev_data = json.loads(out_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev_data = {}
+
+    # Cache (task_id@sha) -> metadata from previous snapshot to minimize GraphQL blob reads
+    toml_cache: dict[str, dict[str, str]] = {}
+    for old_pr in prev_data.get("prs") or []:
+        if old_pr.get("taskId") and old_pr.get("headRefOid") and old_pr.get("modality"):
+            toml_cache[f"{old_pr['taskId']}@{old_pr['headRefOid']}"] = {
+                "domain": old_pr.get("domainLabel", ""),
+                "capability": old_pr.get("capability", ""),
+                "modality": old_pr.get("modality", ""),
+                "source_platform": old_pr.get("sourcePlatform", ""),
+                "source_license": old_pr.get("sourceLicense", ""),
+                "face_policy": old_pr.get("facePolicy", ""),
+            }
+
+    # 1. Fetch ALL open PRs with labels, files, reviews, reviewRequests, timelineItems via GraphQL
+    gql_open_prs = """
+    query($cursor: String) {
+      repository(owner: "vision-last-exam", name: "vision-last-exam") {
+        pullRequests(states: OPEN, first: 80, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            number
+            title
+            isDraft
+            url
+            createdAt
+            updatedAt
+            baseRefName
+            headRefOid
+            author { login }
+            comments { totalCount }
+            assignees(first: 10) { nodes { login } }
+            labels(first: 20) { nodes { name } }
+            reviewRequests(first: 10) {
+              nodes { requestedReviewer { ... on User { login } } }
+            }
+            reviews(last: 30) {
+              nodes {
+                state
+                body
+                submittedAt
+                author { login }
+                commit { oid }
+              }
+            }
+            files(first: 20) {
+              nodes { path }
+            }
+            timelineItems(itemTypes: [LABELED_EVENT], last: 35) {
+              nodes {
+                ... on LabeledEvent {
+                  createdAt
+                  label { name }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    """
+    gql_nodes: list[dict] = []
+    cursor = None
+    for _ in range(8):
+        res = post_gql(gql_open_prs, {"cursor": cursor}, hdrs)
+        conn = ((res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
+        gql_nodes.extend(conn.get("nodes") or [])
+        pi = conn.get("pageInfo") or {}
+        if not pi.get("hasNextPage"):
+            break
+        cursor = pi.get("endCursor")
+
+    # Collect missing task.toml blobs for open PRs
+    to_fetch_blobs: list[tuple[str, str, str]] = []
+    pr_touched_map: dict[int, list[str]] = {}
+    for node in gql_nodes:
+        num = node["number"]
+        paths = [f.get("path") or "" for f in ((node.get("files") or {}).get("nodes") or [])]
+        tids = sorted({p.split("/")[1] for p in paths if p.startswith("tasks/") and len(p.split("/")) >= 3 and p.split("/")[1] != "README.md"})
+        if not tids:
+            m = TASK_ID_RE.search(node.get("title") or "")
+            if m:
+                tids = [m.group(0).lower()]
+        pr_touched_map[num] = tids
+        sha = node.get("headRefOid") or ""
+        if len(tids) == 1 and sha:
+            ck = f"{tids[0]}@{sha}"
+            if ck not in toml_cache:
+                to_fetch_blobs.append((ck, sha, tids[0]))
+
+    if to_fetch_blobs:
+        toml_cache.update(fetch_task_toml_batch_gql(to_fetch_blobs, hdrs))
+
+    wl_reviewers = {u: {"open_approved": 0, "open_changes": 0, "closed_reviewed": 0, "cap": REVIEWER_CAPS.get(u)} for u in REVIEWERS}
+    approved_set: set[int] = set()
+    prs: list[dict] = []
+
+    for node in gql_nodes:
+        num = node["number"]
+        author = ((node.get("author") or {}).get("login")) or ""
+        author_low = author.lower()
+        lbl_names = [l["name"] for l in ((node.get("labels") or {}).get("nodes") or []) if l.get("name")]
+        lbl_set = set(lbl_names)
+        is_draft = bool(node.get("isDraft"))
+        sha = node.get("headRefOid") or ""
+
+        reqs = [
+            rr["requestedReviewer"]["login"]
+            for rr in ((node.get("reviewRequests") or {}).get("nodes") or [])
+            if rr.get("requestedReviewer") and rr["requestedReviewer"].get("login")
+        ]
+        req_low = {u.lower() for u in reqs}
+
+        revs = []
+        latest_by_u: dict[str, str] = {}
+        latest_tier_by_u: dict[str, str] = {}
+        for r in ((node.get("reviews") or {}).get("nodes") or []):
+            st = r.get("state") or ""
+            login = ((r.get("author") or {}).get("login")) or ""
+            if not login or login.lower() == author_low or login.endswith("[bot]") or login == "copilot-pull-request-reviewer":
+                continue
+            body_txt = r.get("body") or ""
+            tm = VERDICT_TAG_RE.search(body_txt[:220])
+            vtag = tm.group(1).lower().replace(" ", "-") if tm else ""
+            if st in ("APPROVED", "CHANGES_REQUESTED"):
+                oid = ((r.get("commit") or {}).get("oid")) or ""
+                revs.append({"state": st, "author": {"login": login}, "commit": {"oid": oid}, "tier": vtag})
+                latest_by_u[login] = st
+                if vtag:
+                    latest_tier_by_u[login] = vtag
+            elif st == "DISMISSED":
+                latest_by_u.pop(login, None)
+                latest_tier_by_u.pop(login, None)
+
+        if any(st == "APPROVED" for st in latest_by_u.values()):
+            approved_set.add(num)
+
+        is_workload_pr = (
+            not is_draft
+            and "design-todo" not in lbl_set
+            and "infra" not in lbl_set
+            and bool(lbl_set & {"task-fix", "new-task"})
+        )
+        if is_workload_pr:
+            for login, st in latest_by_u.items():
+                if login in wl_reviewers and login.lower() not in req_low:
+                    if st == "APPROVED":
+                        wl_reviewers[login]["open_approved"] += 1
+                    elif st == "CHANGES_REQUESTED":
+                        wl_reviewers[login]["open_changes"] += 1
+
+        # Extract timeline label timestamps
+        evs = ((node.get("timelineItems") or {}).get("nodes") or [])
+        wait_rev_ts = [e["createdAt"] for e in evs if e and (e.get("label") or {}).get("name") == "waiting-on-reviewer" and e.get("createdAt")]
+        wait_aut_ts = [e["createdAt"] for e in evs if e and (e.get("label") or {}).get("name") == "waiting-on-author" and e.get("createdAt")]
+
+        ci_ok = None
+        if bool(lbl_set & {"ready-to-merge", "v0.2-candidate"}) and sha:
+            try:
+                cr = get_json(f"https://api.github.com/repos/{REPO}/commits/{sha}/check-runs?per_page=50", hdrs).get("check_runs", [])  # type: ignore[union-attr]
+                if cr:
+                    ci_ok = all(c.get("conclusion") in ("success", "skipped", "neutral") for c in cr)
+            except Exception:
+                ci_ok = None
+
+        tids = pr_touched_map.get(num) or []
+        primary_tid = tids[0] if tids else ""
+        tmeta = toml_cache.get(f"{primary_tid}@{sha}") or {}
+        dkey = infer_domain_key(primary_tid, node.get("title") or "")
+        ai_tier = (
+            "strong-accept" if "ai:strong-accept" in lbl_set
+            else ("borderline" if "ai:borderline" in lbl_set
+            else ("needs-fix" if "ai:needs-fix" in lbl_set
+            else ("reject" if "ai:reject" in lbl_set else "")))
+        )
+
+        prs.append({
+            "number": num,
+            "title": node.get("title") or "",
+            "draft": is_draft,
+            "url": node.get("url") or f"https://github.com/{REPO}/pull/{num}",
+            "author": author,
+            "baseRef": node.get("baseRefName") or "main",
+            "createdAt": node.get("createdAt") or "",
+            "updatedAt": node.get("updatedAt") or "",
+            "waitingSince": max(wait_rev_ts) if wait_rev_ts else "",
+            "authorWaitingSince": max(wait_aut_ts) if wait_aut_ts else "",
+            "labels": lbl_names,
+            "headRefOid": sha,
+            "ciOk": ci_ok,
+            "taskId": primary_tid,
+            "touchedTasks": tids,
+            "domainKey": dkey,
+            "domainLabel": tmeta.get("domain") or (f"{DOMAIN_META[dkey][0]} {DOMAIN_META[dkey][1]}" if dkey in DOMAIN_META else ""),
+            "capability": tmeta.get("capability") or "",
+            "modality": tmeta.get("modality") or "",
+            "sourcePlatform": tmeta.get("source_platform") or "",
+            "sourceLicense": tmeta.get("source_license") or "",
+            "facePolicy": tmeta.get("face_policy") or "",
+            "aiTier": ai_tier,
+            "reviewTiers": latest_tier_by_u,
+            "reviewRequests": [{"login": u} for u in reqs],
+            "reviews": revs,
+            "assignees": [{"login": a["login"]} for a in ((node.get("assignees") or {}).get("nodes") or []) if a.get("login")],
+            "comments": int(((node.get("comments") or {}).get("totalCount")) or 0),
+        })
+
+    for u in REVIEWERS:
+        closed_pr_cnt = search_count(f"repo:{REPO} is:pr is:closed -label:design-todo -label:infra reviewed-by:{u} -author:{u}", hdrs)
+        closed_iss_cnt = search_count(f"repo:{REPO} is:issue is:closed label:task-fix -label:design-todo assignee:{u}", hdrs)
+        wl_reviewers[u]["closed_reviewed"] = closed_pr_cnt + closed_iss_cnt
+
+    wl_design = {
+        "closed_total": search_count(f"repo:{REPO} label:design-todo is:closed", hdrs),
+        "by_admin": {a: search_count(f"repo:{REPO} label:design-todo commenter:{a}", hdrs) for a in DESIGN_ADMINS},
+    }
+
+    issues_raw = [i for i in get_all(f"https://api.github.com/repos/{REPO}/issues?state=open", hdrs) if "pull_request" not in i]
+    issues = [
+        {
+            "number": i["number"],
+            "title": i["title"],
+            "url": i["html_url"],
+            "author": (i.get("user") or {}).get("login", ""),
+            "updatedAt": i.get("updated_at", ""),
+            "labels": [l["name"] for l in i.get("labels", [])],
+            "assignees": [{"login": a["login"]} for a in i.get("assignees", []) if a.get("login")],
+            "comments": i.get("comments", 0),
+            "mentionedTasks": sorted({m.group(0).lower() for m in TASK_ID_RE.finditer(f"{i.get('title','')} {(i.get('body') or '')[:4000]}")}),
+        }
+        for i in issues_raw
+    ]
+
+    # 2. Fetch v0.1 registry.json from main + v0.2-candidates tasks/ list + v01_audit.csv
+    reg_meta = get_json(f"https://api.github.com/repos/{REPO}/contents/registry.json?ref=main", hdrs)
+    reg_obj = json.loads(base64.b64decode(reg_meta["content"]).decode("utf-8"))  # type: ignore[index]
+    v01_ids = sorted((reg_obj.get("releases", {}).get("v0.1", {}).get("tasks") or {}).keys())
+    v01_id_set = set(v01_ids)
+
+    # Fetch tasks/ directory entries on STAGING_BRANCH (v0.2-candidates)
+    staging_tasks_dir = get_json(f"https://api.github.com/repos/{REPO}/contents/tasks?ref={STAGING_BRANCH}", hdrs)
+    staging_dirs = sorted(
+        item["name"]
+        for item in (staging_tasks_dir if isinstance(staging_tasks_dir, list) else [])
+        if isinstance(item, dict) and item.get("type") == "dir"
+    )
+    v02_branch_tids = [tid for tid in staging_dirs if tid not in v01_id_set]
+
+    # Batch-fetch task.toml for v02_branch_tids (on STAGING_BRANCH) and v01_ids (on main, cached from prev_data)
+    prev_v01_meta = {
+        t["task_id"]: t
+        for t in (prev_data.get("v01_tasks") or [])
+        if t.get("task_id") and t.get("sourcePlatform")
+    }
+    blob_reqs: list[tuple[str, str, str]] = []
+    for tid in v02_branch_tids:
+        blob_reqs.append((f"v02:{tid}", STAGING_BRANCH, tid))
+    for tid in v01_ids:
+        if tid not in prev_v01_meta:
+            blob_reqs.append((f"v01:{tid}", "main", tid))
+    fetched_corpus_meta = fetch_task_toml_batch_gql(blob_reqs, hdrs) if blob_reqs else {}
+
+    # Match merged new-task PRs to v02_branch_tids so each branch candidate has PR #, author, and Strong/Borderline tier
+    merged_gql = """
+    query($cursor: String) {
+      repository(owner: "vision-last-exam", name: "vision-last-exam") {
+        pullRequests(states: MERGED, first: 100, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            number title url mergedAt
+            author { login }
+            labels(first: 15) { nodes { name } }
+            files(first: 15) { nodes { path } }
+          }
+        }
+      }
+    }
+    """
+    merged_by_tid: dict[str, dict] = {}
+    m_cur = None
+    for _ in range(3):
+        m_res = post_gql(merged_gql, {"cursor": m_cur}, hdrs)
+        m_conn = ((m_res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
+        for mp in m_conn.get("nodes") or []:
+            if mp["number"] in REVERTED_PRS:
+                continue
+            mlbls = [l["name"] for l in ((mp.get("labels") or {}).get("nodes") or [])]
+            if "new-task" not in mlbls and not str(mp.get("title") or "").lower().startswith("[task]"):
+                continue
+            for f in ((mp.get("files") or {}).get("nodes") or []):
+                segs = (f.get("path") or "").split("/")
+                if len(segs) >= 3 and segs[0] == "tasks" and segs[1] in v02_branch_tids and segs[1] not in merged_by_tid:
+                    merged_by_tid[segs[1]] = {
+                        "number": mp["number"],
+                        "title": mp["title"],
+                        "url": mp["url"],
+                        "mergedAt": (mp.get("mergedAt") or "")[:10],
+                        "author": ((mp.get("author") or {}).get("login")) or "",
+                        "labels": mlbls,
+                    }
+        mpi = m_conn.get("pageInfo") or {}
+        if not mpi.get("hasNextPage"):
+            break
+        m_cur = mpi.get("endCursor")
+
+    v02_branch_tasks = []
+    for tid in v02_branch_tids:
+        tm = fetched_corpus_meta.get(f"v02:{tid}") or {}
+        dkey = infer_domain_key(tid)
+        mp = merged_by_tid.get(tid) or {}
+        mlbls = set(mp.get("labels") or [])
+        is_bl = "v0.2-borderline" in mlbls
+        v02_branch_tasks.append({
+            "task_id": tid,
+            "source": "v0.2-candidates-branch",
+            "domainKey": dkey,
+            "domain": tm.get("domain") or (f"{DOMAIN_META[dkey][0]} {DOMAIN_META[dkey][1]}" if dkey in DOMAIN_META else dkey),
+            "capability": tm.get("capability") or "",
+            "modality": tm.get("modality") or "",
+            "sourcePlatform": tm.get("source_platform") or "",
+            "sourceLicense": tm.get("source_license") or "",
+            "prNumber": mp.get("number"),
+            "prUrl": mp.get("url") or (f"https://github.com/{REPO}/tree/{STAGING_BRANCH}/tasks/{tid}"),
+            "treeUrl": f"https://github.com/{REPO}/tree/{STAGING_BRANCH}/tasks/{tid}",
+            "author": mp.get("author") or "",
+            "mergedAt": mp.get("mergedAt") or "",
+            "tier": "borderline" if is_bl else "strong",
+            "watchNote": V02_WATCH_NOTES.get(tid, ""),
+        })
+
+    # 3. Build enriched v0.1 122-task list (reading audit/v01_audit.csv from STAGING_BRANCH with main fallback)
+    csv_rows_by_id: dict[str, dict] = {}
+    for ref_try in (STAGING_BRANCH, "main"):
+        try:
+            csv_meta = get_json(f"https://api.github.com/repos/{REPO}/contents/audit/v01_audit.csv?ref={ref_try}", hdrs)
+            csv_text = base64.b64decode(csv_meta["content"]).decode("utf-8")  # type: ignore[index]
+            for row in csv.DictReader(io.StringIO(csv_text)):
+                if row.get("task_id"):
+                    csv_rows_by_id[row["task_id"]] = row
+            break
+        except Exception:
+            continue
+
+    # Map open issues & open task-fix PRs to v0.1 tasks
+    live_issues_by_tid: dict[str, set[str]] = {}
+    for iss in issues:
+        for tid in iss.get("mentionedTasks") or []:
+            if tid in v01_id_set:
+                live_issues_by_tid.setdefault(tid, set()).add(str(iss["number"]))
+    open_fix_prs_by_tid: dict[str, list[int]] = {}
+    for p in prs:
+        if "task-fix" in set(p.get("labels") or []):
+            for tid in p.get("touchedTasks") or []:
+                if tid in v01_id_set:
+                    open_fix_prs_by_tid.setdefault(tid, []).append(p["number"])
+
+    v01_tasks = []
+    for tid in v01_ids:
+        crow = csv_rows_by_id.get(tid) or {}
+        tm = fetched_corpus_meta.get(f"v01:{tid}") or prev_v01_meta.get(tid) or {}
+        dkey = infer_domain_key(tid)
+        csv_iss = {s.strip().lstrip("#") for s in (crow.get("linked_issues") or "").split(";") if s.strip()}
+        all_iss = sorted(csv_iss | live_issues_by_tid.get(tid, set()), key=lambda x: int(x) if x.isdigit() else 999999)
+        risk_tier, risk_note = V01_AUDIT_RISKS.get(tid, ("", ""))
+        active_in_v02 = tid in set(staging_dirs)
+        if not active_in_v02 and not risk_tier:
+            risk_tier, risk_note = ("retired", "已在 v0.2-candidates 分支下线")
+        v01_tasks.append({
+            "task_id": tid,
+            "domainKey": dkey,
+            "domain": crow.get("domain") or tm.get("domain") or (f"{DOMAIN_META[dkey][0]} {DOMAIN_META[dkey][1]}" if dkey in DOMAIN_META else dkey),
+            "capability": normalize_cap_short(crow.get("capability") or tm.get("capability") or ""),
+            "modality": crow.get("modality") or tm.get("modality") or "",
+            "sourcePlatform": tm.get("source_platform") or tm.get("sourcePlatform") or "",
+            "linked_issues": all_iss,
+            "open_fix_prs": sorted(open_fix_prs_by_tid.get(tid, [])),
+            "status": "Drop" if not active_in_v02 else (crow.get("status") or ("Flagged" if (all_iss or risk_tier) else "Pending")),
+            "auditor": crow.get("auditor") or "",
+            "activeInV02": active_in_v02,
+            "riskTier": risk_tier,
+            "riskNote": risk_note,
+        })
+
+    # 4. Queue health & anomaly snapshot
+    ops_counts = {
+        "waiting_reviewer": 0,
+        "waiting_author": 0,
+        "v02_candidate": 0,
+        "ready_to_merge": 0,
+        "design_todo": 0,
+        "infra": 0,
+        "drafts": 0,
+        "pending_ci": 0,
+        "no_queue_label": 0,
+        "unassigned_reviewer": 0,
+    }
+    anomalies: dict[str, list[dict]] = {
+        "no_queue_label": [],
+        "pending_ci": [],
+        "unassigned_reviewer": [],
+        "closed_appeals": [],
+    }
+    for p in prs:
+        pl = set(p.get("labels") or [])
+        tl = (p.get("title") or "").lower()
+        if p.get("draft"):
+            ops_counts["drafts"] += 1
+            continue
+        if "infra" in pl or tl.startswith("[infra]"):
+            ops_counts["infra"] += 1
+            continue
+        brief = {"number": p["number"], "title": p["title"], "url": p["url"]}
+        if "design-todo" in pl:
+            ops_counts["design_todo"] += 1
+        elif "v0.2-candidate" in pl:
+            ops_counts["v02_candidate"] += 1
+        elif "ready-to-merge" in pl:
+            ops_counts["ready_to_merge"] += 1
+        elif "waiting-on-reviewer" in pl:
+            ops_counts["waiting_reviewer"] += 1
+            if not (p.get("reviewRequests") or []):
+                ops_counts["unassigned_reviewer"] += 1
+                anomalies["unassigned_reviewer"].append(brief)
+        elif "waiting-on-author" in pl:
+            ops_counts["waiting_author"] += 1
+        elif "pending-ci" in pl:
+            ops_counts["pending_ci"] += 1
+            anomalies["pending_ci"].append(brief)
+        else:
+            ops_counts["no_queue_label"] += 1
+            anomalies["no_queue_label"].append(brief)
+
+    try:
+        since_7d = (datetime.now(timezone.utc) - timedelta(days=7)).strftime("%Y-%m-%d")
+        q_rej = urllib.parse.quote(f"repo:{REPO} is:pr is:closed is:unmerged label:new-task updated:>={since_7d}", safe="")
+        closed_rej_items = get_json(f"https://api.github.com/search/issues?q={q_rej}&per_page=40&sort=updated&order=desc", hdrs).get("items", [])  # type: ignore[union-attr]
+        for it in closed_rej_items:
+            if not it.get("comments") or not it.get("closed_at"):
+                continue
+            c_author = ((it.get("user") or {}).get("login") or "").lower()
+            closed_at = it.get("closed_at") or ""
+            if not c_author:
+                continue
+            cmts = get_json(f"https://api.github.com/repos/{REPO}/issues/{it['number']}/comments?per_page=30", hdrs)
+            after_close = [
+                c for c in (cmts if isinstance(cmts, list) else [])
+                if (c.get("created_at") or "") > closed_at
+                and ((c.get("user") or {}).get("login") or "").lower() != "github-actions[bot]"
+            ]
+            if after_close and ((after_close[-1].get("user") or {}).get("login") or "").lower() == c_author:
+                anomalies["closed_appeals"].append({
+                    "number": it["number"],
+                    "title": it["title"],
+                    "url": it["html_url"],
+                    "author": (it.get("user") or {}).get("login", ""),
+                    "commented_at": after_close[-1].get("created_at", ""),
+                })
+    except Exception:
+        pass
+
+    ops_health = {"counts": ops_counts, "anomalies": anomalies}
+
+    # 5. AI Pre-Screen telemetry
+    ps_path = Path("vle-ops-8k4m/prescreen_stats.json")
+    prescreen_base = json.loads(ps_path.read_text(encoding="utf-8")) if ps_path.exists() else {}
+    ai_tiers = {"strong_accept": 0, "borderline": 0, "needs_fix": 0, "reject": 0}
+    for p in prs:
+        pl = set(p.get("labels") or [])
+        if "ai:strong-accept" in pl:
+            ai_tiers["strong_accept"] += 1
+        elif "ai:borderline" in pl:
+            ai_tiers["borderline"] += 1
+        elif "ai:needs-fix" in pl:
+            ai_tiers["needs_fix"] += 1
+        elif "ai:reject" in pl:
+            ai_tiers["reject"] += 1
+    closed_ai_reject = search_count(f"repo:{REPO} is:pr is:closed label:ai:reject", hdrs)
+    closed_ai_other = sum(
+        search_count(f"repo:{REPO} is:pr is:closed label:{lbl}", hdrs)
+        for lbl in ("ai:strong-accept", "ai:borderline", "ai:needs-fix")
+    )
+    live_ai_labeled = sum(ai_tiers.values()) + closed_ai_reject + closed_ai_other
+    usage_re = re.compile(r"<!--\s*vle-prescreen-usage:\s*(\{[^\n]+\})\s*-->")
+    tracked_ids = set()
+    tracked_in = tracked_out = tracked_tot = 0
+    tracked_usd = 0.0
+    try:
+        for page in range(1, 5):
+            batch = get_json(
+                f"https://api.github.com/repos/{REPO}/issues/comments?sort=updated&direction=desc&per_page=100&page={page}",
+                hdrs,
+            )
+            if not isinstance(batch, list) or not batch:
+                break
+            for c in batch:
+                cid = c.get("id")
+                if cid in tracked_ids:
+                    continue
+                m = usage_re.search(c.get("body") or "")
+                if not m:
+                    continue
+                try:
+                    u = json.loads(m.group(1))
+                except Exception:
+                    continue
+                tracked_ids.add(cid)
+                tracked_in += int(u.get("in") or 0)
+                tracked_out += int(u.get("out") or 0)
+                tracked_tot += int(u.get("total") or (int(u.get("in") or 0) + int(u.get("out") or 0)))
+                tracked_usd += float(u.get("usd") or 0.0)
+            if len(batch) < 100:
+                break
+    except Exception:
+        pass
+    tracked_runs = len(tracked_ids)
+    base_labeled = int(prescreen_base.get("baseline_ai_labeled", 40))
+    base_cnt = int(prescreen_base.get("baseline_count", prescreen_base.get("count", 0)))
+    base_usd = float(prescreen_base.get("baseline_usd", prescreen_base.get("total_usd", 0.0)))
+    est_low = float(prescreen_base.get("est_low_usd", 0.08))
+    delta_online = max(0, live_ai_labeled - base_labeled)
+    untracked_delta = max(0, delta_online - tracked_runs)
+    tot_cnt = base_cnt + max(delta_online, tracked_runs)
+    tot_usd = round(base_usd + tracked_usd + untracked_delta * est_low, 2)
+    prescreen_meta = {
+        "count": tot_cnt,
+        "total_usd": tot_usd,
+        "avg_usd": round(tot_usd / tot_cnt, 2) if tot_cnt else 0.0,
+        "tracked_runs": tracked_runs,
+        "tracked_in_tokens": tracked_in,
+        "tracked_out_tokens": tracked_out,
+        "tracked_total_tokens": tracked_tot,
+        "tracked_usd": round(tracked_usd, 4),
+        "live_ai_labeled": live_ai_labeled,
+        "online_since_baseline": delta_online,
+        "open_tiers": ai_tiers,
+        "closed_reject": closed_ai_reject,
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    }
+
+    core_new = {
+        "staging_branch": STAGING_BRANCH,
+        "prs": prs,
+        "issues": issues,
+        "approved_numbers": sorted(approved_set),
+        "v01_tasks": v01_tasks,
+        "v02_branch_tasks": v02_branch_tasks,
+        "workload": {"reviewers": wl_reviewers, "design": wl_design, "caps": REVIEWER_CAPS},
+        "prescreen": prescreen_meta,
+        "ops_health": ops_health,
+        "merge_maintainers": MERGE_MAINTAINERS,
+    }
+    if prev_data:
+        old_core = {k: prev_data.get(k) for k in core_new}
+        if old_core == core_new:
+            print("No queue/workload changes; skip commit.")
+            return 0
+
+    snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), **core_new}
+    out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(
+        f"Updated {out_path}: {len(prs)} open PRs, {len(v02_branch_tasks)} branch candidates, "
+        f"{len(v01_tasks)} v0.1 tasks, {len(issues)} issues"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

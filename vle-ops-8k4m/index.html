@@ -362,6 +362,72 @@
     font-size: 12px; color: var(--muted);
   }
   .hidden { display: none !important; }
+
+  /* 12-Domain Panorama Grid */
+  .dom-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+  }
+  @media (max-width: 960px) { .dom-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .dom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 460px) { .dom-grid { grid-template-columns: 1fr; } }
+  .dom-card {
+    background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: 9px;
+    padding: 11px 13px; cursor: pointer; transition: border-color 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+  .dom-card:hover { border-color: var(--ink); background: #fff; }
+  .dom-card.active { border-color: var(--co); background: #fff; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18); }
+
+  /* Inline Team Comment & Vote Trigger */
+  .collab-cell {
+    display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; cursor: pointer;
+  }
+  .cbtn {
+    border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink2);
+    border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: all 0.13s;
+  }
+  .cbtn:hover { border-color: var(--ink); color: var(--ink); background: #fff; }
+  .cbtn.has { background: var(--co-bg); border-color: var(--co); color: var(--co); }
+
+  /* Slide-Over Internal Comment & Vote Drawer */
+  .drw-backdrop {
+    position: fixed; inset: 0; background: rgba(24, 23, 21, 0.34); z-index: 90;
+  }
+  .drw-panel {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(500px, 94vw);
+    background: var(--card); border-left: 2px solid var(--ink); z-index: 95;
+    display: flex; flex-direction: column; box-shadow: -8px 0 28px rgba(0,0,0,0.14);
+  }
+  .drw-top {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 13px 16px; border-bottom: 1px solid var(--line-strong); background: var(--paper);
+  }
+  .drw-scroll { flex: 1; overflow-y: auto; padding: 15px 16px 22px; }
+  .drw-box {
+    background: var(--paper); border: 1px solid var(--line-strong); border-radius: 9px; padding: 12px 14px;
+  }
+  .drw-list { display: flex; flex-direction: column; gap: 9px; }
+  .drw-cmt {
+    background: #fff; border: 1px solid var(--line-strong); border-radius: 9px; padding: 10px 12px;
+  }
+  .drw-cmt-hd {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 12.5px; margin-bottom: 4px;
+  }
+  .drw-cmt-txt { font-size: 13.5px; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .drw-compose {
+    background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: 10px; padding: 12px 13px;
+  }
+  .drw-compose textarea {
+    width: 100%; border: 1px solid var(--line-strong); border-radius: 7px; padding: 8px 10px;
+    font-family: var(--sans); font-size: 13.5px; resize: vertical; background: #fff; color: var(--ink); outline: none;
+  }
+  .drw-compose textarea:focus { border-color: var(--co); }
+  .link-del {
+    border: none; background: transparent; color: var(--vm); font-size: 12px; font-weight: 600;
+    cursor: pointer; padding: 0;
+  }
+  .link-del:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -376,6 +442,7 @@
     <div class="sync-bar">
       <span class="dot" id="syncDot"></span>
       <span id="syncText">已同步最新数据</span>
+      <button class="btn" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">💬 团队批注</button>
       <button class="btn" id="refreshBtn">↻ 刷新</button>
       <button class="btn" id="langBtn" onclick="toggleLang()" title="Switch Chinese / English">EN</button>
     </div>
@@ -384,6 +451,9 @@
   <!-- TOP PAGE NAV -->
   <nav class="page-nav" id="pageNav">
     <button class="pnav-btn active" data-view="ops" id="navOps" onclick="switchView('ops')">审题与运维</button>
+    <button class="pnav-btn" data-view="domains" id="navDomains" onclick="switchView('domains')"><span id="navDomainsLbl">12 学科全景</span> <span class="cnt" id="navDomCnt">12</span></button>
+    <button class="pnav-btn" data-view="v02" id="navV02" onclick="switchView('v02')"><span id="navV02Lbl">v0.2 候选总池</span> <span class="cnt" id="navV02Cnt">-</span></button>
+    <button class="pnav-btn" data-view="v01" id="navV01" onclick="switchView('v01')"><span id="navV01Lbl">v0.1 122 题体检</span> <span class="cnt" id="navV01Cnt">122</span></button>
     <button class="pnav-btn" data-view="stats" id="navStats" onclick="switchView('stats')">数据与贡献榜</button>
   </nav>
 
@@ -405,6 +475,7 @@
       <div class="person" role="button" tabindex="0" data-user="hxwxss">@hxwxss <span class="role-mini" data-zh="新题审" data-en="New Tasks">新题审</span><a class="gh-ext" href="https://github.com/hxwxss" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @hxwxss on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="tongxuluo">@tongxuluo <span class="role-mini" data-zh="复审+Idea+原则" data-en="2nd Rev+Design">复审+Idea+原则</span><a class="gh-ext" href="https://github.com/tongxuluo" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @tongxuluo on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="YihDu">@YihDu <span class="role-mini" data-zh="最终合并" data-en="Merge Lead">最终合并</span><a class="gh-ext" href="https://github.com/YihDu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @YihDu on GitHub">↗</a></div>
+      <div class="person" role="button" tabindex="0" id="customUserBtn" onclick="event.stopPropagation();window.VLECollab && window.VLECollab.promptCustomUser()" title="团队其他成员自定义署名参与内部批注">+ 其他成员署名</div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
   </section>
@@ -468,8 +539,8 @@
         <text x="420" y="65" fill="#7d766b" font-size="10" data-zh="不点合并，交由 4 位合入维护者" data-en="Approve only; 4 maintainers merge">不点合并，交由 4 位合入维护者</text>
         <path d="M 574 44 L 614 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="618" y="12" width="154" height="64" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.4"/>
-        <text x="630" y="33" fill="#181715" font-size="11.5" font-weight="700" data-zh="4 位维护者合入 v0.2" data-en="4 Maintainers → v0.2">4 位维护者合入 v0.2</text>
-        <text x="630" y="50" fill="#0f765a" font-size="10.2" font-weight="600" data-zh="自动切基线至 v0.2" data-en="Auto-retarget base → v0.2">自动切基线至 v0.2</text>
+        <text x="630" y="33" fill="#181715" font-size="11.5" font-weight="700" data-zh="4 位维护者合入暂存分支" data-en="4 Maintainers → Staging">4 位维护者合入暂存分支</text>
+        <text x="630" y="50" fill="#0f765a" font-size="10.2" font-weight="600" data-zh="自动切至 v0.2-candidates" data-en="Auto-retarget → v0.2-candidates">自动切至 v0.2-candidates</text>
         <text x="630" y="65" fill="#7d766b" font-size="10" id="svgReadyMain">待合入：-- 个</text>
         <path d="M 772 44 L 806 44" fill="none" stroke="#0f765a" stroke-width="1.8" marker-end="url(#arrEm)"/>
         <rect x="810" y="12" width="162" height="64" rx="8" fill="#0f765a"/>
@@ -487,9 +558,9 @@
         <path d="M 370 128 L 404 128" fill="none" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arrCo)"/>
         <rect x="408" y="88" width="166" height="80" rx="8" fill="#fdfcf9" stroke="#1d4ed8" stroke-width="1.3"/>
         <a class="svg-user" href="https://github.com/vision-last-exam/vision-last-exam/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md" target="_blank" rel="noopener"><text x="420" y="106" fill="#1d4ed8" font-size="11.2" font-weight="700" data-zh="AI 防 Slop 预筛 → 分阶段双审 ↗" data-en="AI Pre-Screen → 2-Rev Sign-off ↗">AI 防 Slop 预筛 → 分阶段双审 ↗</text></a>
-        <text x="420" y="124" fill="#0f765a" font-size="10.5" font-weight="600" data-zh="● Strong Accept → 直进 v0.2" data-en="● Strong Accept → v0.2">● Strong Accept → 直进 v0.2</text>
-        <text x="420" y="141" fill="#b45309" font-size="10.5" font-weight="600" data-zh="● Borderline → 留池 1/10 择优" data-en="● Borderline → Jan 10 Pool">● Borderline → 留池 1/10 择优</text>
-        <text x="420" y="158" fill="#c2410c" font-size="10.5" font-weight="600" data-zh="● Needs Fix / Reject → 退改" data-en="● Needs Fix / Reject → Revise">● Needs Fix / Reject → 退改</text>
+        <text x="420" y="124" fill="#0f765a" font-size="10.5" font-weight="600" data-zh="● Strong → v0.2-candidate 池" data-en="● Strong → v0.2-candidate Pool">● Strong → v0.2-candidate 池</text>
+        <text x="420" y="141" fill="#b45309" font-size="10.5" font-weight="600" data-zh="● Borderline → 留池横向择优" data-en="● Borderline → Shortlist Pool">● Borderline → 留池横向择优</text>
+        <text x="420" y="158" fill="#c2410c" font-size="10.5" font-weight="600" data-zh="● Fix 留改 / Reject 自动关" data-en="● Fix Hold / Reject Auto-Close">● Fix 留改 / Reject 自动关</text>
 
         <!-- QUEUE 3: DESIGN TODO -->
         <g class="node-click" onclick="openQueue('design')">
@@ -522,13 +593,15 @@
         <path d="M 574 218 L 614 218" fill="none" stroke="#c2410c" stroke-width="1.6" marker-end="url(#arr)"/>
         <path d="M 574 300 L 596 300 L 596 231 L 614 231" fill="none" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arr)"/>
 
+        <g class="node-click" onclick="switchView('v02')">
         <rect x="618" y="150" width="154" height="136" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.6"/>
-        <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700" data-zh="v0.2 开发版候选池" data-en="v0.2 Dev / Staging Pool">v0.2 开发版候选池</text>
-        <text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="10.3" font-weight="600" data-zh="4 位维护者合入 v0.2" data-en="Merged by 4 Maintainers">4 位维护者合入 v0.2</text>
+        <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700" data-zh="v0.2 候选总池（点此看）" data-en="v0.2 Candidate Pool">v0.2 候选总池（点此看）</text>
+        <text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="10.3" font-weight="600" data-zh="过审保持 Open 不提前合" data-en="Held Open (No Early Merge)">过审保持 Open 不提前合</text>
         <line x1="634" y1="210" x2="756" y2="210" stroke="#e5e0d5"/>
-        <text x="695" y="229" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="600" data-zh="1/10 截稿横向择优" data-en="Jan 10 Cutoff Selection">1/10 截稿横向择优</text>
-        <text x="695" y="246" text-anchor="middle" fill="#4b4740" font-size="10.2" data-zh="（含 Borderline 备选）" data-en="(incl. Borderline pool)">（含 Borderline 备选）</text>
-        <text x="695" y="266" text-anchor="middle" fill="#4b4740" font-size="10.2" data-zh="全量前沿模型跑榜筛选" data-en="Frontier Model Eval">全量前沿模型跑榜筛选</text>
+        <text x="695" y="229" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="600" data-zh="Open 池 + 暂存分支 14 题" data-en="Open Pool + 14 Branch Tasks">Open 池 + 暂存分支 14 题</text>
+        <text x="695" y="246" text-anchor="middle" fill="#4b4740" font-size="10.2" data-zh="全员看板内部投票讨论" data-en="Internal Team Votes &amp; Notes">全员看板内部投票讨论</text>
+        <text x="695" y="266" text-anchor="middle" fill="#4b4740" font-size="10.2" data-zh="全量前沿模型跑榜终选" data-en="Full Frontier Model Eval">全量前沿模型跑榜终选</text>
+        </g>
 
         <!-- FINAL SIGN-OFF & RELEASE -->
         <path d="M 772 218 L 806 218" fill="none" stroke="#181715" stroke-width="2" marker-end="url(#arr)"/>
@@ -564,7 +637,7 @@
         <button class="fchip" data-qf="ready" onclick="setFixFilter('ready',this)" data-zh="已满 2 票待合" data-en="Ready (2/2)">已满 2 票待合</button>
         <input id="fixSearch" type="text" placeholder="搜编号 / 题目名..." oninput="renderFix()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="fixHead"><th>编号</th><th>票数</th><th>审题人</th><th>内容</th></tr></thead><tbody id="fixBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="fixHead"><th>编号</th><th>票数</th><th>审题人</th><th>内容</th><th>内部批注</th></tr></thead><tbody id="fixBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 2: NEW -->
@@ -574,19 +647,41 @@
       <div class="toolbar">
         <button class="fchip active" data-qn="in_review" onclick="setNewFilter('in_review',this)" data-zh="已放行在审" data-en="In Review">已放行在审</button>
         <button class="fchip" data-qn="one" onclick="setNewFilter('one',this)" data-zh="只差 1 票 (1/2)" data-en="1/2 Approved">只差 1 票 (1/2)</button>
-        <button class="fchip" data-qn="borderline" onclick="setNewFilter('borderline',this)" data-zh="Borderline 备选" data-en="Borderline Pool">Borderline 备选</button>
-        <button class="fchip" data-qn="ready" onclick="setNewFilter('ready',this)" data-zh="待合入 v0.2" data-en="Ready for v0.2">待合入 v0.2</button>
-        <button class="fchip" data-qn="stock" onclick="setNewFilter('stock',this)" data-zh="暂未放行存量" data-en="Unassigned Backlog">暂未放行存量</button>
-        <input id="newSearch" type="text" placeholder="搜编号 / 题目名..." oninput="renderNew()" />
+        <button class="fchip" data-qn="author" onclick="setNewFilter('author',this)" data-zh="待作者改" data-en="Waiting Author">待作者改</button>
+        <button class="fchip" data-qn="borderline" onclick="setNewFilter('borderline',this)" data-zh="Borderline 备选" data-en="Borderline">Borderline 备选</button>
+        <button class="fchip" data-qn="ready" onclick="setNewFilter('ready',this)" data-zh="已入 v0.2-candidate 池" data-en="v0.2-candidate Pool">已入 v0.2-candidate 池</button>
+        <button class="fchip" data-qn="stock" onclick="setNewFilter('stock',this)" data-zh="暂未派审" data-en="Unassigned">暂未派审</button>
+        <select id="newDomFilter" onchange="renderNew()"><option value="">全部 12 学科</option></select>
+        <select id="newModFilter" onchange="renderNew()">
+          <option value="">全部模态</option>
+          <option value="silent_video">静音视频</option>
+          <option value="audio_visual">音视频</option>
+          <option value="multi_image">多图</option>
+          <option value="single_image">单图</option>
+        </select>
+        <select id="newAiFilter" onchange="renderNew()">
+          <option value="">全部 AI 预筛</option>
+          <option value="strong-accept">ai:strong-accept</option>
+          <option value="borderline">ai:borderline</option>
+          <option value="needs-fix">ai:needs-fix</option>
+        </select>
+        <select id="newTalkFilter" onchange="renderNew()">
+          <option value="">内部批注筛选</option>
+          <option value="commented">已有内部批注</option>
+          <option value="conflict">⚡ 团队有分歧</option>
+          <option value="keep">✅ Keep</option>
+          <option value="drop">❌ Drop</option>
+        </select>
+        <input id="newSearch" type="text" placeholder="搜编号 / task_id / 题目 / 作者..." oninput="renderNew()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="newHead"><th>编号</th><th>状态</th><th>审题人</th><th>题目</th></tr></thead><tbody id="newBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="newHead"><th>编号</th><th>状态与预筛</th><th>学科/模态</th><th>审题人</th><th>题目</th><th>内部批注</th></tr></thead><tbody id="newBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 3: DESIGN TODO -->
     <div id="pane-design" class="hidden">
       <div class="guide-strip" id="guideDesign"></div>
       <div class="quiet-meta" id="designMeta"></div>
-      <div class="tbl-wrap"><table><thead><tr id="designHead"><th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th></tr></thead><tbody id="designBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="designHead"><th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th><th>内部批注</th></tr></thead><tbody id="designBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 4: 122 AUDIT -->
@@ -596,31 +691,41 @@
         <select id="audDom" onchange="renderAudit()"><option value="" id="audDomAll">全部 12 学科</option></select>
         <select id="audSt" onchange="renderAudit()">
           <option value="" data-zh="全部状态" data-en="All Statuses">全部状态</option>
-          <option value="Flagged" data-zh="已有社区质疑（优先）" data-en="Community Flagged (Priority)">已有社区质疑（优先）</option>
+          <option value="Flagged" data-zh="已有质疑/高危（优先）" data-en="Flagged / High-Risk">已有质疑/高危（优先）</option>
           <option value="Pending" data-zh="待排查" data-en="Pending">待排查</option>
           <option value="Keep" data-zh="保留 (Keep)" data-en="Keep">保留 (Keep)</option>
           <option value="Revise" data-zh="v0.2 整改 (Revise)" data-en="Revise for v0.2">v0.2 整改 (Revise)</option>
           <option value="Drop" data-zh="v0.2 淘汰 (Drop)" data-en="Drop in v0.2">v0.2 淘汰 (Drop)</option>
         </select>
-        <input id="audSearch" type="text" placeholder="搜题目名 / 排查人..." oninput="renderAudit()" />
+        <input id="audSearch" type="text" placeholder="搜题目名 / 风险..." oninput="renderAudit()" />
+        <button class="btn btn-dark" onclick="switchView('v01')">打开 122 题全屏体检专页 ↗</button>
       </div>
       <div class="quiet-meta" id="auditMeta"></div>
-      <div class="tbl-wrap"><table><thead><tr id="auditHead"><th>题目 ID</th><th>学科</th><th>能力维度</th><th>关联社区质疑</th><th>体检结论</th><th>排查人</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="auditHead"><th>题目 ID</th><th>学科</th><th>风险与关联质疑</th><th>体检结论</th><th>内部表决与批注</th></tr></thead><tbody id="auditBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 5: MAINTAINER OPS -->
     <div id="pane-ops" class="hidden">
       <div class="toolbar">
-        <button class="fchip active" data-qo="ready" onclick="setOpsFilter('ready',this)" id="opsChipReady">待合入 v0.2</button>
+        <button class="fchip active" data-qo="ready" onclick="setOpsFilter('ready',this)" id="opsChipReady">待合修Bug &amp; 候选池</button>
         <button class="fchip" data-qo="infra" onclick="setOpsFilter('infra',this)" id="opsChipInfra">Infra PR</button>
         <button class="fchip" data-qo="issues" onclick="setOpsFilter('issues',this)" id="opsChipIssues">其他 Issues</button>
         <button class="fchip" data-qo="anomalies" onclick="setOpsFilter('anomalies',this)" id="opsChipAnom">异常与申诉</button>
         <input id="opsSearch" type="text" placeholder="搜编号 / 作者 / 标题..." oninput="renderOps()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th></tr></thead><tbody id="opsBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th><th>内部批注</th></tr></thead><tbody id="opsBody"></tbody></table></div>
     </div>
   </section>
   </div><!-- /#view-ops -->
+
+  <!-- PAGE 2B: 12-DOMAIN EXPLORER -->
+  <div id="view-domains" class="hidden"></div>
+
+  <!-- PAGE 2C: UNIFIED v0.2 CANDIDATE POOL -->
+  <div id="view-v02" class="hidden"></div>
+
+  <!-- PAGE 2D: FULL v0.1 122-TASK AUDIT -->
+  <div id="view-v01" class="hidden"></div>
 
   <!-- PAGE 2: HISTORICAL STATS & CONTRIBUTORS (6h snapshot, zero live API calls) -->
   <div id="view-stats" class="hidden">
@@ -705,6 +810,7 @@
     </details>
   </footer>
 </div>
+<div id="collabDrawerRoot"></div>
 
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
@@ -713,11 +819,12 @@ const NEW_ONLY_REVIEWERS = new Set(["WangRongsheng", "satsuki2486441738", "haide
 const URL_PARAMS = new URLSearchParams(window.location.search);
 let LANG = ((URL_PARAMS.get("lang") || localStorage.getItem("vle_lang") || "zh").toLowerCase() === "en") ? "en" : "zh";
 if (URL_PARAMS.get("lang")) localStorage.setItem("vle_lang", LANG);
-let STATE = { prs: [], issues: [], v01_tasks: [], workload: null, stats: null };
+let STATE = { prs: [], issues: [], v01_tasks: [], v02_branch_tasks: [], workload: null, stats: null };
 let APPROVED_SET = new Set();
 let CURRENT_USER = URL_PARAMS.get("user") || localStorage.getItem("vle_whoami") || "all";
 if (URL_PARAMS.get("user")) localStorage.setItem("vle_whoami", CURRENT_USER);
-let CURRENT_VIEW = (URL_PARAMS.get("view") === "stats") ? "stats" : "ops";
+const VALID_VIEWS = new Set(["ops", "domains", "v02", "v01", "stats"]);
+let CURRENT_VIEW = VALID_VIEWS.has(URL_PARAMS.get("view")) ? URL_PARAMS.get("view") : "ops";
 let FIX_FILTER = "all";
 let NEW_FILTER = "in_review";
 let OPS_FILTER = "ready";
@@ -746,9 +853,12 @@ function applyLangChrome() {
   document.getElementById("topSub").textContent = en ? "Select your handle for personal tasks, or browse the live workflow and queues below" : "先选你的名字看个人待办，再看下方横向流程与实时队列";
   document.getElementById("refreshBtn").textContent = en ? "↻ Refresh" : "↻ 刷新";
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
-  document.getElementById("navOps").textContent = en ? "Review & Ops" : "审题与运维";
+  document.getElementById("navOps").textContent = en ? "Review & Queues" : "审题与运维";
+  const nd = document.getElementById("navDomainsLbl"); if (nd) nd.textContent = en ? "12 Domains" : "12 学科全景";
+  const nv2 = document.getElementById("navV02Lbl"); if (nv2) nv2.textContent = en ? "v0.2 Pool" : "v0.2 候选总池";
+  const nv1 = document.getElementById("navV01Lbl"); if (nv1) nv1.textContent = en ? "v0.1 Audit" : "v0.1 122 题体检";
   document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
-  document.getElementById("statsRuleHint").textContent = en ? "Merging into v0.2 = dev/staging candidate only; points & co-authorship require final Official Release (v0.2.0 on main)" : "合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准";
+  document.getElementById("statsRuleHint").textContent = en ? "v0.2-candidate / v0.2-candidates = pre-release evaluation pool only; points & co-authorship require final Official Release (v0.2.0 on main)" : "进入 v0.2-candidate 候选池仅代表预发布待终选；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准";
   document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Beijing Time UTC+8 · Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（北京时间 UTC+8 · 新建 vs 已合入 vs 未合关闭）";
   document.getElementById("statsFunnelTitle").textContent = en ? "Overall PR Status Breakdown" : "全盘 PR 状态分布";
   document.getElementById("statsCoTitle").textContent = en ? "New-Task Co-Author Progress (Bar ≥ 3)" : "新题 Co-author 达标榜（门槛 ≥ 3 道）";
@@ -801,16 +911,16 @@ function applyLangChrome() {
     <div><div class="gs-k">How to Resolve</div><div class="gs-v">Close if no change is needed; if modifying frozen tasks, <b>never merge into main</b> — retarget PRs to <b>v0.2</b></div></div>
     <div><div class="gs-k">Quick Link</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">Open all on GitHub ↗</a></div></div>` : `
     <div><div class="gs-k">谁负责</div><div class="gs-v">${ghUserLink("tongxuluo")} &amp; ${ghUserLink("bijiaxihh")}（已自动屏蔽，不打扰 9 位审题人）</div></div>
-    <div><div class="gs-k">怎么处理</div><div class="gs-v">决定不改的直接关闭；决定改的<b>不要合 main</b>，PR 改目标分支到 <b>v0.2</b> 再合入</div></div>
+    <div><div class="gs-k">怎么处理</div><div class="gs-v">决定不改的直接关闭；决定改的<b>不要合 main</b>，PR 改目标分支到 <b>v0.2-candidates</b> 再合入</div></div>
     <div><div class="gs-k">快捷操作</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">在 GitHub 1 页打开全部 ↗</a></div></div>`;
 
   document.getElementById("guideAudit").innerHTML = en ? `
     <div><div class="gs-k">Goal</div><div class="gs-v">Audit all 122 frozen v0.1 tasks for objective solvability and audio/text/metadata shortcuts</div></div>
-    <div><div class="gs-k">How to Record</div><div class="gs-v">Prioritize red "Community Flagged" items and update status to <b>Keep / Revise / Drop</b></div></div>
-    <div><div class="gs-k">Guide &amp; CSV (Editable on v0.2)</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/v0.2/${docAudit}">Audit Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2/audit/v01_audit.csv">✏️ Edit 122-Task CSV</a></div></div>` : `
+    <div><div class="gs-k">How to Record</div><div class="gs-v">Click <b>💬 Note</b> on any row to cast your Keep / Revise / Drop vote directly in the dashboard</div></div>
+    <div><div class="gs-k">Guide &amp; CSV (Editable on v0.2-candidates)</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/v0.2-candidates/${docAudit}">Audit Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">✏️ Edit 122-Task CSV</a></div></div>` : `
     <div><div class="gs-k">做什么</div><div class="gs-v">逐题排查 122 道老题：是否物理可解（去玄学）、有无音频/文本捷径</div></div>
-    <div><div class="gs-k">怎么填结果</div><div class="gs-v">优先看标红「已有社区质疑」的题，直接在线把状态改为 <b>Keep / Revise / Drop</b></div></div>
-    <div><div class="gs-k">文档与表格（直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2/${docAudit}">✏️ 编辑体检规范</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2/audit/v01_audit.csv">✏️ 在线填 122 题表</a></div></div>`;
+    <div><div class="gs-k">怎么填结果</div><div class="gs-v">直接点每行右侧 <b>💬 批注</b> 即可在看板内实时投 <b>Keep / Revise / Drop</b> 并写明理由</div></div>
+    <div><div class="gs-k">文档与表格（直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/${docAudit}">✏️ 编辑体检规范</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">✏️ 在线填 122 题表</a></div></div>`;
 
   document.querySelectorAll(".fchip[data-en], #audSt option[data-en]").forEach(el => {
     el.textContent = en ? el.dataset.en : el.dataset.zh;
@@ -897,13 +1007,13 @@ function prMeta(pr) {
   const appr = Object.entries(latest).filter(([_,v]) => v.st==="APPROVED" && (!head || !v.oid || v.oid===head)).map(([u])=>u);
   const openApprAny = Object.entries(latest).filter(([_,v]) => v.st==="APPROVED").map(([u])=>u);
   const openChgAny = Object.entries(latest).filter(([_,v]) => v.st==="CHANGES_REQUESTED").map(([u])=>u);
-  const cnt = appr.length > 0 ? appr.length : (lbls(pr).includes("ready-to-merge") ? 2 : (APPROVED_SET.has(pr.number) ? 1 : 0));
+  const cnt = appr.length > 0 ? appr.length : ((lbls(pr).includes("ready-to-merge") || lbls(pr).includes("v0.2-candidate")) ? 2 : (APPROVED_SET.has(pr.number) ? 1 : 0));
   return { req, appr, openApprAny, openChgAny, cnt };
 }
 
 function computeOpsHealth(prs) {
   const counts = {
-    waiting_reviewer: 0, waiting_author: 0, ready_to_merge: 0,
+    waiting_reviewer: 0, waiting_author: 0, v02_candidate: 0, ready_to_merge: 0,
     design_todo: 0, infra: 0, drafts: 0, pending_ci: 0,
     no_queue_label: 0, unassigned_reviewer: 0
   };
@@ -914,6 +1024,7 @@ function computeOpsHealth(prs) {
     if (L.includes("infra") || tl.startsWith("[infra]")) { counts.infra++; return; }
     const brief = { number: p.number, title: p.title, url: ghItemUrl(p, "PR") };
     if (L.includes("design-todo")) counts.design_todo++;
+    else if (L.includes("v0.2-candidate")) counts.v02_candidate++;
     else if (L.includes("ready-to-merge")) counts.ready_to_merge++;
     else if (L.includes("waiting-on-reviewer")) {
       counts.waiting_reviewer++;
@@ -948,7 +1059,7 @@ function renderAll() {
     } else if (c==="new") {
       if (engaged) newIn++; else newStock++;
       if (L.includes("v0.2-borderline")) bl++;
-      if (!pr.draft && (L.includes("ready-to-merge") || m.cnt>=2)) {
+      if (!pr.draft && (L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt>=2)) {
         readyV02++;
         if (L.includes("v0.2-borderline")) readyV02Bl++;
       }
@@ -1014,20 +1125,24 @@ function renderAll() {
   renderOps(opsHealth, otherIssues);
   renderWorkload(load, designItems, v01);
   renderStatsPage();
+  if (window.VLECollab) window.VLECollab.onRenderAll();
 }
 
 function switchView(v) {
-  CURRENT_VIEW = (v === "stats") ? "stats" : "ops";
-  document.getElementById("view-ops").classList.toggle("hidden", CURRENT_VIEW !== "ops");
-  document.getElementById("view-stats").classList.toggle("hidden", CURRENT_VIEW !== "stats");
+  CURRENT_VIEW = VALID_VIEWS.has(v) ? v : "ops";
+  ["ops", "domains", "v02", "v01", "stats"].forEach(k => {
+    const el = document.getElementById("view-" + k);
+    if (el) el.classList.toggle("hidden", CURRENT_VIEW !== k);
+  });
   document.querySelectorAll("#pageNav .pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === CURRENT_VIEW));
   try {
     const u = new URL(window.location.href);
-    if (CURRENT_VIEW === "stats") u.searchParams.set("view", "stats");
+    if (CURRENT_VIEW !== "ops") u.searchParams.set("view", CURRENT_VIEW);
     else u.searchParams.delete("view");
     window.history.replaceState({}, "", u.toString());
   } catch (_) {}
   if (CURRENT_VIEW === "stats") renderStatsPage();
+  if (window.VLECollab) window.VLECollab.onRenderAll();
 }
 
 function setStatsFilter(f, btn) {
@@ -1483,9 +1598,11 @@ function renderWorkload(load, designItems, v01) {
     : `审题 ${REVIEWERS.length} 人：已做 ${totDone} / 还没做 ${totPend} ｜ 原则裁定：已结 ${closedDesign} / 剩 ${designItems.length} ｜ 体检 ${doneAudit.length}/${v01.length}`;
 
   const rowsHtml = items.map(({ u, l, done, pend, tot, pct }) => {
-    const role = en
+    const capMap = (STATE.workload && STATE.workload.caps) || { haideraltahan: 12 };
+    const capTxt = capMap[u] ? (en ? ` · Cap ${capMap[u]}` : ` · 上限 ${capMap[u]}`) : "";
+    const role = (en
       ? (u === "WangRongsheng" ? "New Tasks (+Merge)" : (NEW_ONLY_REVIEWERS.has(u) ? "New Tasks Only" : "Fixes + New Tasks"))
-      : (u === "WangRongsheng" ? "仅新题（+合入）" : (NEW_ONLY_REVIEWERS.has(u) ? "仅新题" : "修 Bug + 新题"));
+      : (u === "WangRongsheng" ? "仅新题（+合入）" : (NEW_ONLY_REVIEWERS.has(u) ? "仅新题" : "修 Bug + 新题"))) + capTxt;
     const scale = (tot / maxTot) * 100;
     const wDone = tot ? (done / tot) * 100 : 0;
     const wFix  = tot ? (l.fix / tot) * 100 : 0;
@@ -1611,7 +1728,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
   const prs = STATE.prs || [];
   const opsHealth = opsHealthArg || computeOpsHealth(prs);
   const otherIssues = otherIssuesArg || (STATE.issues || []).filter(i => !lbls(i).includes("design-todo"));
-  const readyRows = prs.filter(p => !p.draft && classifyPR(p) !== "infra" && (lbls(p).includes("ready-to-merge") || prMeta(p).cnt >= 2))
+  const readyRows = prs.filter(p => !p.draft && classifyPR(p) !== "infra" && (lbls(p).includes("ready-to-merge") || lbls(p).includes("v0.2-candidate") || prMeta(p).cnt >= 2))
     .sort((a,b) => a.number - b.number);
   const infraRows = prs.filter(p => !p.draft && classifyPR(p) === "infra")
     .sort((a,b) => b.number - a.number);
@@ -1622,7 +1739,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
     ...opsHealth.anomalies.closed_appeals.map(x => ({ ...x, kind: en ? "Closed PR Appeal" : "关闭 PR 申诉", cls: "tg-pu", note: x.author ? `@${x.author}` : (en ? "Author replied" : "作者有新回复") }))
   ];
 
-  document.getElementById("opsChipReady").textContent = en ? `Ready for v0.2 (${readyRows.length})` : `待合入 v0.2 (${readyRows.length})`;
+  document.getElementById("opsChipReady").textContent = en ? `Ready Fixes & Open Pool (${readyRows.length})` : `待合修Bug & Open候选池 (${readyRows.length})`;
   document.getElementById("opsChipInfra").textContent = `Infra PR (${infraRows.length})`;
   document.getElementById("opsChipIssues").textContent = en ? `Other Issues (${otherIssues.length})` : `其他 Issues (${otherIssues.length})`;
   document.getElementById("opsChipAnom").textContent = en ? `Anomalies & Appeals (${anomRows.length})` : `异常与申诉 (${anomRows.length})`;
@@ -1630,43 +1747,44 @@ function renderOps(opsHealthArg, otherIssuesArg) {
   const q = (document.getElementById("opsSearch").value || "").toLowerCase();
   const head = document.getElementById("opsHead");
   const body = document.getElementById("opsBody");
+  const cCell = (k, ttl, u) => window.VLECollab ? window.VLECollab.collabCellHtml(k, ttl, u, "") : "";
 
   if (OPS_FILTER === "ready") {
-    head.innerHTML = en ? "<th>#</th><th>Type</th><th>Approvals &amp; CI</th><th>Title</th>" : "<th>编号</th><th>类别</th><th>审核与 CI</th><th>标题</th>";
+    head.innerHTML = en ? "<th>#</th><th>Type &amp; Pool</th><th>Approvals &amp; CI</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>类别与池位</th><th>审核与 CI</th><th>标题</th><th>内部批注</th>";
     const list = readyRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(pr => {
       const L = lbls(pr), m = prMeta(pr), c = classifyPR(pr), url = ghItemUrl(pr, "PR");
       const typeTags = [
-        c === "fix" ? `<span class="tag tg-em">${t("老题修 Bug","Fix")}</span>` : `<span class="tag tg-co">${t("社区新题","New Task")}</span>`,
+        c === "fix" ? `<span class="tag tg-em">${t("老题修Bug·待Merge","Fix·Ready")}</span>` : `<span class="tag tg-co">${t("新题·v0.2-candidate池","New·Open Pool")}</span>`,
         L.includes("v0.2-borderline") ? `<span class="tag tg-oc">Borderline</span>` : ""
       ].filter(Boolean).join(" ");
       const ciBadge = pr.ciOk === true ? `<span class="tag tg-em">CI ✅</span>` : (pr.ciOk === false ? `<span class="tag tg-vm">CI ⚠️</span>` : "");
       const revs = m.appr.map(u => ghTagLink(u, "tg-em", "✅")).join(" ") || `<b>${m.cnt}/2</b>`;
-      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${typeTags}</td><td>${revs} ${ciBadge}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
-    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无待合入 PR","No PRs ready to merge")}</td></tr>`;
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${typeTags}</td><td>${revs} ${ciBadge}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无待合入修Bug或 Open 候选新题","No items")}</td></tr>`;
   } else if (OPS_FILTER === "infra") {
-    head.innerHTML = en ? "<th>#</th><th>Author</th><th>Base</th><th>Title</th>" : "<th>编号</th><th>作者</th><th>目标分支</th><th>标题</th>";
+    head.innerHTML = en ? "<th>#</th><th>Author</th><th>Base</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>作者</th><th>目标分支</th><th>标题</th><th>内部批注</th>";
     const list = infraRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(pr => {
       const url = ghItemUrl(pr, "PR");
       const author = pr.author || (pr.user && pr.user.login) || "";
       const base = pr.baseRef || (pr.base && pr.base.ref) || "main";
-      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${author ? ghUserLink(author) : "—"}</td><td><span class="tag tg-gr">${escHtml(base)}</span></td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
-    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无 Open Infra PR","No open Infra PRs")}</td></tr>`;
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${author ? ghUserLink(author) : "—"}</td><td><span class="tag tg-gr">${escHtml(base)}</span></td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无 Open Infra PR","No open Infra PRs")}</td></tr>`;
   } else if (OPS_FILTER === "issues") {
-    head.innerHTML = en ? "<th>#</th><th>Labels</th><th>Author</th><th>Title</th>" : "<th>编号</th><th>标签</th><th>作者</th><th>标题</th>";
+    head.innerHTML = en ? "<th>#</th><th>Labels</th><th>Author</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>标签</th><th>作者</th><th>标题</th><th>内部批注</th>";
     const list = [...otherIssues].sort((a,b) => b.number - a.number).filter(i => !q || `#${i.number} ${i.author||""} ${i.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(it => {
       const url = ghItemUrl(it, "Issue");
       const author = it.author || (it.user && it.user.login) || "";
       const lTags = lbls(it).map(l => `<span class="tag ${l==='idea'?'tg-pu':(l==='task-fix'?'tg-em':'tg-gr')}">${escHtml(l)}</span>`).join(" ") || `<span class="tag tg-vm">${t("未打标","Unlabeled")}</span>`;
-      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td>${lTags}</td><td>${author ? ghUserLink(author) : "—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td></tr>`;
-    }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前无其他 Open Issue","No other open issues")}</td></tr>`;
+      return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td>${lTags}</td><td>${author ? ghUserLink(author) : "—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td><td>${cCell(`ISS#${it.number}`, it.title, url)}</td></tr>`;
+    }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无其他 Open Issue","No other open issues")}</td></tr>`;
   } else {
-    head.innerHTML = en ? "<th>#</th><th>Alert</th><th>Detail</th><th>Title</th>" : "<th>编号</th><th>异常类型</th><th>说明</th><th>标题</th>";
+    head.innerHTML = en ? "<th>#</th><th>Alert</th><th>Detail</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>异常类型</th><th>说明</th><th>标题</th><th>内部批注</th>";
     const list = anomRows.filter(x => !q || `#${x.number} ${x.kind} ${x.title}`.toLowerCase().includes(q));
-    body.innerHTML = list.map(x => `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">#${x.number}</a></td><td><span class="tag ${x.cls}">${escHtml(x.kind)}</span></td><td>${escHtml(x.note)}</td><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">${escHtml(x.title)}</a></td></tr>`).join("")
-      || `<tr><td colspan="4" style="text-align:center;color:var(--em);font-weight:600;padding:18px">${t("✅ 当前 0 卡单、0 无人认领、0 未回复关闭申诉","✅ 0 stuck PRs, 0 unassigned PRs, 0 unanswered closed-PR appeals")}</td></tr>`;
+    body.innerHTML = list.map(x => `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">#${x.number}</a></td><td><span class="tag ${x.cls}">${escHtml(x.kind)}</span></td><td>${escHtml(x.note)}</td><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">${escHtml(x.title)}</a></td><td>${cCell(`PR#${x.number}`, x.title, x.url)}</td></tr>`).join("")
+      || `<tr><td colspan="5" style="text-align:center;color:var(--em);font-weight:600;padding:18px">${t("✅ 当前 0 卡单、0 无人认领、0 未回复关闭申诉","✅ 0 stuck PRs, 0 unassigned PRs, 0 unanswered closed-PR appeals")}</td></tr>`;
   }
 }
 
@@ -1715,6 +1833,7 @@ function comparePrPriority(a, b) {
 
 function renderFix() {
   const q = (document.getElementById("fixSearch").value||"").toLowerCase();
+  const cCell = (k, ttl, u) => window.VLECollab ? window.VLECollab.collabCellHtml(k, ttl, u, "") : "";
   const rows = (STATE.prs||[]).filter(pr => {
     if (classifyPR(pr) !== "fix") return false;
     const L = lbls(pr), m = prMeta(pr);
@@ -1728,66 +1847,113 @@ function renderFix() {
     const m = prMeta(pr);
     const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ");
     const url = ghItemUrl(pr, "PR");
-    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b>${fmtWaitTag(pr)}</td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
-  }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前筛选下无待办","No matching items")}</td></tr>`;
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b>${fmtWaitTag(pr)}</td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
+  }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前筛选下无待办","No matching items")}</td></tr>`;
 }
 
 function renderNew() {
   const en = isEn();
+  const C = window.VLECollab;
+  const domSel = document.getElementById("newDomFilter");
+  if (domSel && domSel.options.length <= 1 && C) {
+    C.DOMAINS.forEach(d => {
+      const o = document.createElement("option");
+      o.value = d.key;
+      o.textContent = `${d.code} ${en ? d.en : d.zh}`;
+      domSel.appendChild(o);
+    });
+  }
+  const df = domSel ? domSel.value : "";
+  const mf = (document.getElementById("newModFilter") || {}).value || "";
+  const af = (document.getElementById("newAiFilter") || {}).value || "";
+  const tf = (document.getElementById("newTalkFilter") || {}).value || "";
   const q = (document.getElementById("newSearch").value||"").toLowerCase();
   const rows = (STATE.prs||[]).filter(pr => {
-    if (classifyPR(pr) !== "new") return false;
+    if (pr.draft || classifyPR(pr) !== "new") return false;
     const L = lbls(pr), m = prMeta(pr), engaged = m.req.length>0 || m.cnt>0;
-    if (NEW_FILTER === "in_review" && !engaged) return false;
-    if (NEW_FILTER === "one" && (m.cnt !== 1 || L.includes("v0.2-borderline") || L.includes("ready-to-merge"))) return false;
+    const inPool = L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2;
+    const dk = pr.domainKey || (C ? C.inferDomKey(pr.taskId, pr.title) : "");
+    if (NEW_FILTER === "in_review" && (!engaged || L.includes("waiting-on-author") || inPool)) return false;
+    if (NEW_FILTER === "one" && (m.cnt !== 1 || inPool)) return false;
+    if (NEW_FILTER === "author" && !L.includes("waiting-on-author")) return false;
     if (NEW_FILTER === "borderline" && !L.includes("v0.2-borderline")) return false;
-    if (NEW_FILTER === "ready" && !(L.includes("ready-to-merge") || (m.cnt>=2 && !L.includes("v0.2-borderline")))) return false;
-    if (NEW_FILTER === "stock" && engaged) return false;
+    if (NEW_FILTER === "ready" && !inPool) return false;
+    if (NEW_FILTER === "stock" && (engaged || L.includes("waiting-on-author"))) return false;
+    if (df && dk !== df) return false;
+    if (mf && pr.modality !== mf) return false;
+    const aiT = pr.aiTier || (L.includes("ai:strong-accept") ? "strong-accept" : (L.includes("ai:borderline") ? "borderline" : (L.includes("ai:needs-fix") ? "needs-fix" : "")));
+    if (af && aiT !== af) return false;
+    if (tf && C && !C.matchesTalkFilter(`PR#${pr.number}`, tf)) return false;
     if (REV_FILTER && !m.req.includes(REV_FILTER) && !m.appr.includes(REV_FILTER)) return false;
-    if (q && !(`#${pr.number} ${pr.title}`.toLowerCase().includes(q))) return false;
+    if (q && !(`#${pr.number} ${pr.taskId||""} ${pr.author||""} ${pr.title}`.toLowerCase().includes(q))) return false;
     return true;
   }).sort(comparePrPriority);
   document.getElementById("newBody").innerHTML = rows.map(pr => {
     const L = lbls(pr), m = prMeta(pr);
-    const st = L.includes("v0.2-borderline")
-      ? `<span class="tag tg-oc">${t("Borderline 备选","Borderline")}</span>`
-      : (m.cnt>=2 ? `<span class="tag tg-em">${t("待合 v0.2","Ready v0.2")}</span>`
-      : (m.req.length ? `<span class="tag tg-co">${en ? `In Review ${m.cnt}/2` : `审核中 ${m.cnt}/2`}</span>`
-      : `<span class="tag tg-gr">${t("存量待放","Backlog")}</span>`));
+    const inPool = L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2;
+    const dk = pr.domainKey || (C ? C.inferDomKey(pr.taskId, pr.title) : "");
+    const aiT = pr.aiTier || (L.includes("ai:strong-accept") ? "strong-accept" : (L.includes("ai:borderline") ? "borderline" : (L.includes("ai:needs-fix") ? "needs-fix" : "")));
+    const st = inPool
+      ? `<span class="tag tg-em">${L.includes("v0.2-borderline") ? t("v0.2候选池·BL","Pool·BL") : t("v0.2候选池·Strong","Pool·Strong")}</span>`
+      : (L.includes("waiting-on-author")
+        ? `<span class="tag tg-vm">${t("待作者改","Wait Author")}</span>${C ? C.authorStaleTag(pr) : ""}`
+        : (m.req.length || m.cnt > 0
+          ? `<span class="tag ${L.includes("v0.2-borderline") ? "tg-oc" : "tg-co"}">${en ? `Review ${m.cnt}/2` : `在审 ${m.cnt}/2`}${L.includes("v0.2-borderline") ? "·BL" : ""}</span>`
+          : `<span class="tag tg-gr">${t("待派审","Queued")}</span>`));
     const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ") || "—";
     const url = ghItemUrl(pr, "PR");
-    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${st}${fmtWaitTag(pr)}</td><td>${revs}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td></tr>`;
-  }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px">${t("当前筛选下无待办","No matching items")}</td></tr>`;
+    const domMod = C ? `${C.domBadge(dk)}<div style="margin-top:3px">${C.modBadge(pr.modality)}</div>` : escHtml(dk);
+    const aiHtml = C ? C.aiBadge(aiT) : "";
+    const cHtml = C ? C.collabCellHtml(`PR#${pr.number}`, pr.title, url, `${C.domBadge(dk)} ${C.modBadge(pr.modality)}`) : "";
+    return `<tr>
+      <td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a>${pr.author ? `<div style="font-size:11.5px;color:var(--muted)">@${escHtml(pr.author)}</div>` : ""}</td>
+      <td>${st}${fmtWaitTag(pr)}${aiHtml ? `<div style="margin-top:3px">${aiHtml}</div>` : ""}</td>
+      <td>${domMod}</td>
+      <td>${revs}</td>
+      <td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a>${pr.capability && C ? `<div style="font-size:11.5px;color:var(--muted)">${escHtml(C.capShort(pr.capability))}${pr.sourcePlatform ? ` · ${escHtml(pr.sourcePlatform)}` : ""}</div>` : ""}</td>
+      <td>${cHtml}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:18px">${t("当前筛选下无待办","No matching items")}</td></tr>`;
 }
 
 function renderDesign(items) {
+  const cCell = (k, ttl, u) => window.VLECollab ? window.VLECollab.collabCellHtml(k, ttl, u, "") : "";
   document.getElementById("designBody").innerHTML = items.map(it => {
     const ass = (it.assignees||[]).map(a=>ghUserLink(a.login)).join(t("、",", ")) || "—";
     const c = Array.isArray(it.comments) ? it.comments.length : (it.comments||0);
     const url = ghItemUrl(it, it._kind);
-    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td></tr>`;
+    const key = `${it._kind === "PR" ? "PR" : "ISS"}#${it.number}`;
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td><span class="tag ${it._kind==='PR'?'tg-oc':'tg-vm'}">${it._kind}</span></td><td>${ass}</td><td>${c}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td><td>${cCell(key, it.title, url)}</td></tr>`;
   }).join("");
 }
 
 function renderAudit() {
   const en = isEn();
+  const C = window.VLECollab;
   const tasks = STATE.v01_tasks || [];
   const dom = document.getElementById("audDom");
   if (dom.options.length <= 1 && tasks.length) {
     [...new Set(tasks.map(t=>t.domain))].sort().forEach(d => { const o = document.createElement("option"); o.value=d; o.textContent=d; dom.appendChild(o); });
   }
   const df = dom.value, sf = document.getElementById("audSt").value, q = (document.getElementById("audSearch").value||"").toLowerCase();
-  const rows = tasks.filter(t => (!df||t.domain===df) && (!sf||t.status===sf) && (!q||`${t.task_id} ${t.domain} ${t.auditor}`.toLowerCase().includes(q)));
+  const rows = tasks.filter(t => (!df||t.domain===df) && (!sf||t.status===sf) && (!q||`${t.task_id} ${t.domain} ${t.riskNote||""} ${t.auditor}`.toLowerCase().includes(q)));
   const stMap = en
     ? { Flagged:['tg-vm','Flagged'], Pending:['tg-gr','Pending'], Keep:['tg-em','Keep'], Revise:['tg-oc','Revise (v0.2)'], Drop:['tg-vm','Drop'] }
-    : { Flagged:['tg-vm','社区已点名'], Pending:['tg-gr','待排查'], Keep:['tg-em','保留'], Revise:['tg-oc','v0.2 整改'], Drop:['tg-vm','淘汰'] };
+    : { Flagged:['tg-vm','重点复查'], Pending:['tg-gr','待排查'], Keep:['tg-em','保留'], Revise:['tg-oc','v0.2 整改'], Drop:['tg-vm','淘汰'] };
   document.getElementById("auditBody").innerHTML = rows.map(t => {
     const [cls, txt] = stMap[t.status] || ['tg-gr', t.status];
     const iss = (t.linked_issues||[]).map(num => {
       const clean = String(num).replace('#','');
       return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" href="https://github.com/${REPO}/issues/${clean}">#${clean}</a>`;
-    }).join(" ") || "—";
-    return `<tr><td><a class="tlink" target="_blank" href="https://github.com/${REPO}/tree/main/tasks/${t.task_id}" style="font-family:var(--mono);font-size:12px">${escHtml(t.task_id)}</a></td><td>${escHtml(t.domain)}</td><td>${escHtml(t.capability)}</td><td>${iss}</td><td><span class="tag ${cls}">${txt}</span></td><td>${linkifyAuditors(t.auditor)}</td></tr>`;
+    }).join(" ");
+    const url = `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`;
+    return `<tr>
+      <td><a class="tlink" target="_blank" href="${url}" style="font-family:var(--mono);font-size:12.5px">${escHtml(t.task_id)}</a><div style="font-size:11.5px;color:var(--muted)">${escHtml(t.modality||"")}</div></td>
+      <td>${escHtml(t.domain)}</td>
+      <td>${iss || ""}${t.riskNote ? `<div style="font-size:12px;color:var(--ink2);margin-top:2px">${escHtml(t.riskNote)}</div>` : (!iss ? "—" : "")}</td>
+      <td><span class="tag ${cls}">${txt}</span></td>
+      <td>${C ? C.collabCellHtml(`TASK:${t.task_id}`, t.task_id, url, escHtml(t.riskNote || t.domain)) : linkifyAuditors(t.auditor)}</td>
+    </tr>`;
   }).join("");
 }
 
@@ -1800,7 +1966,7 @@ function selectUser(u) {
   else if (NEW_ONLY_REVIEWERS.has(CURRENT_USER)) openQueue("new");
   renderAll();
 }
-document.querySelectorAll("#whoRow .person").forEach(b => b.addEventListener("click", () => selectUser(b.dataset.user)));
+document.querySelectorAll("#whoRow .person[data-user]").forEach(b => b.addEventListener("click", () => selectUser(b.dataset.user)));
 document.querySelectorAll("#tabBar .tab").forEach(b => b.addEventListener("click", () => openQueue(b.dataset.tab)));
 
 function saveTok() {
@@ -1859,7 +2025,7 @@ async function liveSync() {
     const [snapRes, statsRes, csvRes] = await Promise.all([
       fetch(`./data.json?t=${Date.now()}`).catch(()=>null),
       fetch(`./stats.json?t=${Date.now()}`).catch(()=>null),
-      fetch(`https://raw.githubusercontent.com/${REPO}/v0.2/audit/v01_audit.csv?t=${Date.now()}`).catch(()=>null)
+      fetch(`https://raw.githubusercontent.com/${REPO}/v0.2-candidates/audit/v01_audit.csv?t=${Date.now()}`).catch(()=>null)
     ]);
     if (statsRes && statsRes.ok) {
       const st = await statsRes.json();
@@ -1874,16 +2040,24 @@ async function liveSync() {
         if (snap.prescreen) STATE.prescreen = snap.prescreen;
         if (snap.ops_health) STATE.ops_health = snap.ops_health;
         if (Array.isArray(snap.v01_tasks) && snap.v01_tasks.length) STATE.v01_tasks = snap.v01_tasks;
+        if (Array.isArray(snap.v02_branch_tasks)) STATE.v02_branch_tasks = snap.v02_branch_tasks;
         if (Array.isArray(snap.approved_numbers)) APPROVED_SET = new Set(snap.approved_numbers);
         snapshotTime = snap.generated_at ? new Date(snap.generated_at).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"}) : "";
       }
     }
     if (csvRes && csvRes.ok) {
       const lines = (await csvRes.text()).trim().split(/\r?\n/).slice(1);
-      STATE.v01_tasks = lines.filter(Boolean).map(ln => {
+      const prevMap = new Map((STATE.v01_tasks || []).map(x => [x.task_id, x]));
+      lines.filter(Boolean).forEach(ln => {
         const c = parseCsvLine(ln);
-        return { task_id:c[0]||"", domain:c[1]||"", capability:c[2]||"", modality:c[3]||"", linked_issues:(c[4]||"").split(";").map(s=>s.trim()).filter(Boolean), status:c[5]||"Pending", auditor:c[6]||"" };
+        const tid = c[0] || "";
+        if (!tid) return;
+        const ex = prevMap.get(tid) || { task_id: tid, domain: c[1]||"", capability: c[2]||"", modality: c[3]||"", linked_issues: (c[4]||"").split(";").map(s=>s.trim()).filter(Boolean) };
+        if (c[5] && ["Keep","Revise","Drop"].includes(c[5])) ex.status = c[5];
+        if (c[6]) ex.auditor = c[6];
+        prevMap.set(tid, ex);
       });
+      if (prevMap.size) STATE.v01_tasks = [...prevMap.values()];
     }
     if (STATE.prs.length || STATE.issues.length || STATE.v01_tasks.length) {
       try { localStorage.setItem("vle_ops_cached_state_v2", JSON.stringify(STATE)); } catch (_) {}
@@ -1891,20 +2065,27 @@ async function liveSync() {
     }
   } catch (_) {}
 
-  // 3. Best-effort real-time upgrade via GitHub REST API (never wipes STATE on 403 rate-limit)
+  // 3. Best-effort real-time upgrade via GitHub REST API (never wipes STATE or rich metadata on 403 rate-limit)
   try {
     const [prs, rawIss, apprRes] = await Promise.all([
       fetchAllPages(`https://api.github.com/repos/${REPO}/pulls?state=open`, hdrs),
       fetchAllPages(`https://api.github.com/repos/${REPO}/issues?state=open`, hdrs),
       fetch(`https://api.github.com/search/issues?q=${encodeURIComponent(`repo:${REPO} is:pr is:open review:approved`)}&per_page=100`, { headers: hdrs }).catch(()=>null)
     ]);
-    const prevReviews = new Map((STATE.prs||[]).map(p => [p.number, p.reviews]));
-    const prevCi = new Map((STATE.prs||[]).map(p => [p.number, p.ciOk]));
-    const prevWait = new Map((STATE.prs||[]).map(p => [p.number, p.waitingSince]));
+    const prevByNum = new Map((STATE.prs||[]).map(p => [p.number, p]));
     prs.forEach(p => {
-      if (!p.reviews && prevReviews.get(p.number)) p.reviews = prevReviews.get(p.number);
-      if (p.ciOk === undefined && prevCi.has(p.number)) p.ciOk = prevCi.get(p.number);
-      if (!p.waitingSince && prevWait.get(p.number)) p.waitingSince = prevWait.get(p.number);
+      const old = prevByNum.get(p.number);
+      if (!p.author && p.user && p.user.login) p.author = p.user.login;
+      if (!p.baseRef && p.base && p.base.ref) p.baseRef = p.base.ref;
+      if (!p.createdAt && p.created_at) p.createdAt = p.created_at;
+      if (!p.updatedAt && p.updated_at) p.updatedAt = p.updated_at;
+      if (!p.headRefOid && p.head && p.head.sha) p.headRefOid = p.head.sha;
+      if (!p.reviewRequests && p.requested_reviewers) p.reviewRequests = p.requested_reviewers;
+      if (old) {
+        for (const k of ["reviews", "ciOk", "waitingSince", "authorWaitingSince", "taskId", "touchedTasks", "domainKey", "domainLabel", "capability", "modality", "sourcePlatform", "sourceLicense", "facePolicy", "aiTier", "reviewTiers"]) {
+          if (p[k] === undefined && old[k] !== undefined) p[k] = old[k];
+        }
+      }
     });
     if (apprRes && apprRes.ok) {
       APPROVED_SET = new Set(((await apprRes.json()).items||[]).map(i => i.number));
@@ -1947,5 +2128,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
+<script src="./collab.js?v=20261230"></script>
+<script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>
