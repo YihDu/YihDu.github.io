@@ -70,15 +70,15 @@
   // Big-Stage Theater Player state ("一页大的那种播放")
   const INIT_REVIEWER = (new URLSearchParams(window.location.search).get("reviewer") || "").replace(/^@+/, "").trim();
   const STAGE = {
-    playlist: INIT_REVIEWER ? "assigned" : "v02", // "assigned" | "v02" | "in_review" | "all_new" | "v01_risk" | "v01_all" | "fix" | "design" | "commented"
+    playlist: INIT_REVIEWER ? "assigned" : "v02",
     domain: "",
     reviewer: INIT_REVIEWER,
     activeKey: "",
     fullscreen: false,
     assetIdx: 0,
     docTab: "instruction", // "instruction" | "gt" | "solve" | "eval" | "meta" | "prbody" | "file"
+    rightTab: "notes",     // "notes" | "ai" | "reviews"
     customFilePath: "",
-    aiExpanded: false,
     loadingSeq: 0,
     loadedData: null,
   };
@@ -1124,11 +1124,11 @@
     }
 
     return `
-      <div class="st-doctabs">
+      <div class="utabs">
         ${tabBtns.map(([k, lbl, has]) => `
-          <button type="button" class="fchip ${STAGE.docTab === k ? "active" : ""}" style="${has ? "" : "opacity:0.65"}" onclick="window.VLECollab.setStageDocTab('${k}')">${lbl}</button>
+          <button type="button" class="utab ${STAGE.docTab === k ? "active" : ""}${has ? "" : " dim"}" onclick="window.VLECollab.setStageDocTab('${k}')">${lbl}</button>
         `).join("")}
-        ${STAGE.docTab === "file" && STAGE.customFilePath ? `<button type="button" class="fchip active">📄 ${escHtml(STAGE.customFilePath.split("/").pop())}</button>` : ""}
+        ${STAGE.docTab === "file" && STAGE.customFilePath ? `<button type="button" class="utab active">${escHtml(STAGE.customFilePath.split("/").pop())}</button>` : ""}
       </div>
       <div class="st-docbox">${contentHtml}</div>`;
   }
@@ -1153,75 +1153,78 @@
       const arr = votes[k] || [];
       if (!arr.length) return "";
       const vm = VOTE_META[k];
-      return `<span class="tag ${vm.cls}" title="${escHtml(arr.map(u => "@" + u).join(", "))}">${vm.icon} ${en ? vm.en : vm.zh} <b>${arr.length}</b> (${arr.map(u => "@" + escHtml(u)).join(", ")})</span>`;
+      return `<span class="tag ${vm.cls}" title="${escHtml(arr.map(u => "@" + u).join(", "))}">${en ? vm.en : vm.zh} ${arr.length}</span>`;
     }).filter(Boolean).join(" ");
 
     if (!COLLAB.unlocked) {
       return `
-        <div class="st-card">
-          <div class="st-card-hd">
-            <span>${en ? "Internal Team Votes & Notes (Private)" : "内部投票与批注（外部不可见）"}</span>
+        <div style="padding:14px 0">
+          <div style="font-size:13px;color:var(--ink2);margin-bottom:10px">
+            ${en ? "Enter the team passcode once to view and post private internal notes (invisible to PR authors)." : "输入一次团队口令解锁内部批注与投票（外部作者不可见）。"}
           </div>
-          <div style="font-size:13px;color:var(--ink2);margin-bottom:9px">
-            ${en ? "Enter the team passcode once to view and post private comments." : "输入一次团队口令即可查看与发送内部批注（不发到外部 PR）。"}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="stPassInput" type="password" placeholder="${en ? "Team passcode..." : "输入团队口令..."}" style="flex:1;min-width:160px;padding:7px 10px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('stPassInput')" />
+          <div style="display:flex;gap:8px">
+            <input id="stPassInput" type="password" placeholder="${en ? "Team passcode..." : "输入团队口令..."}" style="flex:1" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('stPassInput')" />
             <button type="button" class="btn btn-dark" onclick="window.VLECollab.submitPasscode('stPassInput')">${en ? "Unlock" : "解锁"}</button>
           </div>
-          ${COLLAB.unlockErr ? `<div style="color:var(--vm);font-weight:600;margin-top:6px;font-size:12.5px">${escHtml(COLLAB.unlockErr)}</div>` : ""}
+          ${COLLAB.unlockErr ? `<div style="color:var(--vm);margin-top:6px;font-size:12.5px">${escHtml(COLLAB.unlockErr)}</div>` : ""}
         </div>`;
     }
 
     return `
-      <div class="st-card">
-        <div class="st-card-hd">
-          <span>${en ? `Team Votes & Notes (${list.length})` : `内部投票与批注 (${list.length})`}</span>
-          <span style="font-size:11.5px;color:var(--muted);font-weight:500">${en ? "Private" : "仅内部"} ${COLLAB.lastSyncAt ? `· ${COLLAB.lastSyncAt}` : ""} <button type="button" class="link-del" style="color:var(--ink2);margin-left:5px" onclick="window.VLECollab.refreshNow()">刷新</button></span>
-        </div>
+      <div>
         ${votePills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${votePills}</div>` : ""}
-
-        <div class="st-cmt-list">
+        <div>
           ${list.map(c => {
             const vm = VOTE_META[c.vote] || VOTE_META.note;
             const canDel = curHandle && curHandle.toLowerCase() === c.author.toLowerCase();
-            return `<div class="drw-cmt">
-              <div class="drw-cmt-hd">
-                <span>${ghUserLink(c.author, true)} <span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh}</span></span>
-                <span style="display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px">
+            return `<div class="st-cmt-item">
+              <div class="st-cmt-hd">
+                <span>${ghUserLink(c.author, true)} <span class="tag ${vm.cls}">${en ? vm.en : vm.zh}</span></span>
+                <span style="display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:11.5px">
                   ${fmtTimeShort(c.ts)}
-                  ${canDel ? `<button type="button" class="link-del" onclick="window.VLECollab.deleteComment(${c.id})">${en ? "Del" : "删除"}</button>` : ""}
+                  ${canDel ? `<button type="button" class="link-del" onclick="window.VLECollab.deleteComment(${c.id})">${en ? "Delete" : "删除"}</button>` : ""}
                 </span>
               </div>
-              ${c.text ? `<div class="drw-cmt-txt">${escHtml(c.text)}</div>` : ""}
+              ${c.text ? `<div class="st-cmt-txt">${escHtml(c.text)}</div>` : ""}
             </div>`;
-          }).join("") || `<div style="text-align:center;color:var(--muted);padding:12px;font-size:13px;background:var(--paper);border-radius:8px">${en ? "No team notes yet — vote or comment below while reviewing!" : "该题暂无内部批注 —— 边看视频与答案，直接在下方投票/留言"}</div>`}
+          }).join("") || `<div class="st-empty">${en ? "No internal notes yet." : "暂无内部批注，在下方直接投票或留言。"}</div>`}
         </div>
+      </div>`;
+  }
 
-        <div class="drw-compose" style="margin-top:10px">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap">
-            <span style="font-size:12.5px;font-weight:700">${en ? "Handle:" : "署名："}</span>
-            <input id="stAuthorInput" type="text" value="${escHtml(curHandle)}" placeholder="${en ? "Your GitHub ID" : "你的 GitHub ID"}" style="flex:1;min-width:130px;padding:4px 8px;font-size:12.5px" />
-          </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">
+  function renderStageComposerHtml(item) {
+    const en = isEn();
+    if (!COLLAB.unlocked) return "";
+    const curHandle = effectiveAuthorHandle();
+    return `
+      <div class="st-compose">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
             ${Object.entries(VOTE_META).map(([k, vm]) => `
-              <button type="button" class="fchip ${COLLAB.selectedVote === k ? "active" : ""}" style="padding:3px 9px;font-size:12px" onclick="window.VLECollab.setVote('${k}')">${vm.icon} ${en ? vm.en : vm.zh}</button>
+              <button type="button" class="fchip ${COLLAB.selectedVote === k ? "active" : ""}" onclick="window.VLECollab.setVote('${k}')">${en ? vm.en : vm.zh}</button>
             `).join("")}
           </div>
-          <textarea id="stCommentText" rows="2" placeholder="${en ? "Write internal review note (Cmd/Ctrl+Enter to send)..." : "写内部批注（仅团队可见，Cmd/Ctrl+Enter 快速发送）..."}" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')window.VLECollab.submitComment()"></textarea>
-          <div style="display:flex;justify-content:flex-end;margin-top:7px">
-            <button type="button" class="btn btn-dark" ${COLLAB.posting ? "disabled" : ""} onclick="window.VLECollab.submitComment()">${COLLAB.posting ? (en ? "Sending..." : "发送中...") : (en ? "Post Note & Vote" : "发送内部批注")}</button>
-          </div>
+          <span style="font-size:12px;color:var(--muted)">
+            ${curHandle ? `@${escHtml(curHandle)}` : t("未署名", "No handle")}
+            <button type="button" class="link-del" style="margin-left:4px;color:var(--ink2)" onclick="window.VLECollab.promptCustomUser()">${t("修改", "Edit")}</button>
+          </span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <textarea id="stCommentText" rows="2" placeholder="${en ? "Write private internal note (Cmd/Ctrl+Enter)..." : "写内部批注（仅团队可见，Cmd/Ctrl+Enter 发送）..."}" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')window.VLECollab.submitComment()"></textarea>
+          <button type="button" class="btn btn-dark" style="height:36px;white-space:nowrap" ${COLLAB.posting ? "disabled" : ""} onclick="window.VLECollab.submitComment()">${COLLAB.posting ? "..." : (en ? "Post" : "发送")}</button>
         </div>
       </div>`;
   }
 
   function renderStageCommentsOnly() {
-    const box = document.getElementById("stCommentsRoot");
-    if (!box) return;
     const item = findItemByKey(STAGE.activeKey);
     if (!item) return;
-    box.innerHTML = renderStageCommentsHtml(item);
+    const pane = document.getElementById("stNotesPane");
+    if (pane) pane.innerHTML = renderStageCommentsHtml(item);
+    const comp = document.getElementById("stComposerRoot");
+    if (comp) comp.innerHTML = renderStageComposerHtml(item);
+    const tabCnt = document.getElementById("stNotesTabCnt");
+    if (tabCnt) tabCnt.textContent = String((COLLAB.byTarget.get(item.key) || []).length);
   }
 
   function renderStage() {
@@ -1314,46 +1317,41 @@
             </a>`;
         }
 
-        const assetTabs = media.length > 1 ? `
-          <div class="st-assets">
-            ${media.map((a, idx) => `<button type="button" class="fchip ${idx === safeAssetIdx ? "active" : ""}" style="font-size:11.5px;padding:3px 9px" onclick="window.VLECollab.setStageAsset(${idx})">${escHtml(a.name)}</button>`).join("")}
-          </div>` : "";
+        const assetControl = media.length > 1
+          ? `<div style="display:inline-flex;align-items:center;gap:6px">
+              <button type="button" class="st-mlink" style="background:none;border:none;cursor:pointer;padding:0 4px" onclick="window.VLECollab.setStageAsset(${(safeAssetIdx - 1 + media.length) % media.length})">←</button>
+              <select class="st-asset-sel" onchange="window.VLECollab.setStageAsset(Number(this.value))">
+                ${media.map((a, idx) => `<option value="${idx}" ${idx === safeAssetIdx ? "selected" : ""}>${idx + 1}/${media.length} · ${escHtml(a.name)}</option>`).join("")}
+              </select>
+              <button type="button" class="st-mlink" style="background:none;border:none;cursor:pointer;padding:0 4px" onclick="window.VLECollab.setStageAsset(${(safeAssetIdx + 1) % media.length})">→</button>
+            </div>`
+          : `<span style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(activeAsset.name)}</span>`;
 
         mediaHtml = `
           <div class="st-media-wrap">
-            <div class="st-media-bar">
-              <span style="font-family:var(--mono);font-size:12px;color:#e5e2dc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                ${escHtml(activeAsset.path)}
-              </span>
-              <span style="display:inline-flex;gap:8px;flex-shrink:0">
+            <div class="st-media-canvas">${viewerEl}</div>
+            <div id="stMediaStatus" style="font-size:12px;color:#fbbf24;padding:0 12px;background:#141413"></div>
+            <div class="st-media-foot">
+              ${assetControl}
+              <span style="display:inline-flex;gap:12px;flex-shrink:0">
                 <a class="st-mlink" target="_blank" rel="noopener" href="${escHtml(rUrl)}">${en ? "Raw ↗" : "原文件 ↗"}</a>
                 <a class="st-mlink" target="_blank" rel="noopener" href="${escHtml(gUrl)}">GitHub ↗</a>
               </span>
             </div>
-            <div class="st-media-canvas">${viewerEl}</div>
-            <div id="stMediaStatus" style="font-size:12px;color:#fbbf24;padding:0 12px 6px;background:#111;empty-cells:hide"></div>
-            ${assetTabs}
           </div>`;
       } else {
         mediaHtml = `
-          <div class="st-media-wrap" style="padding:26px 18px;text-align:center;color:#d6d3cd">
-            <div style="font-size:14px;font-weight:600;margin-bottom:4px">
-              ${!DETAILS.loaded ? t("正在加载素材索引 (details.json)...", "Loading media index (details.json)...") : t("该条目未索引到视频/图片素材（可能为纯代码/文档/文字 PR，或请查看下方文件清单）", "No video/image asset indexed for this item (see Config & Files below).")}
-            </div>
+          <div class="st-media-wrap" style="padding:28px 18px;text-align:center;color:#9c9890;font-size:13px">
+            ${!DETAILS.loaded ? t("正在加载素材索引...", "Loading media index...") : t("该条目无视频/图片素材，请查看下方配置与文件", "No video/image asset indexed — see Config & Files below.")}
           </div>`;
       }
 
-      // Build Right-Column AI Pre-Screen Card
+      // Build Right-Column tabbed content (ONLY ONE reading stream visible at a time!)
       const aiC = det.aiComment;
       const aiBodyHtml = aiC && aiC.body
-        ? `<div class="st-scroll-box ${STAGE.aiExpanded ? "exp" : ""}">${renderSimpleMd(aiC.body)}</div>
-           <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
-             <span>${fmtTimeShort(aiC.updatedAt)}</span>
-             <button type="button" class="link-del" style="color:var(--co)" onclick="window.VLECollab.toggleAiExpand()">${STAGE.aiExpanded ? t("收起 ▲", "Collapse ▲") : t("展开完整 AI 报告 ▼", "Expand Full AI Report ▼")}</button>
-           </div>`
-        : `<div style="font-size:12.5px;color:var(--muted)">${t("该条目暂无 AI 预筛报告（v0.1 老题或尚未触发 AI 预筛的 PR）", "No AI pre-screen comment on this item.")}</div>`;
+        ? `<div class="st-md">${renderSimpleMd(aiC.body)}</div><div style="margin-top:8px;font-size:11.5px;color:var(--muted)">${fmtTimeShort(aiC.updatedAt)}</div>`
+        : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`;
 
-      // Build Human Reviews + Discussion / v0.1 Audit Card
       const hRevs = det.reviews || [];
       const hCmts = det.comments || [];
       let revHtml = "";
@@ -1366,108 +1364,85 @@
         const fixLinks = (item.openFixPrs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix PR #${n} ↗</a>`).join(" ");
         revHtml = `
           <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
-            <div>${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Clean in baseline scan" : "本轮新原则扫描未触发红线"}</span>`}</div>
+            <div>${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Baseline Clean" : "基线未触红线"}</span>`}</div>
             ${item.riskNote ? `<div style="color:var(--ink)">${escHtml(item.riskNote)}</div>` : ""}
-            ${(issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${issLinks} ${fixLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无关联社区质疑 Issue 或待审 Fix PR", "No linked community issues or open fix PRs.")}</div>`}
+            ${(issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${issLinks} ${fixLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无关联社区质疑 Issue 或待审 Fix PR", "No linked issues or fix PRs.")}</div>`}
           </div>`;
       } else {
         const revBlocks = hRevs.map(r => {
           const stCls = r.state === "APPROVED" ? "tg-em" : (r.state === "CHANGES_REQUESTED" ? "tg-vm" : "tg-gr");
           const stLbl = r.state === "APPROVED" ? "Approve" : (r.state === "CHANGES_REQUESTED" ? "Changes" : "Comment");
-          return `<div class="drw-cmt">
-            <div class="drw-cmt-hd">
-              <span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-gr">[${escHtml(r.tier)}]</span>` : ""}</span>
+          return `<div class="st-cmt-item">
+            <div class="st-cmt-hd">
+              <span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-gr">${escHtml(r.tier)}</span>` : ""}</span>
               <span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(r.submittedAt)}</span>
             </div>
-            ${r.body ? `<div class="st-md" style="font-size:12.5px">${renderSimpleMd(r.body)}</div>` : ""}
+            ${r.body ? `<div class="st-md" style="font-size:13px">${renderSimpleMd(r.body)}</div>` : ""}
           </div>`;
         });
-        const cmtBlocks = hCmts.map(c => `<div class="drw-cmt" style="background:var(--paper)">
-          <div class="drw-cmt-hd">
-            <span>${ghUserLink(c.author, true)} <span class="tag tg-gr">${t("PR 留言", "PR Comment")}</span></span>
+        const cmtBlocks = hCmts.map(c => `<div class="st-cmt-item">
+          <div class="st-cmt-hd">
+            <span>${ghUserLink(c.author, true)} <span style="color:var(--muted)">${t("PR 留言", "Comment")}</span></span>
             <span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(c.createdAt)}</span>
           </div>
-          <div class="st-md" style="font-size:12.5px">${renderSimpleMd(c.body)}</div>
+          <div class="st-md" style="font-size:13px">${renderSimpleMd(c.body)}</div>
         </div>`);
         const allBlocks = [...revBlocks, ...cmtBlocks];
-        revHtml = allBlocks.length
-          ? `<div class="st-scroll-box" style="max-height:260px"><div class="drw-list">${allBlocks.join("")}</div></div>`
-          : `<div style="font-size:12.5px;color:var(--muted)">${t("暂无人类审稿意见或 PR 讨论", "No human reviews or PR comments yet.")}</div>`;
+        revHtml = allBlocks.length ? allBlocks.join("") : `<div class="st-empty">${t("暂无审稿意见或 PR 讨论", "No reviews or PR comments yet.")}</div>`;
       }
 
-      // Meta badges row (quiet & restrained)
-      const badges = [
-        `<span class="tag tg-gr" style="font-family:var(--mono)">${escHtml(item.key)}</span>`,
-        item.pool === "v02_strong" ? `<span class="tag tg-em">v0.2 Strong</span>` : "",
-        item.pool === "v02_bl" ? `<span class="tag tg-oc">v0.2 Borderline</span>` : "",
-        item.kind === "v01_task" ? `<span class="tag tg-pu">v0.1</span>` : "",
+      const noteCnt = (COLLAB.byTarget.get(item.key) || []).length;
+      const revTotCnt = hRevs.length + hCmts.length;
+      const rightPaneBody = STAGE.rightTab === "ai"
+        ? aiBodyHtml
+        : (STAGE.rightTab === "reviews" ? revHtml : `<div id="stNotesPane">${renderStageCommentsHtml(item)}</div>`);
+
+      // Single quiet metadata line (zero pill stack)
+      const metaParts = [
+        `<span style="font-family:var(--mono);color:var(--ink);font-weight:600">${escHtml(item.key)}</span>`,
+        item.pool === "v02_strong" ? `<span class="tag tg-em">v0.2 Strong</span>` : (item.pool === "v02_bl" ? `<span class="tag tg-oc">v0.2 Borderline</span>` : ""),
         item.domainKey ? domBadge(item.domainKey) : "",
         item.modality ? modBadge(item.modality) : "",
-        item.capability ? `<span style="font-size:12px;color:var(--muted)">${escHtml(capShort(item.capability))}</span>` : "",
+        item.capability ? escHtml(capShort(item.capability)) : "",
         aiBadge(item.aiTier),
-        (item.assignedTo && item.assignedTo.length) ? `<span style="font-size:12px;color:var(--ink2)">${en ? "Assigned:" : "指派："}${item.assignedTo.map(u => ghUserLink(u, true)).join(", ")}</span>` : "",
-        item.sourcePlatform ? `<span style="font-size:12px;color:var(--muted)">${escHtml(item.sourcePlatform)}</span>` : "",
+        (item.assignedTo && item.assignedTo.length) ? `${en ? "Assigned" : "指派"} ${item.assignedTo.map(u => ghUserLink(u, true)).join(", ")}` : "",
+        item.author ? `by ${ghUserLink(item.author, true)}` : "",
         item.watchNote ? `<span class="tag tg-oc">${escHtml(item.watchNote)}</span>` : "",
       ].filter(Boolean).join(" · ");
 
       stageMainHtml = `
-        <div class="st-header">
-          <div style="flex:1;min-width:260px">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${badges}</div>
-            <div style="font-size:16.5px;font-weight:700;line-height:1.35;color:var(--ink)">
-              ${escHtml(item.title)}
-              ${item.author ? `<span style="font-weight:500;font-size:13px;color:var(--muted);margin-left:8px">by ${ghUserLink(item.author)}</span>` : ""}
-            </div>
-            ${item.taskId && item.title !== item.taskId ? `<div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px">${escHtml(item.taskId)}</div>` : ""}
-          </div>
-          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(-1)">← ${en ? "Prev" : "上一题"}</button>
-            <span style="font-family:var(--mono);font-size:12.5px;font-weight:600;min-width:48px;text-align:center;color:var(--ink2)">${curIdx >= 0 ? `${curIdx + 1}/${list.length}` : `—/${list.length}`}</span>
-            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(1)">${en ? "Next" : "下一题"} →</button>
-            ${item.url ? `<a class="btn" target="_blank" rel="noopener" href="${escHtml(item.url)}">GitHub ↗</a>` : ""}
-            <button type="button" class="btn btn-dark" onclick="window.VLECollab.toggleFullscreen()">${STAGE.fullscreen ? (en ? "Exit Fullscreen" : "退出全屏") : (en ? "Fullscreen" : "全屏")}</button>
-          </div>
+        <div class="st-title-block">
+          <div class="st-meta-line">${metaParts}</div>
+          <h2 class="st-h2">${escHtml(item.title)}</h2>
         </div>
 
         <div class="st-grid">
           <div class="st-left">
             ${mediaHtml}
-            <div id="stDocPaneRoot" class="st-card" style="margin-top:12px">
-              ${renderStageDocPaneHtml(item, det, ld)}
-            </div>
+            <div id="stDocPaneRoot">${renderStageDocPaneHtml(item, det, ld)}</div>
           </div>
 
           <div class="st-right">
-            <div id="stCommentsRoot">${renderStageCommentsHtml(item)}</div>
-
-            <div class="st-card">
-              <div class="st-card-hd">
-                <span>${en ? "AI Pre-Screen Opinion" : "AI 预筛意见"}</span>
-                ${aiBadge(item.aiTier)}
-              </div>
-              ${aiBodyHtml}
+            <div class="utabs">
+              <button type="button" class="utab ${STAGE.rightTab === "notes" ? "active" : ""}" onclick="window.VLECollab.setRightTab('notes')">${en ? "Internal Notes" : "内部批注"} (<span id="stNotesTabCnt">${noteCnt}</span>)</button>
+              <button type="button" class="utab ${STAGE.rightTab === "ai" ? "active" : ""}${aiC ? "" : " dim"}" onclick="window.VLECollab.setRightTab('ai')">${en ? "AI Opinion" : "AI 预筛意见"}</button>
+              <button type="button" class="utab ${STAGE.rightTab === "reviews" ? "active" : ""}" onclick="window.VLECollab.setRightTab('reviews')">${item.kind === "v01_task" ? (en ? "v0.1 Audit" : "v0.1 风险") : `${en ? "Reviews" : "审稿意见"} (${revTotCnt})`}</button>
             </div>
-
-            <div class="st-card">
-              <div class="st-card-hd">
-                <span>${item.kind === "v01_task" ? (en ? "v0.1 Audit Risk & Issues" : "v0.1 体检风险与质疑") : (en ? `Human Reviews (${hRevs.length}) & Discussion (${hCmts.length})` : `审稿意见 (${hRevs.length}) 与讨论 (${hCmts.length})`)}</span>
-              </div>
-              ${revHtml}
-            </div>
+            <div class="st-right-pane" id="stRightPaneRoot">${rightPaneBody}</div>
+            <div id="stComposerRoot">${renderStageComposerHtml(item)}</div>
           </div>
         </div>`;
     }
 
     const wrapCls = STAGE.fullscreen ? "st-shell st-fullscreen" : "st-shell";
     root.innerHTML = `
-      ${STAGE.fullscreen ? `<div class="drw-backdrop" onclick="window.VLECollab.toggleFullscreen()"></div>` : ""}
       <div class="${wrapCls}">
-        <div class="st-topbar">
-          <div class="toolbar" style="margin-bottom:0;flex:1">
-            ${playlistChips.map(([k, lbl]) => `
-              <button type="button" class="fchip ${STAGE.playlist === k ? "active" : ""}" onclick="window.VLECollab.setPlaylist('${k}')">${lbl}</button>
-            `).join("")}
-            <select onchange="window.VLECollab.setStageReviewer(this.value)" style="font-size:12px">
+        <div class="st-bar">
+          <div class="st-bar-left">
+            <select onchange="window.VLECollab.setPlaylist(this.value, false)" aria-label="Playlist">
+              ${playlistChips.map(([k, lbl]) => `<option value="${k}" ${STAGE.playlist === k ? "selected" : ""}>${lbl}</option>`).join("")}
+            </select>
+            <select onchange="window.VLECollab.setStageReviewer(this.value)" aria-label="Assignee">
               <option value="">${en ? "All Assignees" : "全部指派人"}</option>
               ${allRevOptions.map(u => {
                 const c = revCounts[u.toLowerCase()] || 0;
@@ -1476,15 +1451,21 @@
               }).join("")}
               <option value="__unassigned__" ${STAGE.reviewer === "__unassigned__" ? "selected" : ""}>${en ? `Unassigned (${unassignedCnt})` : `未指派 (${unassignedCnt})`}</option>
             </select>
-            <select onchange="window.VLECollab.setStageDomain(this.value)" style="font-size:12px">
+            <select onchange="window.VLECollab.setStageDomain(this.value)" aria-label="Domain">
               <option value="">${en ? "All 12 Domains" : "全部 12 学科"}</option>
               ${DOMAINS.map(d => `<option value="${d.key}" ${STAGE.domain === d.key ? "selected" : ""}>${d.code} ${en ? d.en : d.zh}</option>`).join("")}
             </select>
-            <select onchange="window.VLECollab.openTarget(this.value, true)" style="max-width:260px;font-size:12px">
-              ${list.map((x, idx) => `<option value="${escHtml(x.key)}" ${x.key === STAGE.activeKey ? "selected" : ""}>${idx + 1}. [${x.key}] ${escHtml((x.taskId || x.title).slice(0, 46))}</option>`).join("")}
+            <select onchange="window.VLECollab.openTarget(this.value, true)" style="max-width:260px" aria-label="Jump to item">
+              ${list.map((x, idx) => `<option value="${escHtml(x.key)}" ${x.key === STAGE.activeKey ? "selected" : ""}>${idx + 1}. [${x.key}] ${escHtml((x.taskId || x.title).slice(0, 44))}</option>`).join("")}
             </select>
           </div>
-          <span style="font-size:12px;color:var(--muted);white-space:nowrap">${en ? "Keys: ← / → switch · Esc exit" : "快捷键：← / → 切题 · 点击下方任意行直达播放"}</span>
+          <div class="st-bar-right">
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(-1)">← ${en ? "Prev" : "上一题"}</button>
+            <span style="font-family:var(--mono);font-size:12.5px;color:var(--ink2);min-width:44px;text-align:center">${curIdx >= 0 ? `${curIdx + 1}/${list.length}` : `—/${list.length}`}</span>
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(1)">${en ? "Next" : "下一题"} →</button>
+            ${item && item.url ? `<a class="btn" target="_blank" rel="noopener" href="${escHtml(item.url)}">GitHub ↗</a>` : ""}
+            <button type="button" class="btn" onclick="window.VLECollab.toggleFullscreen()">${STAGE.fullscreen ? (en ? "Exit" : "退出全屏") : (en ? "Fullscreen" : "全屏")}</button>
+          </div>
         </div>
         ${stageMainHtml}
       </div>`;
@@ -2218,7 +2199,7 @@
     updateFeedHeaderBtn();
     const hasStage = Boolean(document.getElementById("stageRoot"));
     if (hasStage) {
-      if (document.getElementById("stCommentsRoot") && STAGE.activeKey) {
+      if ((document.getElementById("stComposerRoot") || document.getElementById("stNotesPane")) && STAGE.activeKey) {
         renderStageCommentsOnly();
       } else {
         renderStage();
@@ -2346,6 +2327,51 @@
     setStageDocTab: tab => {
       STAGE.docTab = tab;
       renderStageDocPaneOnly();
+    },
+    setRightTab: tab => {
+      STAGE.rightTab = tab;
+      const item = findItemByKey(STAGE.activeKey);
+      const pane = document.getElementById("stRightPaneRoot");
+      if (!item || !pane) { renderStage(); return; }
+      const det = getDetailRecord(item);
+      const en = isEn();
+      document.querySelectorAll(".st-right .utab").forEach((btn, idx) => {
+        const k = ["notes", "ai", "reviews"][idx];
+        btn.classList.toggle("active", k === tab);
+      });
+      if (tab === "notes") {
+        pane.innerHTML = `<div id="stNotesPane">${renderStageCommentsHtml(item)}</div>`;
+      } else if (tab === "ai") {
+        const aiC = det.aiComment;
+        pane.innerHTML = aiC && aiC.body
+          ? `<div class="st-md">${renderSimpleMd(aiC.body)}</div><div style="margin-top:8px;font-size:11.5px;color:var(--muted)">${fmtTimeShort(aiC.updatedAt)}</div>`
+          : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`;
+      } else {
+        if (item.kind === "v01_task") {
+          const rl = item.riskTier && RISK_LABELS[item.riskTier];
+          const issLinks = (item.linkedIssues || []).map(n => {
+            const cl = String(n).replace("#", "");
+            return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues/${cl}">Issue #${cl} ↗</a>`;
+          }).join(" ");
+          const fixLinks = (item.openFixPrs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix PR #${n} ↗</a>`).join(" ");
+          pane.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+            <div>${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Baseline Clean" : "基线未触红线"}</span>`}</div>
+            ${item.riskNote ? `<div style="color:var(--ink)">${escHtml(item.riskNote)}</div>` : ""}
+            ${(issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${issLinks} ${fixLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无关联社区质疑 Issue 或待审 Fix PR", "No linked issues or fix PRs.")}</div>`}
+          </div>`;
+        } else {
+          const hRevs = det.reviews || [];
+          const hCmts = det.comments || [];
+          const revBlocks = hRevs.map(r => {
+            const stCls = r.state === "APPROVED" ? "tg-em" : (r.state === "CHANGES_REQUESTED" ? "tg-vm" : "tg-gr");
+            const stLbl = r.state === "APPROVED" ? "Approve" : (r.state === "CHANGES_REQUESTED" ? "Changes" : "Comment");
+            return `<div class="st-cmt-item"><div class="st-cmt-hd"><span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-gr">${escHtml(r.tier)}</span>` : ""}</span><span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(r.submittedAt)}</span></div>${r.body ? `<div class="st-md" style="font-size:13px">${renderSimpleMd(r.body)}</div>` : ""}</div>`;
+          });
+          const cmtBlocks = hCmts.map(c => `<div class="st-cmt-item"><div class="st-cmt-hd"><span>${ghUserLink(c.author, true)} <span style="color:var(--muted)">${t("PR 留言", "Comment")}</span></span><span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(c.createdAt)}</span></div><div class="st-md" style="font-size:13px">${renderSimpleMd(c.body)}</div></div>`);
+          const allBlocks = [...revBlocks, ...cmtBlocks];
+          pane.innerHTML = allBlocks.length ? allBlocks.join("") : `<div class="st-empty">${t("暂无审稿意见或 PR 讨论", "No reviews or PR comments yet.")}</div>`;
+        }
+      }
     },
     previewFile: async path => {
       if (!STAGE.loadedData) return;
