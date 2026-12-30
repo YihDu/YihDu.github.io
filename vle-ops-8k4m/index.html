@@ -933,10 +933,10 @@ function applyLangChrome() {
 
   document.getElementById("guideNew").innerHTML = en ? `
     <div><div class="gs-k">Who Reviews (12-Domain Pairs)</div><div class="gs-v">All 12 domains are scoped in <code>.github/reviewers.toml</code>: 2-reviewer domains balance 1st review by live pending load and auto-assign the other for 2nd review (<code>D02 med</code>: ${ghUserLink("WangRongsheng")} for 1st review, ${ghUserLink("YihDu")} / ${ghUserLink("bijiaxihh")} / ${ghUserLink("rosierao")} balanced for 2nd review). Existing in-flight discussions stay with their original reviewer until resolved.</div></div>
-    <div><div class="gs-k">Priority &amp; 2/2 Split</div><div class="gs-v"><b>Priority:</b> Finish your in-flight discussions first, then domain queue (≥2d wait → 1/2 Approved → oldest). <b>2/2 Split:</b> unanimous <b>[Strong Accept]</b> / <b>[Accept]</b> → <code>ready-to-merge</code> assigned to ${ghUserLink("YihDu")} (admins merge or tag <code>v0.2-candidate</code>); any <b>[Borderline]</b> → open <code>v0.2-candidate</code> pool; defects → <b>Request changes</b> / <b>[Reject]</b>.</div></div>
+    <div><div class="gs-k">Priority &amp; 2/2 Split</div><div class="gs-v"><b>Priority:</b> Finish PRs you already engaged in first, then 1/2 awaiting 2nd review, then 0/2 with discussion, then fresh domain PRs by wait time. <b>2/2 Split:</b> unanimous <b>[Strong Accept]</b> / <b>[Accept]</b> → <code>ready-to-merge</code> assigned to ${ghUserLink("YihDu")} (admins merge or tag <code>v0.2-candidate</code>); any <b>[Borderline]</b> → open <code>v0.2-candidate</code> pool; defects → <b>Request changes</b> / <b>[Reject]</b>.</div></div>
     <div><div class="gs-k">AI Anti-Slop Pre-Screen &amp; Rubric</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">4-Criteria Rubric (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/SKILL.md">Review Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5-Dim Pre-Screen</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/reviewers.toml">reviewers.toml</a></div></div>` : `
     <div><div class="gs-k">谁来审（12 学科分域）</div><div class="gs-v">按 <code>.github/reviewers.toml</code> 12 学科严格域内闭环：双人域按当前在手待审数均衡分担一审，获 1/2 Approve 后自动补派域内另一位二审（<code>D02 med</code> 由 ${ghUserLink("WangRongsheng")} 负责一审，二审由 ${ghUserLink("YihDu")} / ${ghUserLink("bijiaxihh")} / ${ghUserLink("rosierao")} 均分）。已介入讨论的旧题继续由原审稿人走完，再切本域新题。</div></div>
-    <div><div class="gs-k">审题顺序与 2/2 双轨分流</div><div class="gs-v"><b>优先顺序：</b>先清自己已介入的讨论/二审，再清本域新题（待审 ≥ 2 天 → 1/2 待二审 → 排队最久）。<b>2/2 分流：</b>全票 <b>[Strong Accept]</b> / <b>[Accept]</b> → 进 <code>ready-to-merge</code> 通知 ${ghUserLink("YihDu")}（管理员统一合入或改打 <code>v0.2-candidate</code>）；任一标 <b>[Borderline]</b> → 自动进 <code>v0.2-candidate</code> 池；硬伤点 Request changes / <b>[Reject]</b>。</div></div>
+    <div><div class="gs-k">审题顺序与 2/2 双轨分流</div><div class="gs-v"><b>优先顺序：</b>先清自己已介入的讨论/返修，再清 1/2 待二审，接着清已有讨论的 0/2，最后按等待时长清本域新题。<b>2/2 分流：</b>全票 <b>[Strong Accept]</b> / <b>[Accept]</b> → 进 <code>ready-to-merge</code> 通知 ${ghUserLink("YihDu")}（管理员统一合入或改打 <code>v0.2-candidate</code>）；任一标 <b>[Borderline]</b> → 自动进 <code>v0.2-candidate</code> 池；硬伤点 Request changes / <b>[Reject]</b>。</div></div>
     <div><div class="gs-k">AI 防 Slop 预筛系统 &amp; 审题规范</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/reviewers.toml">12学科分派表</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5 维防 Slop 规则</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/SKILL.md">审题 Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">4 维度标准</a></div></div>`;
 
   document.getElementById("guideDesign").innerHTML = en ? `
@@ -1104,11 +1104,20 @@ function renderAll() {
       }
     }
     if ((c==="fix" || c==="new") && !pr.draft) {
+      const inPool = L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2;
+      const actionableNew = c==="new" && !L.includes("waiting-on-author") && !inPool;
+      const loadKeyByLow = {};
+      Object.keys(load).forEach(k => { loadKeyByLow[k.toLowerCase()] = k; });
       const reqLow = new Set(m.req.map(u => u.toLowerCase()));
-      m.req.forEach(u => { if (load[u]) { if (c==="fix") load[u].fix++; else load[u].nw++; } });
+      m.req.forEach(u => {
+        const lk = loadKeyByLow[u.toLowerCase()];
+        if (!lk) return;
+        if (c==="fix") load[lk].fix++;
+        else if (actionableNew) load[lk].nw++;
+      });
       // Deduplicate: if currently re-requested for this PR, count in Pending only (never double-count in Done + Pending)
-      m.openApprAny.forEach(u => { if (load[u] && !reqLow.has(u.toLowerCase())) load[u].appr++; });
-      m.openChgAny.forEach(u => { if (load[u] && !reqLow.has(u.toLowerCase())) load[u].chg++; });
+      m.openApprAny.forEach(u => { const lk = loadKeyByLow[u.toLowerCase()]; if (lk && !reqLow.has(u.toLowerCase())) load[lk].appr++; });
+      m.openChgAny.forEach(u => { const lk = loadKeyByLow[u.toLowerCase()]; if (lk && !reqLow.has(u.toLowerCase())) load[lk].chg++; });
     }
   });
   issues.forEach(iss => {
@@ -1560,13 +1569,13 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, 
     box.style.borderLeftColor = "var(--co)";
     box.innerHTML = en ? `
       <div><div class="pb-text"><b>Hi ${ghUserLink(CURRENT_USER)}</b>${domTxt} · To Review <b style="color:var(--oc)">${pendTot}</b> (New <b>${l.nw}</b>${l.fix ? ` · Fixes <b>${l.fix}</b>` : ""}${issTxt})</div>
-      <div class="pb-sub"><b>Priority:</b> Finish your in-flight discussions first, then your domain queue (auto-sorted below by ≥ 2d wait → 1/2 Approved → oldest). Click Approve or Request changes.</div></div>
+      <div class="pb-sub"><b>Priority:</b> Finish PRs you already engaged in first, then 1/2 awaiting 2nd review, then 0/2 with discussion, then fresh domain PRs (auto-sorted below). Click Approve or Request changes.</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}+sort%3Aupdated-asc">My GitHub Review Queue ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">Task Design Rubric</a>
       </div>` : `
       <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b>${domTxt} · 当前待审 <b style="color:var(--oc)">${pendTot}</b>（新题 <b>${l.nw}</b>${l.fix ? ` · 修 Bug <b>${l.fix}</b>` : ""}${issTxt}）</div>
-      <div class="pb-sub"><b>审题顺序：</b>优先把手里已介入的讨论/二审走完，再清本域新题（下表已按待审 ≥ 2 天 → 1/2 待二审 → 排队最久排好）。只需点 Approve / Request changes。</div></div>
+      <div class="pb-sub"><b>审题顺序：</b>先清自己已介入的讨论/返修，再清 1/2 待二审，接着清已有讨论的 0/2，最后按等待时长清本域新题（下表已自动排好）。只需点 Approve / Request changes。</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}+sort%3Aupdated-asc">去 GitHub 审我的题 ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">看新题标准</a>
@@ -1578,18 +1587,14 @@ function renderRevCards(elId, load, kind) {
   const en = isEn();
   const list = kind === "fix" ? ["bijiaxihh"] : REVIEWERS;
   document.getElementById(elId).innerHTML = list.map(u => {
-    const l = load[u] || { fix:0, nw:0, fixIss:0 };
-    const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
     const status = kind === "fix" ? `<span class="tag tg-em">${t("Fix 专责 (1票即过)","Fix Owner (1 Appr)")}</span>` : "";
     const domInfo = REVIEWER_DOMAINS[u];
     const domSub = kind === "fix"
-      ? (en ? "Pending legacy fixes" : "待审老题修复")
+      ? (en ? "Legacy task-fix owner" : "老题修复专责")
       : (domInfo ? (en ? domInfo.en : domInfo.zh) : (en ? "Domain reviewer" : "学科审题"));
     return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${en ? `Filter queue to @${u}` : `点击只看 @${u} 要审的题`}">
       <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
-      <div class="rc-n">${n}${kind === "fix" && l.fixIss ? ` <span style="font-size:13px;color:var(--muted)">+ ${l.fixIss} Iss</span>` : ""}</div>
-      <div class="rc-s">${en ? (kind==="fix" ? "To review" : "To review") : "当前待审"}</div>
       <div class="rc-meta">${escHtml(domSub)}</div>
     </div>`;
   }).join("");
