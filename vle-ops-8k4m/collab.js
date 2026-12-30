@@ -68,9 +68,11 @@
   const EXTRA_FILES_CACHE = new Map(); // targetKey -> [paths]
 
   // Big-Stage Theater Player state ("一页大的那种播放")
+  const INIT_REVIEWER = (new URLSearchParams(window.location.search).get("reviewer") || "").replace(/^@+/, "").trim();
   const STAGE = {
-    playlist: "v02",       // "v02" | "in_review" | "all_new" | "v01_risk" | "v01_all" | "fix" | "design" | "commented"
+    playlist: INIT_REVIEWER ? "assigned" : "v02", // "assigned" | "v02" | "in_review" | "all_new" | "v01_risk" | "v01_all" | "fix" | "design" | "commented"
     domain: "",
+    reviewer: INIT_REVIEWER,
     activeKey: "",
     fullscreen: false,
     assetIdx: 0,
@@ -78,13 +80,14 @@
     customFilePath: "",
     aiExpanded: false,
     loadingSeq: 0,
-    loadedData: null,      // { key, repo, ref, files, media, docs: { instruction, gt, solve, eval, toml, provenance, custom } }
+    loadedData: null,
   };
 
   // Section filter state
   const VF = {
     domSelected: "",
     domStage: "all",
+    domReviewer: INIT_REVIEWER,
     domCap: "",
     domMod: "",
     domAi: "",
@@ -690,6 +693,8 @@
         aiTier: p.aiTier || "",
         isBorderline: L.includes("v0.2-borderline"),
         approvals: m.cnt,
+        pendingReviewers: m.req,
+        assignedTo: [...new Set([...m.req, ...((p.assignees || []).map(a => a && a.login).filter(Boolean))])],
         reviewers: [...m.appr, ...m.req],
         labels: L,
         raw: p,
@@ -800,10 +805,48 @@
     return null;
   }
 
+  const TEAM_ROSTER = [
+    "bijiaxihh", "joeyyhu", "Qiming-Zhu", "hongxing-pan", "lijm48", "rosierao",
+    "WangRongsheng", "satsuki2486441738", "haideraltahan", "hxwxss", "tongxuluo", "YihDu",
+  ];
+
+  function matchesReviewer(item, revFilter) {
+    if (!revFilter) return true;
+    const assigned = (item.assignedTo || []).map(u => String(u).toLowerCase());
+    if (revFilter === "__unassigned__") return assigned.length === 0;
+    return assigned.includes(revFilter.toLowerCase());
+  }
+
+  function getOpenAssignedUniverse() {
+    const all = buildUnifiedItems();
+    const openPrs = all.filter(x => x.kind === "open_pr" && !x.raw.draft);
+    const openIssues = (STATE.issues || []).map(iss => ({
+      key: `ISS#${iss.number}`,
+      kind: "issue",
+      prClass: lbls(iss).includes("design-todo") ? "design" : "fix",
+      pool: lbls(iss).includes("design-todo") ? "design" : "fix",
+      title: iss.title,
+      author: iss.author || "",
+      url: ghItemUrl(iss, "Issue"),
+      assignedTo: (iss.assignees || []).map(a => a && a.login).filter(Boolean),
+      labels: lbls(iss),
+      raw: iss,
+    }));
+    return [...openPrs, ...openIssues];
+  }
+
   function getPlaylistItems() {
     const all = buildUnifiedItems();
     let list = [];
-    if (STAGE.playlist === "v02") {
+    if (STAGE.playlist === "assigned") {
+      list = getOpenAssignedUniverse();
+      list.sort((a, b) => {
+        if (a.kind === "open_pr" && b.kind === "open_pr") return comparePrPriority(a.raw, b.raw);
+        if (a.kind === "open_pr") return -1;
+        if (b.kind === "open_pr") return 1;
+        return (b.raw.number || 0) - (a.raw.number || 0);
+      });
+    } else if (STAGE.playlist === "v02") {
       list = all.filter(x => x.pool === "v02_strong" || x.pool === "v02_bl");
     } else if (STAGE.playlist === "in_review") {
       list = all.filter(x => x.pool === "open_1_2" || x.pool === "open_0_2");
@@ -827,6 +870,7 @@
           title: iss.title,
           author: iss.author || "",
           url: ghItemUrl(iss, "Issue"),
+          assignedTo: (iss.assignees || []).map(a => a && a.login).filter(Boolean),
           labels: lbls(iss),
           raw: iss,
         });
@@ -839,6 +883,9 @@
 
     if (STAGE.domain) {
       list = list.filter(x => x.domainKey === STAGE.domain);
+    }
+    if (STAGE.reviewer) {
+      list = list.filter(x => matchesReviewer(x, STAGE.reviewer));
     }
     return list;
   }
@@ -1191,9 +1238,26 @@
     const safeAssetIdx = media.length ? Math.min(STAGE.assetIdx, media.length - 1) : 0;
     const activeAsset = media[safeAssetIdx] || null;
 
+    // Count assigned items per team member across all open PRs & Issues
+    const assignedUni = getOpenAssignedUniverse();
+    const revCounts = {};
+    let unassignedCnt = 0;
+    assignedUni.forEach(x => {
+      const arr = x.assignedTo || [];
+      if (!arr.length) unassignedCnt++;
+      arr.forEach(u => {
+        const k = String(u).toLowerCase();
+        revCounts[k] = (revCounts[k] || 0) + 1;
+      });
+    });
+    const extraRevs = [...new Set(assignedUni.flatMap(x => x.assignedTo || []))]
+      .filter(u => !TEAM_ROSTER.some(t => t.toLowerCase() === u.toLowerCase()));
+    const allRevOptions = [...TEAM_ROSTER, ...extraRevs];
+
     // Playlist chips counts
     const allU = buildUnifiedItems();
     const plCounts = {
+      assigned: STAGE.reviewer ? assignedUni.filter(x => matchesReviewer(x, STAGE.reviewer)).length : assignedUni.length,
       v02: allU.filter(x => x.pool === "v02_strong" || x.pool === "v02_bl").length,
       in_review: allU.filter(x => x.pool === "open_1_2" || x.pool === "open_0_2").length,
       all_new: allU.filter(x => x.prClass === "new" && x.kind === "open_pr" && !x.raw.draft).length,
@@ -1204,6 +1268,7 @@
     };
 
     const playlistChips = [
+      ["assigned",  STAGE.reviewer && STAGE.reviewer !== "__unassigned__" ? `@${STAGE.reviewer} (${plCounts.assigned})` : (en ? `By Assignee (${plCounts.assigned})` : `全部待办 (${plCounts.assigned})`)],
       ["v02",       en ? `v0.2 Pool (${plCounts.v02})` : `v0.2 候选池 (${plCounts.v02})`],
       ["in_review", en ? `In Review (${plCounts.in_review})` : `在审新题 (${plCounts.in_review})`],
       ["all_new",   en ? `All New PRs (${plCounts.all_new})` : `全部新题 (${plCounts.all_new})`],
@@ -1340,6 +1405,7 @@
         item.modality ? modBadge(item.modality) : "",
         item.capability ? `<span style="font-size:12px;color:var(--muted)">${escHtml(capShort(item.capability))}</span>` : "",
         aiBadge(item.aiTier),
+        (item.assignedTo && item.assignedTo.length) ? `<span style="font-size:12px;color:var(--ink2)">${en ? "Assigned:" : "指派："}${item.assignedTo.map(u => ghUserLink(u, true)).join(", ")}</span>` : "",
         item.sourcePlatform ? `<span style="font-size:12px;color:var(--muted)">${escHtml(item.sourcePlatform)}</span>` : "",
         item.watchNote ? `<span class="tag tg-oc">${escHtml(item.watchNote)}</span>` : "",
       ].filter(Boolean).join(" · ");
@@ -1401,6 +1467,15 @@
             ${playlistChips.map(([k, lbl]) => `
               <button type="button" class="fchip ${STAGE.playlist === k ? "active" : ""}" onclick="window.VLECollab.setPlaylist('${k}')">${lbl}</button>
             `).join("")}
+            <select onchange="window.VLECollab.setStageReviewer(this.value)" style="font-size:12px">
+              <option value="">${en ? "All Assignees" : "全部指派人"}</option>
+              ${allRevOptions.map(u => {
+                const c = revCounts[u.toLowerCase()] || 0;
+                const sel = STAGE.reviewer.toLowerCase() === u.toLowerCase() ? "selected" : "";
+                return `<option value="${escHtml(u)}" ${sel}>@${escHtml(u)} (${c})</option>`;
+              }).join("")}
+              <option value="__unassigned__" ${STAGE.reviewer === "__unassigned__" ? "selected" : ""}>${en ? `Unassigned (${unassignedCnt})` : `未指派 (${unassignedCnt})`}</option>
+            </select>
             <select onchange="window.VLECollab.setStageDomain(this.value)" style="font-size:12px">
               <option value="">${en ? "All 12 Domains" : "全部 12 学科"}</option>
               ${DOMAINS.map(d => `<option value="${d.key}" ${STAGE.domain === d.key ? "selected" : ""}>${d.code} ${en ? d.en : d.zh}</option>`).join("")}
@@ -1551,6 +1626,7 @@
     const filtered = allItems.filter(it => {
       if (it.pool === "draft") return false;
       if (VF.domSelected && it.domainKey !== VF.domSelected) return false;
+      if (VF.domReviewer && !matchesReviewer(it, VF.domReviewer)) return false;
       if (VF.domStage === "v01" && it.pool !== "v01") return false;
       if (VF.domStage === "v02" && it.pool !== "v02_strong" && it.pool !== "v02_bl") return false;
       if (VF.domStage === "rev_1_2" && it.pool !== "open_1_2") return false;
@@ -1768,6 +1844,11 @@
             ["author", en ? "Wait Author" : "待作者改"],
             ["v01", "v0.1 (122)"],
           ].map(([k, lbl]) => `<button class="fchip ${VF.domStage === k ? "active" : ""}" onclick="window.VLECollab.setVF('domStage','${k}')">${lbl}</button>`).join("")}
+          <select onchange="window.VLECollab.setVF('domReviewer',this.value)">
+            <option value="">${en ? "All Assignees" : "全部指派人"}</option>
+            ${TEAM_ROSTER.map(u => `<option value="${escHtml(u)}" ${VF.domReviewer.toLowerCase() === u.toLowerCase() ? "selected" : ""}>@${escHtml(u)}</option>`).join("")}
+            <option value="__unassigned__" ${VF.domReviewer === "__unassigned__" ? "selected" : ""}>${en ? "Unassigned" : "未指派"}</option>
+          </select>
           <select onchange="window.VLECollab.setVF('domCap',this.value)">
             <option value="">${en ? "All Capabilities" : "全部能力维度"}</option>
             <option value="I." ${VF.domCap === "I." ? "selected" : ""}>I. Micro-Perception</option>
@@ -1824,6 +1905,7 @@
                   </td>
                   <td>
                     ${it.author ? ghUserLink(it.author) : "—"}
+                    ${(it.assignedTo && it.assignedTo.length) ? `<div style="font-size:11.5px;color:var(--ink2)">${en ? "Rev:" : "指派:"} ${it.assignedTo.map(u => ghUserLink(u, true)).join(", ")}</div>` : ""}
                     ${it.sourcePlatform ? `<div style="font-size:11.5px;color:var(--muted)">${escHtml(it.sourcePlatform)}</div>` : ""}
                   </td>
                   <td>${collabCellHtml(it.key, it.title, it.url, subInfo)}</td>
@@ -2191,6 +2273,7 @@
     stepStage,
     setPlaylist: (pl, scrollTo) => {
       STAGE.playlist = pl;
+      if (["v02", "v01_risk", "v01_all", "commented"].includes(pl)) STAGE.reviewer = "";
       const list = getPlaylistItems();
       STAGE.activeKey = list.length ? list[0].key : "";
       STAGE.assetIdx = 0;
@@ -2213,6 +2296,28 @@
       }
       renderStage();
       if (STAGE.activeKey) loadStageContent(false);
+    },
+    setStageReviewer: rev => {
+      STAGE.reviewer = rev;
+      VF.domReviewer = rev;
+      // Switch to "assigned" playlist if current playlist has no items for this reviewer (e.g. v0.2/v0.1)
+      let list = getPlaylistItems();
+      if (rev && !list.length) {
+        STAGE.playlist = "assigned";
+        list = getPlaylistItems();
+      }
+      STAGE.activeKey = list.length ? list[0].key : "";
+      STAGE.assetIdx = 0;
+      STAGE.loadedData = null;
+      try {
+        const u = new URL(window.location.href);
+        if (rev) u.searchParams.set("reviewer", rev);
+        else u.searchParams.delete("reviewer");
+        window.history.replaceState({}, "", u.toString());
+      } catch (_) {}
+      renderStage();
+      renderDomainsView();
+      if (STAGE.activeKey) loadStageContent(true);
     },
     playDomain: dk => {
       STAGE.domain = dk;

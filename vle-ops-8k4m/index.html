@@ -1952,9 +1952,11 @@ function renderAudit() {
 function selectUser(u) {
   CURRENT_USER = u;
   localStorage.setItem("vle_whoami", CURRENT_USER);
-  REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
+  REV_FILTER = (REVIEWERS.includes(CURRENT_USER) || CURRENT_USER === "bijiaxihh") ? CURRENT_USER : "";
+  const nr = document.getElementById("navReview");
+  if (nr) nr.href = (CURRENT_USER && CURRENT_USER !== "all") ? `./review.html?reviewer=${encodeURIComponent(CURRENT_USER)}` : "./review.html";
   if (CURRENT_USER === "YihDu") openOps("ready");
-  else if (CURRENT_USER === "bijiaxihh") openQueue("design");
+  else if (CURRENT_USER === "bijiaxihh") openQueue("fix");
   else if (NEW_ONLY_REVIEWERS.has(CURRENT_USER)) openQueue("new");
   renderAll();
 }
@@ -2109,6 +2111,10 @@ async function liveSync() {
 
 document.getElementById("refreshBtn").addEventListener("click", liveSync);
 applyLangChrome();
+if (CURRENT_USER && CURRENT_USER !== "all") {
+  const nr = document.getElementById("navReview");
+  if (nr) nr.href = `./review.html?reviewer=${encodeURIComponent(CURRENT_USER)}`;
+}
 switchView(CURRENT_VIEW);
 if (CURRENT_USER === "YihDu") {
   document.querySelectorAll("#tabBar .tab").forEach(b => b.classList.toggle("active", b.dataset.tab === "ops"));
@@ -2120,7 +2126,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230d"></script>
+<script src="./collab.js?v=20261230e"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>
