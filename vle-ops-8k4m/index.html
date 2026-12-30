@@ -303,18 +303,94 @@
   .hb-pill.hi { background: var(--em-bg); border-color: var(--em); color: var(--em); }
   .hb-pill.warn { background: var(--vm-bg); border-color: var(--vm); color: var(--vm); }
 
-  /* Top Page Navigation & Stats View (clean, readable, zero tiny text) */
+  /* Sticky Single-Page Quick-Jump Bar */
   .page-nav {
-    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-    margin-bottom: 16px;
+    position: sticky; top: 0; z-index: 40;
+    display: flex; gap: 7px; align-items: center; flex-wrap: wrap;
+    padding: 9px 12px; margin: 0 -12px 16px;
+    background: rgba(246, 244, 239, 0.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px;
   }
   .pnav-btn {
-    padding: 8px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
-    border: 1.5px solid var(--line-strong); background: var(--card); color: var(--ink2);
-    cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: all 0.14s;
+    padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    border: 1px solid var(--line-strong); background: var(--card); color: var(--ink2);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.14s;
   }
-  .pnav-btn:hover { border-color: var(--ink); color: var(--ink); }
+  .pnav-btn:hover { border-color: var(--ink); color: var(--ink); background: #fff; }
   .pnav-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .anchor-sec { scroll-margin-top: 66px; }
+
+  /* Full-Width Big-Stage Cinema Player ("一页大的那种播放") */
+  .st-shell {
+    background: var(--card); border: 2px solid var(--ink); border-radius: 14px;
+    padding: 16px 18px 18px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(24,23,21,0.06);
+  }
+  .st-fullscreen {
+    position: fixed; inset: 14px; z-index: 95; margin: 0; overflow-y: auto;
+    max-height: calc(100vh - 28px); box-shadow: 0 16px 48px rgba(0,0,0,0.34);
+  }
+  .st-topbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line-strong);
+  }
+  .st-header {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
+    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px dashed var(--line-strong);
+  }
+  .st-grid {
+    display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start;
+  }
+  @media (max-width: 980px) { .st-grid { grid-template-columns: 1fr; } }
+  .st-left, .st-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .st-media-wrap {
+    background: #141312; border-radius: 11px; overflow: hidden; border: 1px solid var(--ink);
+  }
+  .st-media-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 8px 12px; background: #1e1d1b; border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .st-mlink { color: #93c5fd; font-size: 12px; font-weight: 600; text-decoration: none; }
+  .st-mlink:hover { text-decoration: underline; color: #fff; }
+  .st-media-canvas {
+    display: flex; align-items: center; justify-content: center;
+    background: #0d0d0c; min-height: 280px; max-height: 520px; width: 100%;
+  }
+  .st-fullscreen .st-media-canvas { max-height: 62vh; }
+  .st-video { width: 100%; max-height: 520px; background: #000; display: block; }
+  .st-fullscreen .st-video { max-height: 62vh; }
+  .st-img { max-width: 100%; max-height: 500px; object-fit: contain; display: block; }
+  .st-assets {
+    display: flex; gap: 6px; flex-wrap: wrap; padding: 9px 12px; background: #1d1c1a;
+    border-top: 1px solid rgba(255,255,255,0.08);
+  }
+  .st-card {
+    background: var(--paper); border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px;
+  }
+  .st-card-hd {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-weight: 700; font-size: 13.5px; color: var(--ink); margin-bottom: 9px;
+  }
+  .st-doctabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .st-docbox {
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px 14px; max-height: 440px; overflow-y: auto; font-size: 13.5px; line-height: 1.55;
+  }
+  .st-file-hd {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink2);
+    margin: 8px 0 5px;
+  }
+  .st-file-hd:first-child { margin-top: 0; }
+  .st-code {
+    margin: 0 0 10px; padding: 10px 12px; border-radius: 7px; background: #f6f4ef;
+    border: 1px solid var(--line); font-family: var(--mono); font-size: 12px;
+    line-height: 1.48; overflow-x: auto; white-space: pre-wrap; word-break: break-word; color: #181715;
+  }
+  .st-md { font-size: 13px; line-height: 1.58; color: var(--ink); word-break: break-word; }
+  .st-scroll-box { max-height: 220px; overflow-y: auto; padding-right: 4px; }
+  .st-scroll-box.exp { max-height: 540px; }
+  .st-cmt-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+  .st-empty { color: var(--muted); font-size: 13px; padding: 16px 8px; text-align: center; }
   .stats-meta-bar {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px;
@@ -448,15 +524,18 @@
     </div>
   </header>
 
-  <!-- TOP PAGE NAV -->
+  <!-- STICKY SINGLE-PAGE QUICK JUMP BAR (ONE UNIFIED PAGE, SCROLL DOWN FOR EVERYTHING) -->
   <nav class="page-nav" id="pageNav">
-    <button class="pnav-btn active" data-view="ops" id="navOps" onclick="switchView('ops')">审题与运维</button>
-    <button class="pnav-btn" data-view="domains" id="navDomains" onclick="switchView('domains')"><span id="navDomainsLbl">12 学科全景</span> <span class="cnt" id="navDomCnt">12</span></button>
-    <button class="pnav-btn" data-view="v02" id="navV02" onclick="switchView('v02')"><span id="navV02Lbl">v0.2 候选总池</span> <span class="cnt" id="navV02Cnt">-</span></button>
-    <button class="pnav-btn" data-view="v01" id="navV01" onclick="switchView('v01')"><span id="navV01Lbl">v0.1 122 题体检</span> <span class="cnt" id="navV01Cnt">122</span></button>
-    <button class="pnav-btn" data-view="stats" id="navStats" onclick="switchView('stats')">数据与贡献榜</button>
+    <button class="pnav-btn active" data-sec="sec-top" id="navOps" onclick="scrollToSec('sec-top')">总览与进度</button>
+    <button class="pnav-btn" data-sec="sec-stage" id="navStage" onclick="scrollToSec('sec-stage')">🎬 大屏逐题播放台</button>
+    <button class="pnav-btn" data-sec="queuesSection" id="navQueues" onclick="scrollToSec('queuesSection')">实时审题队列</button>
+    <button class="pnav-btn" data-sec="sec-domains" id="navDomains" onclick="scrollToSec('sec-domains')"><span id="navDomainsLbl">12 学科全景</span> <span class="cnt" id="navDomCnt">12</span></button>
+    <button class="pnav-btn" data-sec="sec-v02" id="navV02" onclick="scrollToSec('sec-v02')"><span id="navV02Lbl">v0.2 候选总池</span> <span class="cnt" id="navV02Cnt">-</span></button>
+    <button class="pnav-btn" data-sec="sec-v01" id="navV01" onclick="scrollToSec('sec-v01')"><span id="navV01Lbl">v0.1 122 题体检</span> <span class="cnt" id="navV01Cnt">122</span></button>
+    <button class="pnav-btn" data-sec="sec-stats" id="navStats" onclick="scrollToSec('sec-stats')">数据与贡献榜</button>
   </nav>
 
+  <div id="sec-top" class="anchor-sec">
   <div id="view-ops">
   <!-- WHO AM I -->
   <section class="whoami">
@@ -617,7 +696,7 @@
   </section>
 
   <!-- LIVE QUEUES -->
-  <section class="section" id="queuesSection">
+  <section class="section anchor-sec" id="queuesSection">
     <div class="health-bar" id="healthBar"></div>
     <div class="tabs" id="tabBar">
       <button class="tab active" data-tab="fix"><span id="tFixLbl">队列 1 · 老题修 Bug</span> <span class="cnt" id="cFix">-</span></button>
@@ -698,7 +777,7 @@
           <option value="Drop" data-zh="v0.2 淘汰 (Drop)" data-en="Drop in v0.2">v0.2 淘汰 (Drop)</option>
         </select>
         <input id="audSearch" type="text" placeholder="搜题目名 / 风险..." oninput="renderAudit()" />
-        <button class="btn btn-dark" onclick="switchView('v01')">打开 122 题全屏体检专页 ↗</button>
+        <button class="btn btn-dark" onclick="scrollToSec('sec-v01')">向下看完整 122 题体检 ↓</button>
       </div>
       <div class="quiet-meta" id="auditMeta"></div>
       <div class="tbl-wrap"><table><thead><tr id="auditHead"><th>题目 ID</th><th>学科</th><th>风险与关联质疑</th><th>体检结论</th><th>内部表决与批注</th></tr></thead><tbody id="auditBody"></tbody></table></div>
@@ -717,18 +796,25 @@
     </div>
   </section>
   </div><!-- /#view-ops -->
+  </div><!-- /#sec-top -->
 
-  <!-- PAGE 2B: 12-DOMAIN EXPLORER -->
-  <div id="view-domains" class="hidden"></div>
+  <!-- BIG-STAGE FULL-WIDTH MEDIA, DOSSIER & INLINE TEAM COMMENTS PLAYER -->
+  <div id="sec-stage" class="anchor-sec">
+    <div id="stageRoot"></div>
+  </div>
 
-  <!-- PAGE 2C: UNIFIED v0.2 CANDIDATE POOL -->
-  <div id="view-v02" class="hidden"></div>
+  <!-- 12-DOMAIN PANORAMA & CROSS-POOL EXPLORER (VISIBLE DIRECTLY BELOW) -->
+  <div id="sec-domains" class="anchor-sec"><div id="view-domains"></div></div>
 
-  <!-- PAGE 2D: FULL v0.1 122-TASK AUDIT -->
-  <div id="view-v01" class="hidden"></div>
+  <!-- UNIFIED v0.2 CANDIDATE POOL (VISIBLE DIRECTLY BELOW) -->
+  <div id="sec-v02" class="anchor-sec"><div id="view-v02"></div></div>
 
-  <!-- PAGE 2: HISTORICAL STATS & CONTRIBUTORS (6h snapshot, zero live API calls) -->
-  <div id="view-stats" class="hidden">
+  <!-- FULL v0.1 122-TASK AUDIT (VISIBLE DIRECTLY BELOW) -->
+  <div id="sec-v01" class="anchor-sec"><div id="view-v01"></div></div>
+
+  <!-- HISTORICAL STATS & CONTRIBUTORS (VISIBLE DIRECTLY BELOW) -->
+  <div id="sec-stats" class="anchor-sec">
+  <div id="view-stats">
     <div class="stats-meta-bar">
       <span id="statsSnapText">正在加载 6 小时统计快照...</span>
       <span id="statsRuleHint" style="font-weight:600;color:var(--vm)">合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准</span>
@@ -797,6 +883,7 @@
       </div>
     </section>
   </div>
+  </div><!-- /#sec-stats -->
 
   <!-- QUIET FOOTER -->
   <footer class="footer">
@@ -853,7 +940,9 @@ function applyLangChrome() {
   document.getElementById("topSub").textContent = en ? "Select your handle for personal tasks, or browse the live workflow and queues below" : "先选你的名字看个人待办，再看下方横向流程与实时队列";
   document.getElementById("refreshBtn").textContent = en ? "↻ Refresh" : "↻ 刷新";
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
-  document.getElementById("navOps").textContent = en ? "Review & Queues" : "审题与运维";
+  document.getElementById("navOps").textContent = en ? "Overview" : "总览与进度";
+  const ns = document.getElementById("navStage"); if (ns) ns.textContent = en ? "🎬 Big Stage Player" : "🎬 大屏逐题播放台";
+  const nq = document.getElementById("navQueues"); if (nq) nq.textContent = en ? "Live Queues" : "实时审题队列";
   const nd = document.getElementById("navDomainsLbl"); if (nd) nd.textContent = en ? "12 Domains" : "12 学科全景";
   const nv2 = document.getElementById("navV02Lbl"); if (nv2) nv2.textContent = en ? "v0.2 Pool" : "v0.2 候选总池";
   const nv1 = document.getElementById("navV01Lbl"); if (nv1) nv1.textContent = en ? "v0.1 Audit" : "v0.1 122 题体检";
@@ -931,10 +1020,10 @@ function applyLangChrome() {
   document.getElementById("audSearch").placeholder = en ? "Search task ID / auditor..." : "搜题目名 / 排查人...";
   document.getElementById("opsSearch").placeholder = en ? "Search # / author / title..." : "搜编号 / 作者 / 标题...";
 
-  document.getElementById("fixHead").innerHTML = en ? "<th>#</th><th>Votes · Wait</th><th>Reviewers</th><th>Title</th>" : "<th>编号</th><th>票数 · 待审时长</th><th>审题人</th><th>内容</th>";
-  document.getElementById("newHead").innerHTML = en ? "<th>#</th><th>Status · Wait</th><th>Reviewers</th><th>Task PR</th>" : "<th>编号</th><th>状态 · 待审时长</th><th>审题人</th><th>题目</th>";
-  document.getElementById("designHead").innerHTML = en ? "<th>#</th><th>Type</th><th>Assignees</th><th>Comments</th><th>Topic</th>" : "<th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th>";
-  document.getElementById("auditHead").innerHTML = en ? "<th>Task ID</th><th>Domain</th><th>Capability</th><th>Linked Issues</th><th>Decision</th><th>Auditor</th>" : "<th>题目 ID</th><th>学科</th><th>能力维度</th><th>关联社区质疑</th><th>体检结论</th><th>排查人</th>";
+  document.getElementById("fixHead").innerHTML = en ? "<th>#</th><th>Votes · Wait</th><th>Reviewers</th><th>Title</th><th>Play &amp; Note</th>" : "<th>编号</th><th>票数 · 待审时长</th><th>审题人</th><th>内容</th><th>大屏播放与批注</th>";
+  document.getElementById("newHead").innerHTML = en ? "<th>#</th><th>Status · Wait · AI</th><th>Domain · Modality</th><th>Reviewers</th><th>Task PR</th><th>Play &amp; Note</th>" : "<th>编号</th><th>状态 · 待审 · AI</th><th>学科与模态</th><th>审题人</th><th>题目</th><th>大屏播放与批注</th>";
+  document.getElementById("designHead").innerHTML = en ? "<th>#</th><th>Type</th><th>Assignees</th><th>Comments</th><th>Topic</th><th>Play &amp; Note</th>" : "<th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th><th>大屏播放与批注</th>";
+  document.getElementById("auditHead").innerHTML = en ? "<th>Task ID</th><th>Domain</th><th>Risk &amp; Linked Issues</th><th>Status</th><th>Play &amp; Vote</th>" : "<th>题目 ID</th><th>学科</th><th>风险与关联质疑</th><th>体检结论</th><th>大屏播放与表决</th>";
 
   document.getElementById("footNote").textContent = en ? "Vision's Last Exam Ops View · Live data from GitHub" : "Vision's Last Exam 内部协作视图 · 数据实时来自 GitHub";
   document.getElementById("footSummary").textContent = en ? "Rate-limited? Advanced settings" : "遇到限流？高级设置";
@@ -1128,21 +1217,15 @@ function renderAll() {
   if (window.VLECollab) window.VLECollab.onRenderAll();
 }
 
+function scrollToSec(secId) {
+  const el = document.getElementById(secId);
+  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.querySelectorAll("#pageNav .pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.sec === secId));
+}
+
 function switchView(v) {
-  CURRENT_VIEW = VALID_VIEWS.has(v) ? v : "ops";
-  ["ops", "domains", "v02", "v01", "stats"].forEach(k => {
-    const el = document.getElementById("view-" + k);
-    if (el) el.classList.toggle("hidden", CURRENT_VIEW !== k);
-  });
-  document.querySelectorAll("#pageNav .pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === CURRENT_VIEW));
-  try {
-    const u = new URL(window.location.href);
-    if (CURRENT_VIEW !== "ops") u.searchParams.set("view", CURRENT_VIEW);
-    else u.searchParams.delete("view");
-    window.history.replaceState({}, "", u.toString());
-  } catch (_) {}
-  if (CURRENT_VIEW === "stats") renderStatsPage();
-  if (window.VLECollab) window.VLECollab.onRenderAll();
+  const map = { ops: "sec-top", stage: "sec-stage", queues: "queuesSection", domains: "sec-domains", v02: "sec-v02", v01: "sec-v01", stats: "sec-stats" };
+  if (v && map[v] && v !== "ops") scrollToSec(map[v]);
 }
 
 function setStatsFilter(f, btn) {
@@ -2082,7 +2165,7 @@ async function liveSync() {
       if (!p.headRefOid && p.head && p.head.sha) p.headRefOid = p.head.sha;
       if (!p.reviewRequests && p.requested_reviewers) p.reviewRequests = p.requested_reviewers;
       if (old) {
-        for (const k of ["reviews", "ciOk", "waitingSince", "authorWaitingSince", "taskId", "touchedTasks", "domainKey", "domainLabel", "capability", "modality", "sourcePlatform", "sourceLicense", "facePolicy", "aiTier", "reviewTiers"]) {
+        for (const k of ["reviews", "ciOk", "waitingSince", "authorWaitingSince", "taskId", "touchedTasks", "domainKey", "domainLabel", "capability", "modality", "sourcePlatform", "sourceLicense", "facePolicy", "aiTier", "reviewTiers", "headRepo"]) {
           if (p[k] === undefined && old[k] !== undefined) p[k] = old[k];
         }
       }
@@ -2128,7 +2211,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230"></script>
+<script src="./collab.js?v=20261230b"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>

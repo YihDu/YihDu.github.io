@@ -228,6 +228,36 @@ def main() -> int:
         except Exception:
             prev_data = {}
 
+    # Fast-path fingerprint check (0.5s): skip heavy GraphQL sync if nothing changed on GitHub since last run
+    def compute_repo_fingerprint() -> str:
+        try:
+            r_meta = get_json(f"https://api.github.com/repos/{REPO}", hdrs)
+            latest_pr = get_json(f"https://api.github.com/repos/{REPO}/pulls?state=all&sort=updated&direction=desc&per_page=1", hdrs)
+            latest_iss = get_json(f"https://api.github.com/repos/{REPO}/issues?state=all&sort=updated&direction=desc&per_page=1", hdrs)
+            pr0 = latest_pr[0] if isinstance(latest_pr, list) and latest_pr else {}
+            iss0 = latest_iss[0] if isinstance(latest_iss, list) and latest_iss else {}
+            return "|".join([
+                str((r_meta or {}).get("pushed_at") or ""),
+                str(pr0.get("number") or ""),
+                str(pr0.get("updated_at") or ""),
+                str(iss0.get("number") or ""),
+                str(iss0.get("updated_at") or ""),
+            ])
+        except Exception:
+            return ""
+
+    force_sync = os.environ.get("FORCE_SYNC", "").strip().lower() in ("1", "true", "yes")
+    details_path = Path("vle-ops-8k4m/details.json")
+    cur_fp = compute_repo_fingerprint()
+    if (
+        not force_sync
+        and cur_fp
+        and prev_data.get("repo_fingerprint") == cur_fp
+        and details_path.exists()
+    ):
+        print(f"Repo fingerprint unchanged ({cur_fp}); skip heavy sync.")
+        return 0
+
     # Cache (task_id@sha) -> metadata from previous snapshot to minimize GraphQL blob reads
     toml_cache: dict[str, dict[str, str]] = {}
     for old_pr in prev_data.get("prs") or []:
@@ -245,25 +275,35 @@ def main() -> int:
     gql_open_prs = """
     query($cursor: String) {
       repository(owner: "vision-last-exam", name: "vision-last-exam") {
-        pullRequests(states: OPEN, first: 80, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
+        pullRequests(states: OPEN, first: 40, after: $cursor, orderBy: {field: CREATED_AT, direction: DESC}) {
           pageInfo { hasNextPage endCursor }
           nodes {
             number
             title
+            body
             isDraft
             url
             createdAt
             updatedAt
             baseRefName
             headRefOid
+            headRepository { nameWithOwner }
             author { login }
-            comments { totalCount }
+            comments(last: 15) {
+              totalCount
+              nodes {
+                createdAt
+                updatedAt
+                body
+                author { login }
+              }
+            }
             assignees(first: 10) { nodes { login } }
             labels(first: 20) { nodes { name } }
             reviewRequests(first: 10) {
               nodes { requestedReviewer { ... on User { login } } }
             }
-            reviews(last: 30) {
+            reviews(last: 20) {
               nodes {
                 state
                 body
@@ -272,10 +312,10 @@ def main() -> int:
                 commit { oid }
               }
             }
-            files(first: 20) {
+            files(first: 40) {
               nodes { path }
             }
-            timelineItems(itemTypes: [LABELED_EVENT], last: 35) {
+            timelineItems(itemTypes: [LABELED_EVENT], last: 25) {
               nodes {
                 ... on LabeledEvent {
                   createdAt
@@ -290,7 +330,7 @@ def main() -> int:
     """
     gql_nodes: list[dict] = []
     cursor = None
-    for _ in range(8):
+    for _ in range(12):
         res = post_gql(gql_open_prs, {"cursor": cursor}, hdrs)
         conn = ((res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
         gql_nodes.extend(conn.get("nodes") or [])
@@ -299,12 +339,81 @@ def main() -> int:
             break
         cursor = pi.get("endCursor")
 
+    def extract_pr_detail_blob(node_obj: dict, pr_files: list[str] | None = None) -> dict:
+        pr_author = ((node_obj.get("author") or {}).get("login")) or ""
+        head_repo = ((node_obj.get("headRepository") or {}).get("nameWithOwner")) or REPO
+        body_full = (node_obj.get("body") or "").strip()
+        if len(body_full) > 8000:
+            body_full = body_full[:8000] + "\n\n... (truncated, open on GitHub for full text)"
+
+        ai_cmt = None
+        human_cmts: list[dict] = []
+        for c in ((node_obj.get("comments") or {}).get("nodes") or []):
+            if not c:
+                continue
+            clogin = ((c.get("author") or {}).get("login")) or ""
+            cbody = (c.get("body") or "").strip()
+            if not cbody:
+                continue
+            if "<!-- vle-ai-prescreen" in cbody or "vle-prescreen-usage" in cbody or "## AI Pre-Screen" in cbody:
+                ai_cmt = {
+                    "author": clogin,
+                    "updatedAt": c.get("updatedAt") or c.get("createdAt") or "",
+                    "body": cbody[:12000],
+                }
+                continue
+            if (
+                "<!-- vle-pr-overview" in cbody
+                or "<!-- vle-stale-reminder" in cbody
+                or clogin in ("github-actions", "github-actions[bot]", "codecov", "dependabot[bot]")
+                or clogin.endswith("[bot]")
+            ):
+                continue
+            human_cmts.append({
+                "author": clogin,
+                "createdAt": c.get("createdAt") or "",
+                "body": cbody[:2500],
+            })
+
+        human_revs: list[dict] = []
+        for r in ((node_obj.get("reviews") or {}).get("nodes") or []):
+            if not r:
+                continue
+            rlogin = ((r.get("author") or {}).get("login")) or ""
+            rstate = r.get("state") or ""
+            rbody = (r.get("body") or "").strip()
+            if not rlogin or rlogin.endswith("[bot]") or rlogin == "copilot-pull-request-reviewer":
+                continue
+            if not rbody and rstate == "COMMENTED":
+                continue
+            tm = VERDICT_TAG_RE.search(rbody[:260])
+            human_revs.append({
+                "author": rlogin,
+                "state": rstate,
+                "tier": tm.group(1) if tm else "",
+                "submittedAt": r.get("submittedAt") or "",
+                "body": rbody[:4000],
+            })
+
+        return {
+            "headRepo": head_repo,
+            "headSha": node_obj.get("headRefOid") or "",
+            "author": pr_author,
+            "body": body_full,
+            "files": pr_files if pr_files is not None else [f.get("path") or "" for f in ((node_obj.get("files") or {}).get("nodes") or []) if f.get("path")],
+            "aiComment": ai_cmt,
+            "reviews": human_revs[-12:],
+            "comments": human_cmts[-8:],
+        }
+
     # Collect missing task.toml blobs for open PRs
     to_fetch_blobs: list[tuple[str, str, str]] = []
     pr_touched_map: dict[int, list[str]] = {}
+    pr_details: dict[str, dict] = {}
     for node in gql_nodes:
         num = node["number"]
-        paths = [f.get("path") or "" for f in ((node.get("files") or {}).get("nodes") or [])]
+        paths = [f.get("path") or "" for f in ((node.get("files") or {}).get("nodes") or []) if f.get("path")]
+        pr_details[str(num)] = extract_pr_detail_blob(node, paths)
         tids = sorted({p.split("/")[1] for p in paths if p.startswith("tasks/") and len(p.split("/")) >= 3 and p.split("/")[1] != "README.md"})
         if not tids:
             m = TASK_ID_RE.search(node.get("title") or "")
@@ -415,6 +524,7 @@ def main() -> int:
             "waitingSince": max(wait_rev_ts) if wait_rev_ts else "",
             "authorWaitingSince": max(wait_aut_ts) if wait_aut_ts else "",
             "labels": lbl_names,
+            "headRepo": ((node.get("headRepository") or {}).get("nameWithOwner")) or REPO,
             "headRefOid": sha,
             "ciOk": ci_ok,
             "taskId": primary_tid,
@@ -489,17 +599,44 @@ def main() -> int:
             blob_reqs.append((f"v01:{tid}", "main", tid))
     fetched_corpus_meta = fetch_task_toml_batch_gql(blob_reqs, hdrs) if blob_reqs else {}
 
-    # Match merged new-task PRs to v02_branch_tids so each branch candidate has PR #, author, and Strong/Borderline tier
+    # Fetch full file trees for main (v0.1) and STAGING_BRANCH (v0.2-candidates) for inline media/answer inspection
+    def fetch_task_files_by_tree(branch_ref: str) -> dict[str, list[str]]:
+        by_tid: dict[str, list[str]] = {}
+        try:
+            tree_obj = get_json(f"https://api.github.com/repos/{REPO}/git/trees/{urllib.parse.quote(branch_ref, safe='')}?recursive=1", hdrs)
+            for item in (tree_obj.get("tree") if isinstance(tree_obj, dict) else []) or []:
+                if item.get("type") != "blob":
+                    continue
+                p = item.get("path") or ""
+                if not p.startswith("tasks/"):
+                    continue
+                segs = p.split("/")
+                if len(segs) >= 3:
+                    by_tid.setdefault(segs[1], []).append(p)
+        except Exception as exc:
+            print(f"::warning::Failed fetching tree for {branch_ref}: {exc}")
+        return by_tid
+
+    main_task_files = fetch_task_files_by_tree("main")
+    staging_task_files = fetch_task_files_by_tree(STAGING_BRANCH)
+
+    # Match merged new-task PRs to v02_branch_tids so each branch candidate has PR #, author, AI comment & reviews
     merged_gql = """
     query($cursor: String) {
       repository(owner: "vision-last-exam", name: "vision-last-exam") {
-        pullRequests(states: MERGED, first: 100, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+        pullRequests(states: MERGED, first: 60, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
           pageInfo { hasNextPage endCursor }
           nodes {
-            number title url mergedAt
+            number title body url mergedAt
             author { login }
             labels(first: 15) { nodes { name } }
             files(first: 15) { nodes { path } }
+            comments(last: 20) {
+              nodes { createdAt updatedAt body author { login } }
+            }
+            reviews(last: 20) {
+              nodes { state body submittedAt author { login } }
+            }
           }
         }
       }
@@ -507,7 +644,7 @@ def main() -> int:
     """
     merged_by_tid: dict[str, dict] = {}
     m_cur = None
-    for _ in range(3):
+    for _ in range(4):
         m_res = post_gql(merged_gql, {"cursor": m_cur}, hdrs)
         m_conn = ((m_res.get("data") or {}).get("repository") or {}).get("pullRequests") or {}
         for mp in m_conn.get("nodes") or []:
@@ -519,6 +656,7 @@ def main() -> int:
             for f in ((mp.get("files") or {}).get("nodes") or []):
                 segs = (f.get("path") or "").split("/")
                 if len(segs) >= 3 and segs[0] == "tasks" and segs[1] in v02_branch_tids and segs[1] not in merged_by_tid:
+                    detail_mp = extract_pr_detail_blob(mp, staging_task_files.get(segs[1], []))
                     merged_by_tid[segs[1]] = {
                         "number": mp["number"],
                         "title": mp["title"],
@@ -526,11 +664,31 @@ def main() -> int:
                         "mergedAt": (mp.get("mergedAt") or "")[:10],
                         "author": ((mp.get("author") or {}).get("login")) or "",
                         "labels": mlbls,
+                        "detail": detail_mp,
                     }
         mpi = m_conn.get("pageInfo") or {}
         if not mpi.get("hasNextPage"):
             break
         m_cur = mpi.get("endCursor")
+
+    v02_details: dict[str, dict] = {}
+    for tid in v02_branch_tids:
+        mp = merged_by_tid.get(tid) or {}
+        d = dict(mp.get("detail") or {})
+        d["headRepo"] = REPO
+        d["headSha"] = STAGING_BRANCH
+        d["prNumber"] = mp.get("number")
+        d["files"] = staging_task_files.get(tid, d.get("files") or [])
+        v02_details[tid] = d
+
+    v01_details: dict[str, dict] = {
+        tid: {
+            "headRepo": REPO,
+            "headSha": "main",
+            "files": main_task_files.get(tid, []),
+        }
+        for tid in v01_ids
+    }
 
     v02_branch_tasks = []
     for tid in v02_branch_tids:
@@ -766,6 +924,15 @@ def main() -> int:
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
 
+    prev_details: dict = {}
+    if details_path.exists():
+        try:
+            prev_details = json.loads(details_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev_details = {}
+    details_core = {"prs": pr_details, "v02": v02_details, "v01": v01_details}
+    details_changed = not prev_details or any(prev_details.get(k) != details_core[k] for k in details_core)
+
     core_new = {
         "staging_branch": STAGING_BRANCH,
         "prs": prs,
@@ -778,16 +945,25 @@ def main() -> int:
         "ops_health": ops_health,
         "merge_maintainers": MERGE_MAINTAINERS,
     }
+    data_changed = True
     if prev_data:
         old_core = {k: prev_data.get(k) for k in core_new}
-        if old_core == core_new:
-            print("No queue/workload changes; skip commit.")
-            return 0
+        if old_core == core_new and prev_data.get("repo_fingerprint") == cur_fp:
+            data_changed = False
 
-    snapshot = {"generated_at": datetime.now(timezone.utc).isoformat(), **core_new}
-    out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if not data_changed and not details_changed:
+        print("No queue/workload/details changes; skip commit.")
+        return 0
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if data_changed:
+        snapshot = {"generated_at": now_iso, "repo_fingerprint": cur_fp, **core_new}
+        out_path.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    if details_changed:
+        details_snap = {"generated_at": now_iso, **details_core}
+        details_path.write_text(json.dumps(details_snap, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(
-        f"Updated {out_path}: {len(prs)} open PRs, {len(v02_branch_tasks)} branch candidates, "
+        f"Updated {out_path} & {details_path}: {len(prs)} open PRs, {len(v02_branch_tasks)} branch candidates, "
         f"{len(v01_tasks)} v0.1 tasks, {len(issues)} issues"
     )
     return 0

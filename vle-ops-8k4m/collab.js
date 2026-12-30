@@ -1,4 +1,4 @@
-/* VLE Internal Multi-Domain Explorer, Unified v0.2/v0.1 Pools & Realtime Encrypted Team Comments */
+/* VLE Single-Page Big-Stage Media/Dossier Player, 12-Domain Panorama, Unified v0.2/v0.1 Pools & Realtime Encrypted Team Comments */
 (function () {
   "use strict";
 
@@ -34,6 +34,10 @@
     retired:        { cls: "tg-gr", zh: "⚫ 已下线", en: "⚫ Retired in v0.2" },
   };
 
+  const VIDEO_RE = /\.(mp4|webm|mov|m4v|mkv)$/i;
+  const AUDIO_RE = /\.(wav|mp3|flac|ogg|m4a|aac)$/i;
+  const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
   // Realtime encrypted collab state
   const COLLAB = {
     vault: null,
@@ -41,19 +45,43 @@
     unlocked: false,
     unlockErr: "",
     etag: "",
-    comments: [],           // parsed comment objects sorted chronological
-    byTarget: new Map(),    // targetKey -> [comment]
-    votesByTarget: new Map(), // targetKey -> { keep: [u], borderline: [u], revise: [u], drop: [u] }
-    drawerOpen: false,
-    drawerMode: "item",     // "item" | "feed" | "unlock"
-    activeTarget: null,     // { key, title, url, sub }
+    comments: [],
+    byTarget: new Map(),
+    votesByTarget: new Map(),
+    feedOpen: false,
     selectedVote: "note",
     posting: false,
     pollTimer: null,
+    pollErrors: 0,
     lastSyncAt: "",
   };
 
-  // View filter state
+  // Pre-synced details.json cache + on-demand raw file cache + Blob URL cache
+  const DETAILS = {
+    loaded: false,
+    prs: {},
+    v02: {},
+    v01: {},
+  };
+  const FILE_CACHE = new Map();       // "repo@ref/path" -> { ok, text, err }
+  const BLOB_URL_CACHE = new Map();   // rawUrl -> objectURL
+  const EXTRA_FILES_CACHE = new Map(); // targetKey -> [paths]
+
+  // Big-Stage Theater Player state ("一页大的那种播放")
+  const STAGE = {
+    playlist: "v02",       // "v02" | "in_review" | "all_new" | "v01_risk" | "v01_all" | "fix" | "design" | "commented"
+    domain: "",
+    activeKey: "",
+    fullscreen: false,
+    assetIdx: 0,
+    docTab: "instruction", // "instruction" | "gt" | "solve" | "eval" | "meta" | "prbody" | "file"
+    customFilePath: "",
+    aiExpanded: false,
+    loadingSeq: 0,
+    loadedData: null,      // { key, repo, ref, files, media, docs: { instruction, gt, solve, eval, toml, provenance, custom } }
+  };
+
+  // Section filter state
   const VF = {
     domSelected: "",
     domStage: "all",
@@ -76,9 +104,7 @@
     feedFilter: "all",
   };
 
-  // Meta registry so drawer always knows title/url/sub for any targetKey
   const TARGET_REGISTRY = new Map();
-
   function regTarget(key, info) {
     if (!key) return;
     const prev = TARGET_REGISTRY.get(key) || {};
@@ -143,7 +169,139 @@
     return ` <span class="tag ${cls}" title="${escHtml(hint)}">${d}d</span>`;
   }
 
-  // ==================== WEBCRYPTO VAULT & GITHUB SYNC ====================
+  function fmtTimeShort(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString([], { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  }
+
+  // Safe lightweight Markdown -> HTML formatter (escapes all HTML first)
+  function renderSimpleMd(raw) {
+    if (!raw) return "";
+    const text = String(raw).replace(/<!--[\s\S]*?-->/g, "").trim();
+    if (!text) return "";
+    const blocks = text.split(/(```[\s\S]*?```)/g);
+    return blocks.map(seg => {
+      if (seg.startsWith("```") && seg.endsWith("```")) {
+        const inner = seg.replace(/^```[^\n]*\n?/, "").replace(/```$/, "");
+        return `<pre class="st-code">${escHtml(inner)}</pre>`;
+      }
+      const lines = seg.split(/\r?\n/);
+      let out = [];
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        const h = ln.match(/^(#{1,4})\s+(.+)$/);
+        if (h) {
+          const sz = h[1].length <= 2 ? "14.5px" : "13.5px";
+          out.push(`<div style="font-weight:700;font-size:${sz};margin:10px 0 4px;color:var(--ink)">${inlineMd(h[2])}</div>`);
+        } else if (/^\s*[-*]\s+/.test(ln)) {
+          out.push(`<div style="padding-left:14px;text-indent:-10px;margin:2px 0">• ${inlineMd(ln.replace(/^\s*[-*]\s+/, ""))}</div>`);
+        } else if (/^\s*\d+\.\s+/.test(ln)) {
+          out.push(`<div style="padding-left:14px;margin:2px 0">${inlineMd(ln.trim())}</div>`);
+        } else if (/^\|.*\|$/.test(ln.trim())) {
+          out.push(`<div style="font-family:var(--mono);font-size:12px;color:var(--ink2);overflow-x:auto;white-space:nowrap">${escHtml(ln)}</div>`);
+        } else if (/^---+$/.test(ln.trim())) {
+          out.push(`<hr style="border:none;border-top:1px dashed var(--line-strong);margin:8px 0">`);
+        } else if (!ln.trim()) {
+          out.push(`<div style="height:5px"></div>`);
+        } else {
+          out.push(`<div style="margin:2px 0">${inlineMd(ln)}</div>`);
+        }
+      }
+      return out.join("");
+    }).join("");
+  }
+
+  function inlineMd(s) {
+    let h = escHtml(s);
+    h = h.replace(/`([^`]+)`/g, `<code style="background:#ece9e1;padding:1px 4px;border-radius:4px;font-family:var(--mono);font-size:12px">$1</code>`);
+    h = h.replace(/\*\*([^*]+)\*\*/g, `<b>$1</b>`);
+    h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, `<a class="tlink" target="_blank" rel="noopener" href="$2">$1 ↗</a>`);
+    return h;
+  }
+
+  // ==================== DETAILS.JSON & RAW FILE FETCHING ====================
+  async function loadDetailsJson() {
+    try {
+      const r = await fetch(`./details.json?t=${Date.now()}`);
+      if (r.ok) {
+        const d = await r.json();
+        DETAILS.prs = d.prs || {};
+        DETAILS.v02 = d.v02 || {};
+        DETAILS.v01 = d.v01 || {};
+        DETAILS.loaded = true;
+        if (STAGE.activeKey) loadStageContent(true);
+      }
+    } catch (_) {}
+  }
+
+  function rawUrl(repo, ref, path) {
+    const cleanPath = String(path || "").split("/").map(encodeURIComponent).join("/");
+    return `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(ref)}/${cleanPath}`;
+  }
+
+  function jsdelivrUrl(repo, ref, path) {
+    const cleanPath = String(path || "").split("/").map(encodeURIComponent).join("/");
+    return `https://cdn.jsdelivr.net/gh/${repo}@${encodeURIComponent(ref)}/${cleanPath}`;
+  }
+
+  function ghBlobUrl(repo, ref, path) {
+    const cleanPath = String(path || "").split("/").map(encodeURIComponent).join("/");
+    return `https://github.com/${repo}/blob/${encodeURIComponent(ref)}/${cleanPath}`;
+  }
+
+  async function fetchTextFile(repo, ref, path) {
+    const ck = `${repo}@${ref}/${path}`;
+    if (FILE_CACHE.has(ck)) return FILE_CACHE.get(ck);
+    const urls = [rawUrl(repo, ref, path)];
+    if (repo !== REPO) urls.push(rawUrl(REPO, ref, path));
+    for (const u of urls) {
+      try {
+        const r = await fetch(u);
+        if (r.ok) {
+          const text = await r.text();
+          const res = { ok: true, text, url: u };
+          FILE_CACHE.set(ck, res);
+          return res;
+        }
+      } catch (_) {}
+    }
+    const res = { ok: false, text: "", err: "404" };
+    FILE_CACHE.set(ck, res);
+    return res;
+  }
+
+  // Fallback for >20MB videos where jsDelivr rejects size limit: fetch raw blob with video/mp4 MIME
+  async function loadVideoBlobFallback(vidEl, rawU, fbRawU) {
+    if (!vidEl || vidEl.dataset.blobTried === "1") return;
+    vidEl.dataset.blobTried = "1";
+    const statusEl = document.getElementById("stMediaStatus");
+    if (statusEl) statusEl.textContent = t("原视频较大，正在从 GitHub Raw 缓冲加载...", "Large video — buffering via GitHub Raw...");
+    if (BLOB_URL_CACHE.has(rawU)) {
+      vidEl.src = BLOB_URL_CACHE.get(rawU);
+      if (statusEl) statusEl.textContent = "";
+      return;
+    }
+    const candidates = [rawU, fbRawU].filter(Boolean);
+    for (const u of candidates) {
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const ab = await r.arrayBuffer();
+        const ext = (u.split(".").pop() || "mp4").toLowerCase();
+        const mime = ext === "webm" ? "video/webm" : (ext === "mov" ? "video/quicktime" : "video/mp4");
+        const blobUrl = URL.createObjectURL(new Blob([ab], { type: mime }));
+        BLOB_URL_CACHE.set(rawU, blobUrl);
+        vidEl.src = blobUrl;
+        if (statusEl) statusEl.textContent = "";
+        return;
+      } catch (_) {}
+    }
+    if (statusEl) statusEl.textContent = t("浏览器无法直连播放该视频（可能为私有/已删 Fork 或非 H.264 编码），请点右上角原文件链接下载查看", "Unable to stream directly (deleted fork or non-H.264 codec); use direct file link above.");
+  }
+
+  // ==================== WEBCRYPTO VAULT & PRIVATE GITHUB COMMENTS ====================
   function b64ToBytes(b64) {
     const bin = atob(b64);
     const out = new Uint8Array(bin.length);
@@ -201,9 +359,16 @@
 
   function startPolling() {
     if (COLLAB.pollTimer) clearInterval(COLLAB.pollTimer);
+    COLLAB.pollErrors = 0;
     COLLAB.pollTimer = setInterval(() => {
-      if (COLLAB.unlocked && !document.hidden) fetchComments(false);
-    }, 20000);
+      if (!COLLAB.unlocked || document.hidden) return;
+      if (COLLAB.pollErrors >= 3) {
+        clearInterval(COLLAB.pollTimer);
+        COLLAB.pollTimer = null;
+        return;
+      }
+      fetchComments(false);
+    }, 30000);
   }
 
   function parseRawComments(rawList) {
@@ -235,7 +400,7 @@
     parsed.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
     COLLAB.comments = parsed;
     const byT = new Map();
-    const latestVotePerUser = new Map(); // target -> Map(userLow -> {user, vote})
+    const latestVotePerUser = new Map();
     for (const item of parsed) {
       if (!byT.has(item.target)) byT.set(item.target, []);
       byT.get(item.target).push(item);
@@ -260,161 +425,69 @@
   }
 
   async function fetchComments(force) {
-    if (!COLLAB.unlocked || !COLLAB.token || !COLLAB.vault) return;
+    if (!COLLAB.unlocked || !COLLAB.vault) return;
     const { repo, issue } = COLLAB.vault;
-    const hdrs = {
-      Authorization: "Bearer " + COLLAB.token,
+    const baseUrl = `https://api.github.com/repos/${repo}/issues/${issue}/comments`;
+    const headers = {
+      Authorization: `Bearer ${COLLAB.token}`,
       Accept: "application/vnd.github+json",
     };
+    if (!force && COLLAB.etag) headers["If-None-Match"] = COLLAB.etag;
+
     try {
-      // Page 1 conditional ETag check when single-page; fetch up to 10 pages if >100 comments
-      const all = [];
-      for (let page = 1; page <= 10; page++) {
-        const reqHdrs = (page === 1 && !force && COLLAB.etag) ? { ...hdrs, "If-None-Match": COLLAB.etag } : hdrs;
-        const r = await fetch(`https://api.github.com/repos/${repo}/issues/${issue}/comments?per_page=100&page=${page}`, {
-          headers: reqHdrs,
-          cache: "no-store",
-        });
-        if (r.status === 304 && page === 1) {
-          COLLAB.lastSyncAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-          updateFeedHeaderBtn();
-          return;
-        }
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        if (page === 1) {
-          const et = r.headers.get("ETag") || "";
-          // Only cache page-1 ETag when everything fits in page 1
-          COLLAB._tmpEtag = et;
-        }
-        const batch = await r.json();
-        if (!Array.isArray(batch)) break;
-        all.push(...batch);
-        if (batch.length < 100) {
-          if (page === 1 && COLLAB._tmpEtag) COLLAB.etag = COLLAB._tmpEtag;
-          else COLLAB.etag = "";
-          break;
+      const r1 = await fetch(`${baseUrl}?per_page=100&page=1`, { headers });
+      if (r1.status === 304) {
+        COLLAB.pollErrors = 0;
+        COLLAB.lastSyncAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        return;
+      }
+      if (r1.status === 401 || r1.status === 403) {
+        COLLAB.unlockErr = t("内部凭证已过期或无权限，请联系 @YihDu 更新", "Internal token expired or unauthorized — contact @YihDu");
+        COLLAB.unlocked = false;
+        if (COLLAB.pollTimer) { clearInterval(COLLAB.pollTimer); COLLAB.pollTimer = null; }
+        renderStageCommentsOnly();
+        renderFeedDrawer();
+        return;
+      }
+      if (!r1.ok) { COLLAB.pollErrors++; return; }
+      COLLAB.pollErrors = 0;
+      const newEtag = r1.headers.get("ETag") || "";
+      const all = await r1.json();
+      if (Array.isArray(all) && all.length === 100) {
+        for (let page = 2; page <= 10; page++) {
+          const rp = await fetch(`${baseUrl}?per_page=100&page=${page}`, {
+            headers: { Authorization: `Bearer ${COLLAB.token}`, Accept: "application/vnd.github+json" },
+          });
+          if (!rp.ok) break;
+          const batch = await rp.json();
+          if (!Array.isArray(batch) || !batch.length) break;
+          all.push(...batch);
+          if (batch.length < 100) break;
         }
       }
-      parseRawComments(all);
+      COLLAB.etag = newEtag;
       COLLAB.lastSyncAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-      updateFeedHeaderBtn();
-      renderAll();
-      if (COLLAB.drawerOpen) renderDrawer();
-    } catch (err) {
-      console.warn("Collab sync warning:", err);
+      parseRawComments(all);
+      refreshAllCollabUI();
+    } catch (_) {
+      COLLAB.pollErrors++;
     }
   }
 
   function effectiveAuthorHandle() {
-    const custom = (localStorage.getItem("vle_custom_handle") || "").replace(/^@+/, "").trim();
     if (CURRENT_USER && CURRENT_USER !== "all") return CURRENT_USER;
-    if (custom) return custom;
-    return "";
+    return (localStorage.getItem("vle_custom_handle") || "").replace(/^@+/, "").trim();
   }
 
-  async function submitComment() {
-    if (COLLAB.posting) return;
-    if (!COLLAB.unlocked) {
-      COLLAB.drawerMode = "unlock";
-      renderDrawer();
-      return;
-    }
-    let author = effectiveAuthorHandle();
-    const handleInput = document.getElementById("drwAuthorInput");
-    if (handleInput && handleInput.value.trim()) {
-      author = handleInput.value.replace(/^@+/, "").trim();
-      localStorage.setItem("vle_custom_handle", author);
-      syncCustomChip();
-    }
-    if (!author) {
-      alert(t("请先在上方填写或选择你的名字（GitHub 用户名）再发内部批注", "Please enter or select your handle first"));
-      if (handleInput) handleInput.focus();
-      return;
-    }
-    const ta = document.getElementById("drwCommentText");
-    const text = ta ? ta.value.trim() : "";
-    const vote = COLLAB.selectedVote || "note";
-    if (!text && vote === "note") {
-      if (ta) ta.focus();
-      return;
-    }
-    const info = COLLAB.activeTarget || {};
-    if (!info.key) return;
-
-    COLLAB.posting = true;
-    renderDrawer();
-    const payloadObj = {
-      v: 1,
-      target: info.key,
-      targetTitle: info.title || info.key,
-      targetUrl: info.url || "",
-      author,
-      vote,
-      text,
-      ts: new Date().toISOString(),
-    };
-    try {
-      const { repo, issue } = COLLAB.vault;
-      const r = await fetch(`https://api.github.com/repos/${repo}/issues/${issue}/comments`, {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + COLLAB.token,
-          Accept: "application/vnd.github+json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ body: JSON.stringify(payloadObj) }),
-      });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const created = await r.json();
-      COLLAB.etag = "";
-      parseRawComments([
-        ...COLLAB.comments.map(c => ({ id: c.id, created_at: c.ts, body: JSON.stringify({ v: 1, target: c.target, targetTitle: c.targetTitle, targetUrl: c.targetUrl, author: c.author, vote: c.vote, text: c.text, ts: c.ts }) })),
-        created,
-      ]);
-      COLLAB.selectedVote = "note";
-      COLLAB.posting = false;
-      updateFeedHeaderBtn();
-      renderAll();
-      renderDrawer();
-    } catch (e) {
-      COLLAB.posting = false;
-      alert(t("发送失败：", "Failed to post: ") + e.message);
-      renderDrawer();
-    }
-  }
-
-  async function deleteOwnComment(commentId) {
-    if (!COLLAB.unlocked || !commentId) return;
-    if (!confirm(t("确定删除这条内部批注吗？", "Delete this internal comment?"))) return;
-    try {
-      const { repo } = COLLAB.vault;
-      const r = await fetch(`https://api.github.com/repos/${repo}/issues/comments/${commentId}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: "Bearer " + COLLAB.token,
-          Accept: "application/vnd.github+json",
-        },
-      });
-      if (!r.ok && r.status !== 204) throw new Error("HTTP " + r.status);
-      COLLAB.etag = "";
-      const rest = COLLAB.comments.filter(c => c.id !== commentId);
-      parseRawComments(rest.map(c => ({
-        id: c.id,
-        created_at: c.ts,
-        body: JSON.stringify({ v: 1, target: c.target, targetTitle: c.targetTitle, targetUrl: c.targetUrl, author: c.author, vote: c.vote, text: c.text, ts: c.ts }),
-      })));
-      updateFeedHeaderBtn();
-      renderAll();
-      renderDrawer();
-    } catch (e) {
-      alert(t("删除失败：", "Delete failed: ") + e.message);
-    }
-  }
-
-  async function submitPasscodeUnlock() {
-    const inp = document.getElementById("drwPassInput");
+  async function submitPasscodeUnlock(inputId) {
+    const inp = document.getElementById(inputId || "stPassInput") || document.getElementById("drwPassInput");
     const pw = inp ? inp.value.trim() : "";
-    if (!pw) return;
+    if (!pw) {
+      COLLAB.unlockErr = t("请输入团队内部口令", "Please enter the team passcode");
+      renderStage();
+      renderFeedDrawer();
+      return;
+    }
     try {
       const tok = await decryptVaultWithPasscode(pw);
       COLLAB.token = tok;
@@ -423,86 +496,126 @@
       localStorage.setItem("vle_internal_passcode", pw);
       await fetchComments(true);
       startPolling();
-      COLLAB.drawerMode = COLLAB.activeTarget ? "item" : "feed";
-      updateFeedHeaderBtn();
-      renderAll();
-      renderDrawer();
+      refreshAllCollabUI();
     } catch (_) {
-      COLLAB.unlockErr = t("口令不正确，请核对群内团队口令重试", "Incorrect team passcode — please try again");
-      renderDrawer();
+      COLLAB.unlockErr = t("口令不正确，请重新输入", "Incorrect passcode — please try again");
+      renderStage();
+      renderFeedDrawer();
     }
   }
 
-  // ==================== INLINE COMMENT/VOTE CELL BUILDER ====================
-  function collabCellHtml(targetKey, title, url, sub) {
-    regTarget(targetKey, { title: title || targetKey, url: url || "", sub: sub || "" });
-    const list = COLLAB.byTarget.get(targetKey) || [];
-    const votes = COLLAB.votesByTarget.get(targetKey) || null;
-    const pills = [];
-    if (votes) {
-      for (const k of ["keep", "borderline", "revise", "drop"]) {
-        const arr = votes[k] || [];
-        if (arr.length) {
-          const vm = VOTE_META[k];
-          pills.push(`<span class="tag ${vm.cls}" title="${escHtml(arr.map(u => '@' + u).join(', '))}">${vm.icon}${arr.length}</span>`);
-        }
-      }
+  async function submitComment(targetKeyOverride) {
+    if (!COLLAB.unlocked || COLLAB.posting) return;
+    const tKey = targetKeyOverride || STAGE.activeKey;
+    if (!tKey) return;
+    const authorInp = document.getElementById("stAuthorInput");
+    const textInp = document.getElementById("stCommentText");
+    const handle = ((authorInp && authorInp.value) || effectiveAuthorHandle() || "").replace(/^@+/, "").trim();
+    const text = ((textInp && textInp.value) || "").trim();
+    if (!handle) {
+      alert(t("请先填写你的 GitHub 用户名（署名）", "Please enter your GitHub handle first"));
+      if (authorInp) authorInp.focus();
+      return;
     }
-    const cnt = list.length;
-    const last = cnt ? list[cnt - 1] : null;
-    const tip = last ? `@${last.author}: ${last.text || VOTE_META[last.vote].zh}` : t("点击添加内部私密批注/投票", "Click to add internal note or vote");
-    const btnCls = cnt ? "cbtn has" : "cbtn";
-    const safeKey = escHtml(targetKey).replace(/'/g, "\\'");
-    return `<div class="collab-cell" onclick="event.stopPropagation();window.VLECollab.openTarget('${safeKey}')" title="${escHtml(tip)}">
-      ${pills.join("")}
-      <button type="button" class="${btnCls}">💬 ${cnt || t("批注", "Note")}</button>
-    </div>`;
+    if (!text && COLLAB.selectedVote === "note") {
+      alert(t("请输入批注内容，或点选上方投票态度", "Please enter a comment or select a vote option"));
+      if (textInp) textInp.focus();
+      return;
+    }
+    localStorage.setItem("vle_custom_handle", handle);
+    syncCustomChip();
+
+    const reg = TARGET_REGISTRY.get(tKey) || {};
+    const payload = {
+      v: 1,
+      target: tKey,
+      targetTitle: reg.title || tKey,
+      targetUrl: reg.url || "",
+      author: handle,
+      vote: COLLAB.selectedVote || "note",
+      text,
+      ts: new Date().toISOString(),
+    };
+    COLLAB.posting = true;
+    renderStageCommentsOnly();
+    try {
+      const { repo, issue } = COLLAB.vault;
+      const r = await fetch(`https://api.github.com/repos/${repo}/issues/${issue}/comments`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${COLLAB.token}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ body: JSON.stringify(payload) }),
+      });
+      if (!r.ok) {
+        const msg = await r.text();
+        alert(t("发送失败：", "Failed to post: ") + r.status + " " + msg.slice(0, 120));
+      } else {
+        if (textInp) textInp.value = "";
+        COLLAB.selectedVote = "note";
+        await fetchComments(true);
+      }
+    } catch (e) {
+      alert(t("网络异常，发送失败：", "Network error: ") + String(e));
+    } finally {
+      COLLAB.posting = false;
+      renderStageCommentsOnly();
+    }
+  }
+
+  async function deleteOwnComment(commentId) {
+    if (!COLLAB.unlocked || !commentId) return;
+    if (!confirm(t("确认删除这条内部批注？", "Delete this internal comment?"))) return;
+    try {
+      const { repo } = COLLAB.vault;
+      const r = await fetch(`https://api.github.com/repos/${repo}/issues/comments/${commentId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${COLLAB.token}`, Accept: "application/vnd.github+json" },
+      });
+      if (r.ok) await fetchComments(true);
+    } catch (_) {}
   }
 
   function hasConflictVote(targetKey) {
     const v = COLLAB.votesByTarget.get(targetKey);
     if (!v) return false;
-    const pos = (v.keep || []).length + (v.borderline || []).length;
-    const neg = (v.drop || []).length + (v.revise || []).length;
-    return pos > 0 && neg > 0;
+    const pos = v.keep.length > 0;
+    const neg = v.drop.length > 0 || v.revise.length > 0;
+    return pos && neg;
   }
 
-  function matchesTalkFilter(targetKey, f) {
-    if (!f) return true;
-    const list = COLLAB.byTarget.get(targetKey) || [];
-    const v = COLLAB.votesByTarget.get(targetKey);
-    if (f === "commented") return list.length > 0;
-    if (f === "conflict") return hasConflictVote(targetKey);
-    if (f === "keep") return Boolean(v && v.keep && v.keep.length);
-    if (f === "borderline") return Boolean(v && v.borderline && v.borderline.length);
-    if (f === "revise") return Boolean(v && v.revise && v.revise.length);
-    if (f === "drop") return Boolean(v && v.drop && v.drop.length);
+  function matchesTalkFilter(targetKey, filterVal) {
+    if (!filterVal) return true;
+    const cmts = COLLAB.byTarget.get(targetKey) || [];
+    const v = COLLAB.votesByTarget.get(targetKey) || { keep: [], borderline: [], revise: [], drop: [] };
+    if (filterVal === "commented") return cmts.length > 0;
+    if (filterVal === "conflict") return hasConflictVote(targetKey);
+    if (filterVal === "keep") return v.keep.length > 0;
+    if (filterVal === "borderline") return v.borderline.length > 0;
+    if (filterVal === "revise") return v.revise.length > 0;
+    if (filterVal === "drop") return v.drop.length > 0;
     return true;
   }
 
-  // ==================== RIGHT-SIDE DRAWER & TEAM FEED ====================
-  function openTarget(targetKey) {
-    const info = TARGET_REGISTRY.get(targetKey) || { key: targetKey, title: targetKey, url: "", sub: "" };
-    COLLAB.activeTarget = info;
-    COLLAB.drawerOpen = true;
-    COLLAB.drawerMode = COLLAB.unlocked ? "item" : "unlock";
-    renderDrawer();
-  }
-
-  function openFeed() {
-    COLLAB.drawerOpen = true;
-    COLLAB.drawerMode = COLLAB.unlocked ? "feed" : "unlock";
-    renderDrawer();
-  }
-
-  function closeDrawer() {
-    COLLAB.drawerOpen = false;
-    renderDrawer();
-  }
-
-  function setVote(v) {
-    COLLAB.selectedVote = v;
-    renderDrawer();
+  // Inline table cell button -> opens the item inside the BIG STAGE PLAYER ("一页大的那种播放")
+  function collabCellHtml(targetKey, title, url, sub) {
+    regTarget(targetKey, { title, url, sub });
+    const cmts = COLLAB.byTarget.get(targetKey) || [];
+    const v = COLLAB.votesByTarget.get(targetKey) || { keep: [], borderline: [], revise: [], drop: [] };
+    const badges = [];
+    if (v.keep.length) badges.push(`<span class="tag tg-em" title="Keep: ${escHtml(v.keep.join(', '))}">✅${v.keep.length}</span>`);
+    if (v.borderline.length) badges.push(`<span class="tag tg-oc" title="Borderline: ${escHtml(v.borderline.join(', '))}">⚠️${v.borderline.length}</span>`);
+    if (v.revise.length) badges.push(`<span class="tag tg-co" title="Needs Fix: ${escHtml(v.revise.join(', '))}">🔧${v.revise.length}</span>`);
+    if (v.drop.length) badges.push(`<span class="tag tg-vm" title="Drop: ${escHtml(v.drop.join(', '))}">❌${v.drop.length}</span>`);
+    const safeKey = escHtml(targetKey).replace(/'/g, "\\'");
+    const isCurrent = STAGE.activeKey === targetKey;
+    const btnTxt = cmts.length ? `▶ ${t("播放", "Play")} · 💬${cmts.length}` : `▶ ${t("大屏/批注", "Play / Note")}`;
+    return `<div class="collab-cell" onclick="event.stopPropagation();window.VLECollab.openTarget('${safeKey}')">
+      ${badges.join("")}
+      <button type="button" class="cbtn ${cmts.length || isCurrent ? "has" : ""}">${btnTxt}</button>
+    </div>`;
   }
 
   function updateFeedHeaderBtn() {
@@ -511,47 +624,826 @@
     const en = isEn();
     if (!COLLAB.unlocked) {
       btn.innerHTML = `🔒 ${en ? "Internal Notes" : "内部批注"}`;
-      btn.classList.remove("btn-dark");
     } else {
-      const n = COLLAB.comments.length;
-      btn.innerHTML = `💬 ${en ? `Team Notes (${n})` : `团队批注 (${n})`}`;
+      btn.innerHTML = `💬 ${en ? `Team Notes (${COLLAB.comments.length})` : `团队批注 (${COLLAB.comments.length})`}`;
     }
   }
 
-  function fmtTimeShort(iso) {
-    if (!iso) return "";
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "";
-    return d.toLocaleString([], { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  // ==================== UNIFIED CORPUS BUILDER ====================
+  function buildUnifiedItems() {
+    const items = [];
+    const seenKeys = new Set();
+    const v01 = STATE.v01_tasks || [];
+    const v02Branch = STATE.v02_branch_tasks || [];
+    const prs = STATE.prs || [];
+
+    // Open PRs (new, fix, design, infra)
+    prs.forEach(p => {
+      const c = classifyPR(p);
+      const L = lbls(p), m = prMeta(p);
+      const dk = p.domainKey || inferDomKey(p.taskId, p.title);
+      let pool = "open_0_2";
+      let poolOrder = 2;
+      if (c === "fix") {
+        pool = "fix";
+        poolOrder = 2.5;
+      } else if (c === "design") {
+        pool = "design";
+        poolOrder = 2.8;
+      } else if (c === "infra") {
+        pool = "infra";
+        poolOrder = 5;
+      } else if (p.draft) {
+        pool = "draft";
+        poolOrder = 3.5;
+      } else if (L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2) {
+        pool = L.includes("v0.2-borderline") ? "v02_bl" : "v02_strong";
+        poolOrder = 0;
+      } else if (L.includes("waiting-on-author")) {
+        pool = "waiting_author";
+        poolOrder = 3;
+      } else if (m.cnt === 1) {
+        pool = "open_1_2";
+        poolOrder = 1.5;
+      }
+      const key = `PR#${p.number}`;
+      seenKeys.add(key);
+      items.push({
+        key,
+        kind: "open_pr",
+        prClass: c,
+        pool,
+        poolSub: "open_pr",
+        poolOrder,
+        prNumber: p.number,
+        taskId: p.taskId || "",
+        title: p.title,
+        domainKey: dk,
+        capability: p.capability || "",
+        modality: p.modality || "",
+        sourcePlatform: p.sourcePlatform || "",
+        sourceLicense: p.sourceLicense || "",
+        facePolicy: p.facePolicy || "",
+        author: p.author || "",
+        url: ghItemUrl(p, "PR"),
+        headRepo: p.headRepo || REPO,
+        headSha: p.headRefOid || "",
+        aiTier: p.aiTier || "",
+        isBorderline: L.includes("v0.2-borderline"),
+        approvals: m.cnt,
+        reviewers: [...m.appr, ...m.req],
+        labels: L,
+        raw: p,
+      });
+    });
+
+    // v0.2-candidates branch tasks (14)
+    v02Branch.forEach(b => {
+      const dk = b.domainKey || inferDomKey(b.task_id, "");
+      const key = b.prNumber ? `PR#${b.prNumber}` : `TASK:${b.task_id}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      items.push({
+        key,
+        kind: "v02_branch",
+        prClass: "new",
+        pool: b.tier === "borderline" ? "v02_bl" : "v02_strong",
+        poolSub: "branch",
+        poolOrder: 1,
+        prNumber: b.prNumber,
+        taskId: b.task_id,
+        title: `${b.task_id}${b.prNumber ? ` (#${b.prNumber})` : ""}`,
+        domainKey: dk,
+        capability: b.capability || "",
+        modality: b.modality || "",
+        sourcePlatform: b.sourcePlatform || "",
+        sourceLicense: b.sourceLicense || "",
+        author: b.author || "",
+        url: b.prUrl || b.treeUrl,
+        treeUrl: b.treeUrl,
+        headRepo: REPO,
+        headSha: STATE.staging_branch || "v0.2-candidates",
+        aiTier: "",
+        watchNote: b.watchNote || "",
+        raw: b,
+      });
+    });
+
+    // v0.1 122 corpus tasks
+    v01.forEach(t => {
+      const dk = t.domainKey || inferDomKey(t.task_id, "");
+      const key = `TASK:${t.task_id}`;
+      if (seenKeys.has(key)) return;
+      seenKeys.add(key);
+      items.push({
+        key,
+        kind: "v01_task",
+        prClass: "v01",
+        pool: t.activeInV02 === false ? "v01_retired" : "v01",
+        poolOrder: 4,
+        taskId: t.task_id,
+        title: t.task_id,
+        domainKey: dk,
+        capability: t.capability || "",
+        modality: t.modality || "",
+        sourcePlatform: t.sourcePlatform || "",
+        author: t.auditor || "",
+        url: `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`,
+        headRepo: REPO,
+        headSha: "main",
+        aiTier: "",
+        riskTier: t.riskTier || "",
+        riskNote: t.riskNote || "",
+        linkedIssues: t.linked_issues || [],
+        openFixPrs: t.open_fix_prs || [],
+        raw: t,
+      });
+    });
+
+    return items;
   }
 
-  function renderDrawer() {
+  function findItemByKey(key) {
+    if (!key) return null;
+    const all = buildUnifiedItems();
+    const hit = all.find(x => x.key === key);
+    if (hit) return hit;
+    // Also check open issues
+    if (key.startsWith("ISS#")) {
+      const num = Number(key.slice(4));
+      const iss = (STATE.issues || []).find(i => i.number === num);
+      if (iss) {
+        return {
+          key,
+          kind: "issue",
+          pool: "design",
+          title: iss.title,
+          author: iss.author || "",
+          url: ghItemUrl(iss, "Issue"),
+          labels: lbls(iss),
+          raw: iss,
+        };
+      }
+    }
+    if (key.startsWith("DOM:")) {
+      const dk = key.slice(4);
+      const d = DOM_MAP[dk];
+      if (d) {
+        return {
+          key,
+          kind: "domain",
+          domainKey: dk,
+          title: `${d.code} ${isEn() ? d.en : d.zh}`,
+          url: "",
+        };
+      }
+    }
+    return null;
+  }
+
+  function getPlaylistItems() {
+    const all = buildUnifiedItems();
+    let list = [];
+    if (STAGE.playlist === "v02") {
+      list = all.filter(x => x.pool === "v02_strong" || x.pool === "v02_bl");
+    } else if (STAGE.playlist === "in_review") {
+      list = all.filter(x => x.pool === "open_1_2" || x.pool === "open_0_2");
+      list.sort((a, b) => comparePrPriority(a.raw, b.raw));
+    } else if (STAGE.playlist === "all_new") {
+      list = all.filter(x => x.prClass === "new" && x.kind === "open_pr" && !x.raw.draft);
+      list.sort((a, b) => comparePrPriority(a.raw, b.raw));
+    } else if (STAGE.playlist === "v01_risk") {
+      list = all.filter(x => x.kind === "v01_task" && (x.riskTier || (x.linkedIssues && x.linkedIssues.length)));
+    } else if (STAGE.playlist === "v01_all") {
+      list = all.filter(x => x.kind === "v01_task");
+    } else if (STAGE.playlist === "fix") {
+      list = all.filter(x => x.pool === "fix" && !x.raw.draft);
+    } else if (STAGE.playlist === "design") {
+      list = all.filter(x => x.pool === "design");
+      (STATE.issues || []).filter(i => lbls(i).includes("design-todo")).forEach(iss => {
+        list.push({
+          key: `ISS#${iss.number}`,
+          kind: "issue",
+          pool: "design",
+          title: iss.title,
+          author: iss.author || "",
+          url: ghItemUrl(iss, "Issue"),
+          labels: lbls(iss),
+          raw: iss,
+        });
+      });
+    } else if (STAGE.playlist === "commented") {
+      list = all.filter(x => (COLLAB.byTarget.get(x.key) || []).length > 0);
+    } else {
+      list = all;
+    }
+
+    if (STAGE.domain) {
+      list = list.filter(x => x.domainKey === STAGE.domain);
+    }
+    return list;
+  }
+
+  function getDetailRecord(item) {
+    if (!item) return {};
+    if (item.kind === "open_pr" && item.prNumber) {
+      return DETAILS.prs[String(item.prNumber)] || {};
+    }
+    if (item.kind === "v02_branch" && item.taskId) {
+      return DETAILS.v02[item.taskId] || {};
+    }
+    if (item.kind === "v01_task" && item.taskId) {
+      return DETAILS.v01[item.taskId] || {};
+    }
+    return {};
+  }
+
+  // ==================== BIG-STAGE ASYNC CONTENT LOADER ====================
+  async function loadStageContent(forceReload) {
+    const item = findItemByKey(STAGE.activeKey);
+    if (!item) return;
+    const seq = ++STAGE.loadingSeq;
+
+    const det = getDetailRecord(item);
+    const repo = det.headRepo || item.headRepo || REPO;
+    const ref = det.headSha || item.headSha || (item.kind === "v02_branch" ? (STATE.staging_branch || "v0.2-candidates") : "main");
+    let files = Array.isArray(det.files) && det.files.length ? [...det.files] : (EXTRA_FILES_CACHE.get(item.key) || []);
+
+    // If files not yet in details.json for an open PR, try lightweight fallback from known task path
+    if (!files.length && item.taskId) {
+      files = [
+        `tasks/${item.taskId}/instruction.md`,
+        `tasks/${item.taskId}/task.toml`,
+        `tasks/${item.taskId}/solution/solve.sh`,
+        `tasks/${item.taskId}/tests/evaluate.py`,
+        `tasks/${item.taskId}/tests/gt.json`,
+        `tasks/${item.taskId}/tests/test.sh`,
+      ];
+    }
+
+    // Categorize files
+    const media = [];
+    let instrPath = "";
+    let tomlPath = "";
+    let provPath = "";
+    const gtPaths = [];
+    const solvePaths = [];
+    const evalPaths = [];
+
+    const sortedFiles = [...files].sort();
+    for (const p of sortedFiles) {
+      const low = p.toLowerCase();
+      const base = low.split("/").pop() || "";
+      if (VIDEO_RE.test(low)) {
+        media.push({ type: "video", path: p, name: p.split("/").pop() });
+      } else if (AUDIO_RE.test(low)) {
+        media.push({ type: "audio", path: p, name: p.split("/").pop() });
+      } else if (IMAGE_RE.test(low)) {
+        media.push({ type: "image", path: p, name: p.split("/").pop() });
+      } else if (base === "instruction.md") {
+        instrPath = p;
+      } else if (base === "task.toml") {
+        tomlPath = p;
+      } else if (base === "provenance.md" || base === "notice") {
+        if (!provPath || base === "provenance.md") provPath = p;
+      } else if (low.includes("/solution/") || base === "solve.sh") {
+        solvePaths.push(p);
+      } else if (
+        low.includes("/tests/") &&
+        (base.includes("gt") || base.includes("ground_truth") || base.includes("expected") || base.includes("answer") || /\.(json|csv|tsv|txt|yaml|yml)$/i.test(base))
+      ) {
+        gtPaths.push(p);
+      } else if (low.includes("/tests/") && /\.(py|sh)$/i.test(base)) {
+        evalPaths.push(p);
+      }
+    }
+
+    // Put videos first, then audio, then images
+    const typeOrd = { video: 0, audio: 1, image: 2 };
+    media.sort((a, b) => (typeOrd[a.type] - typeOrd[b.type]) || a.path.localeCompare(b.path));
+
+    if (!forceReload && STAGE.loadedData && STAGE.loadedData.key === item.key && STAGE.loadedData.ref === ref && STAGE.loadedData.files.length === files.length) {
+      return;
+    }
+
+    STAGE.loadedData = {
+      key: item.key,
+      repo,
+      ref,
+      files: sortedFiles,
+      media,
+      loading: true,
+      docs: { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null },
+    };
+    if (STAGE.assetIdx >= media.length) STAGE.assetIdx = 0;
+    renderStage();
+
+    // Fetch core text specs in parallel from raw.githubusercontent.com (ZERO GitHub API rate limit!)
+    const fetchList = [];
+    if (instrPath) fetchList.push(fetchTextFile(repo, ref, instrPath).then(r => ({ k: "instruction", p: instrPath, r })));
+    if (tomlPath) fetchList.push(fetchTextFile(repo, ref, tomlPath).then(r => ({ k: "toml", p: tomlPath, r })));
+    if (provPath) fetchList.push(fetchTextFile(repo, ref, provPath).then(r => ({ k: "provenance", p: provPath, r })));
+    gtPaths.slice(0, 4).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "gt", p, r }))));
+    solvePaths.slice(0, 3).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "solve", p, r }))));
+    evalPaths.slice(0, 3).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "eval", p, r }))));
+
+    const results = await Promise.all(fetchList);
+    if (seq !== STAGE.loadingSeq) return; // user switched items
+
+    const docs = { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null };
+    for (const { k, p, r } of results) {
+      if (!r.ok) continue;
+      if (k === "instruction" || k === "toml" || k === "provenance") {
+        docs[k] = { path: p, text: r.text };
+      } else {
+        docs[k].push({ path: p, text: r.text });
+      }
+    }
+    STAGE.loadedData = { ...STAGE.loadedData, loading: false, docs };
+
+    // Auto-select sensible default tab if instruction.md doesn't exist (e.g. infra/issue/PR without task files)
+    if (!docs.instruction && STAGE.docTab === "instruction") {
+      if (det.body) STAGE.docTab = "prbody";
+      else if (docs.gt.length) STAGE.docTab = "gt";
+      else if (docs.eval.length) STAGE.docTab = "eval";
+    }
+    renderStageDocPaneOnly();
+  }
+
+  function prettyFormatCode(path, text) {
+    if (!text) return "";
+    if (/\.json$/i.test(path)) {
+      try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+      } catch (_) {}
+    }
+    return text;
+  }
+
+  // ==================== BIG-STAGE PLAYER RENDERER ====================
+  function ensureActiveStageItem() {
+    const list = getPlaylistItems();
+    if (!STAGE.activeKey || !findItemByKey(STAGE.activeKey)) {
+      if (list.length) {
+        STAGE.activeKey = list[0].key;
+      } else {
+        const all = buildUnifiedItems();
+        if (all.length) STAGE.activeKey = all[0].key;
+      }
+    }
+    return list;
+  }
+
+  function renderStageDocPaneHtml(item, det, ld) {
+    const en = isEn();
+    const docs = (ld && ld.docs) || { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null };
+
+    const tabBtns = [
+      ["instruction", en ? "📝 Prompt" : "📝 题目 (instruction.md)", Boolean(docs.instruction)],
+      ["gt",          en ? `🎯 Ground Truth (${docs.gt.length})` : `🎯 标准答案 (${docs.gt.length})`, docs.gt.length > 0],
+      ["solve",       en ? `🛠️ Solution (${docs.solve.length})` : `🛠️ 参考解法 (${docs.solve.length})`, docs.solve.length > 0],
+      ["eval",        en ? `⚖️ Evaluator (${docs.eval.length})` : `⚖️ 评测脚本 (${docs.eval.length})`, docs.eval.length > 0],
+      ["meta",        en ? "⚙️ Config & Files" : "⚙️ task.toml & 全部文件", Boolean(docs.toml || (ld && ld.files.length))],
+      ["prbody",      en ? "📄 PR Description" : "📄 PR 原文描述", Boolean(det.body)],
+    ];
+
+    let contentHtml = "";
+    if (ld && ld.loading && STAGE.docTab !== "prbody") {
+      contentHtml = `<div style="padding:26px;text-align:center;color:var(--muted)">${t("正在从 GitHub 直读题目与答案文件...", "Loading task prompt & ground-truth files from GitHub...")}</div>`;
+    } else if (STAGE.docTab === "instruction") {
+      contentHtml = docs.instruction
+        ? `<div class="st-md">${renderSimpleMd(docs.instruction.text)}</div>`
+        : `<div class="st-empty">${t("该条目未包含 instruction.md（可切换查看「PR 原文描述」或「全部文件」）", "No instruction.md found — switch to PR Description or All Files.")}</div>`;
+    } else if (STAGE.docTab === "gt") {
+      contentHtml = docs.gt.length
+        ? docs.gt.map(f => `
+            <div class="st-file-hd">
+              <span>🎯 ${escHtml(f.path)}</span>
+              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
+            </div>
+            <pre class="st-code">${escHtml(prettyFormatCode(f.path, f.text).slice(0, 24000))}</pre>`).join("")
+        : `<div class="st-empty">${t("tests/ 目录下未发现独立 gt/expected 数据文件，请查看「评测脚本」或「参考解法」确认真值位置", "No standalone gt/expected file in tests/ — inspect Evaluator or Solution tab.")}</div>`;
+    } else if (STAGE.docTab === "solve") {
+      contentHtml = docs.solve.length
+        ? docs.solve.map(f => `
+            <div class="st-file-hd">
+              <span>🛠️ ${escHtml(f.path)}</span>
+              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
+            </div>
+            <pre class="st-code">${escHtml(f.text.slice(0, 24000))}</pre>`).join("")
+        : `<div class="st-empty">${t("未发现 solution/solve.sh", "No solution/solve.sh found.")}</div>`;
+    } else if (STAGE.docTab === "eval") {
+      contentHtml = docs.eval.length
+        ? docs.eval.map(f => `
+            <div class="st-file-hd">
+              <span>⚖️ ${escHtml(f.path)}</span>
+              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
+            </div>
+            <pre class="st-code">${escHtml(f.text.slice(0, 28000))}</pre>`).join("")
+        : `<div class="st-empty">${t("未发现 tests/*.py 或 tests/*.sh 评测脚本", "No evaluator script found in tests/.")}</div>`;
+    } else if (STAGE.docTab === "prbody") {
+      contentHtml = det.body
+        ? `<div class="st-md">${renderSimpleMd(det.body)}</div>`
+        : `<div class="st-empty">${t("该条目暂无 PR 正文（v0.1 存量题请查看题目 Prompt / task.toml）", "No PR description body for this item.")}</div>`;
+    } else if (STAGE.docTab === "file" && docs.custom) {
+      contentHtml = `
+        <div class="st-file-hd">
+          <span>📄 ${escHtml(docs.custom.path)}</span>
+          <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.custom.path)}">GitHub ↗</a>
+        </div>
+        <pre class="st-code">${escHtml(prettyFormatCode(docs.custom.path, docs.custom.text).slice(0, 28000))}</pre>`;
+    } else {
+      // meta & all files
+      const parts = [];
+      if (docs.toml) {
+        parts.push(`<div class="st-file-hd"><span>⚙️ ${escHtml(docs.toml.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.toml.path)}">GitHub ↗</a></div><pre class="st-code">${escHtml(docs.toml.text)}</pre>`);
+      }
+      if (docs.provenance) {
+        parts.push(`<div class="st-file-hd"><span>📜 ${escHtml(docs.provenance.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.provenance.path)}">GitHub ↗</a></div><div class="st-md">${renderSimpleMd(docs.provenance.text)}</div>`);
+      }
+      if (ld && ld.files.length) {
+        parts.push(`<div class="st-file-hd"><span>📁 ${en ? `All Files (${ld.files.length})` : `全部文件清单 (${ld.files.length})`} — ${en ? "click any text/code file to preview" : "点击任意文本/代码文件可就地预览"}</span></div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 0">
+            ${ld.files.map(fp => {
+              const short = fp.replace(/^tasks\/[^/]+\//, "");
+              const isMedia = VIDEO_RE.test(fp) || AUDIO_RE.test(fp) || IMAGE_RE.test(fp);
+              const safeP = escHtml(fp).replace(/'/g, "\\'");
+              return isMedia
+                ? `<a class="pr-chip" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, fp)}">🎬 ${escHtml(short)}</a>`
+                : `<button type="button" class="pr-chip" style="cursor:pointer" onclick="window.VLECollab.previewFile('${safeP}')">📄 ${escHtml(short)}</button>`;
+            }).join("")}
+          </div>`);
+      }
+      contentHtml = parts.join("") || `<div class="st-empty">${t("暂无配置文件列表", "No file metadata available.")}</div>`;
+    }
+
+    return `
+      <div class="st-doctabs">
+        ${tabBtns.map(([k, lbl, has]) => `
+          <button type="button" class="fchip ${STAGE.docTab === k ? "active" : ""}" style="${has ? "" : "opacity:0.65"}" onclick="window.VLECollab.setStageDocTab('${k}')">${lbl}</button>
+        `).join("")}
+        ${STAGE.docTab === "file" && STAGE.customFilePath ? `<button type="button" class="fchip active">📄 ${escHtml(STAGE.customFilePath.split("/").pop())}</button>` : ""}
+      </div>
+      <div class="st-docbox">${contentHtml}</div>`;
+  }
+
+  function renderStageDocPaneOnly() {
+    const box = document.getElementById("stDocPaneRoot");
+    if (!box) return;
+    const item = findItemByKey(STAGE.activeKey);
+    if (!item) return;
+    const det = getDetailRecord(item);
+    box.innerHTML = renderStageDocPaneHtml(item, det, STAGE.loadedData);
+  }
+
+  function renderStageCommentsHtml(item) {
+    const en = isEn();
+    const key = item.key;
+    const list = COLLAB.byTarget.get(key) || [];
+    const votes = COLLAB.votesByTarget.get(key) || { keep: [], borderline: [], revise: [], drop: [] };
+    const curHandle = effectiveAuthorHandle();
+
+    const votePills = ["keep", "borderline", "revise", "drop"].map(k => {
+      const arr = votes[k] || [];
+      if (!arr.length) return "";
+      const vm = VOTE_META[k];
+      return `<span class="tag ${vm.cls}" title="${escHtml(arr.map(u => "@" + u).join(", "))}">${vm.icon} ${en ? vm.en : vm.zh} <b>${arr.length}</b> (${arr.map(u => "@" + escHtml(u)).join(", ")})</span>`;
+    }).filter(Boolean).join(" ");
+
+    if (!COLLAB.unlocked) {
+      return `
+        <div class="st-card">
+          <div class="st-card-hd">
+            <span>🔒 ${en ? "Internal Team Votes & Comments (Private)" : "团队内部实时投票与批注（外部不可见）"}</span>
+          </div>
+          <div style="font-size:13px;color:var(--ink2);margin-bottom:9px">
+            ${en ? "Enter the team passcode once to view and post private comments directly alongside the video & ground truth." : "输入一次团队内部口令即可解锁查看/发送全员私密批注（不发到外部 PR，无需个人 Token）。"}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input id="stPassInput" type="password" placeholder="${en ? "Team passcode..." : "输入团队内部口令..."}" style="flex:1;min-width:160px;padding:7px 10px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('stPassInput')" />
+            <button type="button" class="btn btn-dark" onclick="window.VLECollab.submitPasscode('stPassInput')">${en ? "Unlock" : "解锁批注"}</button>
+          </div>
+          ${COLLAB.unlockErr ? `<div style="color:var(--vm);font-weight:600;margin-top:6px;font-size:12.5px">${escHtml(COLLAB.unlockErr)}</div>` : ""}
+        </div>`;
+    }
+
+    return `
+      <div class="st-card">
+        <div class="st-card-hd">
+          <span>💬 ${en ? `Team Votes & Notes (${list.length})` : `全员内部投票与批注 (${list.length})`}</span>
+          <span style="font-size:11.5px;color:var(--muted);font-weight:500">🔒 ${en ? "Private" : "仅内部"} ${COLLAB.lastSyncAt ? `· ${COLLAB.lastSyncAt}` : ""} <button type="button" class="link-del" style="color:var(--co);margin-left:5px" onclick="window.VLECollab.refreshNow()">↻</button></span>
+        </div>
+        ${votePills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${votePills}</div>` : ""}
+
+        <div class="st-cmt-list">
+          ${list.map(c => {
+            const vm = VOTE_META[c.vote] || VOTE_META.note;
+            const canDel = curHandle && curHandle.toLowerCase() === c.author.toLowerCase();
+            return `<div class="drw-cmt">
+              <div class="drw-cmt-hd">
+                <span>${ghUserLink(c.author, true)} <span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh}</span></span>
+                <span style="display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px">
+                  ${fmtTimeShort(c.ts)}
+                  ${canDel ? `<button type="button" class="link-del" onclick="window.VLECollab.deleteComment(${c.id})">${en ? "Del" : "删除"}</button>` : ""}
+                </span>
+              </div>
+              ${c.text ? `<div class="drw-cmt-txt">${escHtml(c.text)}</div>` : ""}
+            </div>`;
+          }).join("") || `<div style="text-align:center;color:var(--muted);padding:12px;font-size:13px;background:var(--paper);border-radius:8px">${en ? "No team notes yet — vote or comment below while reviewing!" : "该题暂无内部批注 —— 边看视频与答案，直接在下方投票/留言"}</div>`}
+        </div>
+
+        <div class="drw-compose" style="margin-top:10px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:700">${en ? "Handle:" : "署名："}</span>
+            <input id="stAuthorInput" type="text" value="${escHtml(curHandle)}" placeholder="${en ? "Your GitHub ID" : "你的 GitHub ID"}" style="flex:1;min-width:130px;padding:4px 8px;font-size:12.5px" />
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">
+            ${Object.entries(VOTE_META).map(([k, vm]) => `
+              <button type="button" class="fchip ${COLLAB.selectedVote === k ? "active" : ""}" style="padding:3px 9px;font-size:12px" onclick="window.VLECollab.setVote('${k}')">${vm.icon} ${en ? vm.en : vm.zh}</button>
+            `).join("")}
+          </div>
+          <textarea id="stCommentText" rows="2" placeholder="${en ? "Write internal review note (Cmd/Ctrl+Enter to send)..." : "写内部批注（仅团队可见，Cmd/Ctrl+Enter 快速发送）..."}" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')window.VLECollab.submitComment()"></textarea>
+          <div style="display:flex;justify-content:flex-end;margin-top:7px">
+            <button type="button" class="btn btn-dark" ${COLLAB.posting ? "disabled" : ""} onclick="window.VLECollab.submitComment()">${COLLAB.posting ? (en ? "Sending..." : "发送中...") : (en ? "Post Note & Vote" : "发送内部批注")}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderStageCommentsOnly() {
+    const box = document.getElementById("stCommentsRoot");
+    if (!box) return;
+    const item = findItemByKey(STAGE.activeKey);
+    if (!item) return;
+    box.innerHTML = renderStageCommentsHtml(item);
+  }
+
+  function renderStage() {
+    const root = document.getElementById("stageRoot");
+    if (!root) return;
+    const en = isEn();
+    const list = ensureActiveStageItem();
+    const item = findItemByKey(STAGE.activeKey);
+    const curIdx = item ? list.findIndex(x => x.key === item.key) : -1;
+
+    const det = getDetailRecord(item);
+    const ld = STAGE.loadedData && item && STAGE.loadedData.key === item.key ? STAGE.loadedData : null;
+    const media = (ld && ld.media) || [];
+    const safeAssetIdx = media.length ? Math.min(STAGE.assetIdx, media.length - 1) : 0;
+    const activeAsset = media[safeAssetIdx] || null;
+
+    // Playlist chips counts
+    const allU = buildUnifiedItems();
+    const plCounts = {
+      v02: allU.filter(x => x.pool === "v02_strong" || x.pool === "v02_bl").length,
+      in_review: allU.filter(x => x.pool === "open_1_2" || x.pool === "open_0_2").length,
+      all_new: allU.filter(x => x.prClass === "new" && x.kind === "open_pr" && !x.raw.draft).length,
+      v01_risk: allU.filter(x => x.kind === "v01_task" && (x.riskTier || (x.linkedIssues && x.linkedIssues.length))).length,
+      v01_all: allU.filter(x => x.kind === "v01_task").length,
+      fix: allU.filter(x => x.pool === "fix" && !x.raw.draft).length,
+      commented: allU.filter(x => (COLLAB.byTarget.get(x.key) || []).length > 0).length,
+    };
+
+    const playlistChips = [
+      ["v02",       en ? `🎯 v0.2 Pool (${plCounts.v02})` : `🎯 v0.2 候选池 (${plCounts.v02})`],
+      ["in_review", en ? `🔍 In Review (${plCounts.in_review})` : `🔍 在审新题 (${plCounts.in_review})`],
+      ["all_new",   en ? `🆕 All New PRs (${plCounts.all_new})` : `🆕 全部社区新题 (${plCounts.all_new})`],
+      ["v01_risk",  en ? `🔴 v0.1 Flagged (${plCounts.v01_risk})` : `🔴 v0.1 高危/争议 (${plCounts.v01_risk})`],
+      ["v01_all",   en ? `🧪 v0.1 All (${plCounts.v01_all})` : `🧪 v0.1 全部 (${plCounts.v01_all})`],
+      ["fix",       en ? `🛠️ Fixes (${plCounts.fix})` : `🛠️ 老题修 Bug (${plCounts.fix})`],
+      ["commented", en ? `💬 Discussed (${plCounts.commented})` : `💬 已有批注 (${plCounts.commented})`],
+    ];
+
+    let stageMainHtml = "";
+    if (!item) {
+      stageMainHtml = `<div class="st-empty">${t("当前筛选下暂无可播放条目", "No items match the current playlist filter.")}</div>`;
+    } else {
+      regTarget(item.key, { title: item.title, url: item.url });
+
+      // Build Media Player HTML
+      let mediaHtml = "";
+      if (activeAsset && ld) {
+        const jUrl = jsdelivrUrl(ld.repo, ld.ref, activeAsset.path);
+        const rUrl = rawUrl(ld.repo, ld.ref, activeAsset.path);
+        const fbUrl = ld.repo !== REPO ? rawUrl(REPO, ld.ref, activeAsset.path) : "";
+        const gUrl = ghBlobUrl(ld.repo, ld.ref, activeAsset.path);
+        const escR = escHtml(rUrl).replace(/'/g, "\\'");
+        const escFb = escHtml(fbUrl).replace(/'/g, "\\'");
+
+        let viewerEl = "";
+        if (activeAsset.type === "video") {
+          viewerEl = `
+            <video id="stVideoPlayer" class="st-video" controls playsinline preload="metadata"
+              src="${escHtml(jUrl)}"
+              onerror="window.VLECollab.videoFallback(this,'${escR}','${escFb}')"></video>`;
+        } else if (activeAsset.type === "audio") {
+          viewerEl = `
+            <div style="padding:36px 20px;text-align:center;width:100%">
+              <div style="font-size:32px;margin-bottom:10px">🔊</div>
+              <div style="color:#fff;font-family:var(--mono);font-size:13px;margin-bottom:14px">${escHtml(activeAsset.name)}</div>
+              <audio controls preload="metadata" style="width:min(480px,95%)" src="${escHtml(jUrl)}" onerror="this.onerror=null;this.src='${escR}'"></audio>
+            </div>`;
+        } else {
+          viewerEl = `
+            <a target="_blank" rel="noopener" href="${escHtml(rUrl)}" title="${en ? "Click to open full-resolution image" : "点击新窗口查看原图"}" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%">
+              <img class="st-img" src="${escHtml(rUrl)}" onerror="this.onerror=null;this.src='${escHtml(jUrl)}'" alt="${escHtml(activeAsset.name)}" />
+            </a>`;
+        }
+
+        const assetTabs = media.length > 1 ? `
+          <div class="st-assets">
+            ${media.map((a, idx) => {
+              const icon = a.type === "video" ? "🎬" : (a.type === "audio" ? "🔊" : "🖼️");
+              return `<button type="button" class="fchip ${idx === safeAssetIdx ? "active" : ""}" style="font-size:11.5px;padding:3px 9px" onclick="window.VLECollab.setStageAsset(${idx})">${icon} ${escHtml(a.name)}</button>`;
+            }).join("")}
+          </div>` : "";
+
+        mediaHtml = `
+          <div class="st-media-wrap">
+            <div class="st-media-bar">
+              <span style="font-family:var(--mono);font-size:12px;color:#e5e2dc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+                ${activeAsset.type === "video" ? "🎬" : (activeAsset.type === "audio" ? "🔊" : "🖼️")} ${escHtml(activeAsset.path)}
+              </span>
+              <span style="display:inline-flex;gap:8px;flex-shrink:0">
+                <a class="st-mlink" target="_blank" rel="noopener" href="${escHtml(rUrl)}">${en ? "Raw ↗" : "原文件 ↗"}</a>
+                <a class="st-mlink" target="_blank" rel="noopener" href="${escHtml(gUrl)}">GitHub ↗</a>
+              </span>
+            </div>
+            <div class="st-media-canvas">${viewerEl}</div>
+            <div id="stMediaStatus" style="font-size:12px;color:#fbbf24;padding:0 12px 6px;background:#111;empty-cells:hide"></div>
+            ${assetTabs}
+          </div>`;
+      } else {
+        mediaHtml = `
+          <div class="st-media-wrap" style="padding:26px 18px;text-align:center;color:#d6d3cd">
+            <div style="font-size:14px;font-weight:600;margin-bottom:4px">
+              ${!DETAILS.loaded ? t("正在加载素材索引 (details.json)...", "Loading media index (details.json)...") : t("该条目未索引到视频/图片素材（可能为纯代码/文档/文字 PR，或请查看下方文件清单）", "No video/image asset indexed for this item (see Config & Files below).")}
+            </div>
+          </div>`;
+      }
+
+      // Build Right-Column AI Pre-Screen Card
+      const aiC = det.aiComment;
+      const aiBodyHtml = aiC && aiC.body
+        ? `<div class="st-scroll-box ${STAGE.aiExpanded ? "exp" : ""}">${renderSimpleMd(aiC.body)}</div>
+           <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
+             <span>${fmtTimeShort(aiC.updatedAt)}</span>
+             <button type="button" class="link-del" style="color:var(--co)" onclick="window.VLECollab.toggleAiExpand()">${STAGE.aiExpanded ? t("收起 ▲", "Collapse ▲") : t("展开完整 AI 报告 ▼", "Expand Full AI Report ▼")}</button>
+           </div>`
+        : `<div style="font-size:12.5px;color:var(--muted)">${t("该条目暂无 AI 预筛报告（v0.1 老题或尚未触发 AI 预筛的 PR）", "No AI pre-screen comment on this item.")}</div>`;
+
+      // Build Human Reviews + Discussion / v0.1 Audit Card
+      const hRevs = det.reviews || [];
+      const hCmts = det.comments || [];
+      let revHtml = "";
+      if (item.kind === "v01_task") {
+        const rl = item.riskTier && RISK_LABELS[item.riskTier];
+        const issLinks = (item.linkedIssues || []).map(n => {
+          const cl = String(n).replace("#", "");
+          return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues/${cl}">Issue #${cl} ↗</a>`;
+        }).join(" ");
+        const fixLinks = (item.openFixPrs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix PR #${n} ↗</a>`).join(" ");
+        revHtml = `
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+            <div>${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Clean in baseline scan" : "本轮新原则扫描未触发红线"}</span>`}</div>
+            ${item.riskNote ? `<div style="color:var(--ink)">${escHtml(item.riskNote)}</div>` : ""}
+            ${(issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${issLinks} ${fixLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无关联社区质疑 Issue 或待审 Fix PR", "No linked community issues or open fix PRs.")}</div>`}
+          </div>`;
+      } else {
+        const revBlocks = hRevs.map(r => {
+          const stCls = r.state === "APPROVED" ? "tg-em" : (r.state === "CHANGES_REQUESTED" ? "tg-vm" : "tg-gr");
+          const stLbl = r.state === "APPROVED" ? "✅ Approve" : (r.state === "CHANGES_REQUESTED" ? "🔧 Changes" : "💬 Comment");
+          return `<div class="drw-cmt">
+            <div class="drw-cmt-hd">
+              <span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-co">[${escHtml(r.tier)}]</span>` : ""}</span>
+              <span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(r.submittedAt)}</span>
+            </div>
+            ${r.body ? `<div class="st-md" style="font-size:12.5px">${renderSimpleMd(r.body)}</div>` : ""}
+          </div>`;
+        });
+        const cmtBlocks = hCmts.map(c => `<div class="drw-cmt" style="background:var(--paper)">
+          <div class="drw-cmt-hd">
+            <span>${ghUserLink(c.author, true)} <span class="tag tg-gr">${t("PR 留言", "PR Comment")}</span></span>
+            <span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(c.createdAt)}</span>
+          </div>
+          <div class="st-md" style="font-size:12.5px">${renderSimpleMd(c.body)}</div>
+        </div>`);
+        const allBlocks = [...revBlocks, ...cmtBlocks];
+        revHtml = allBlocks.length
+          ? `<div class="st-scroll-box" style="max-height:260px"><div class="drw-list">${allBlocks.join("")}</div></div>`
+          : `<div style="font-size:12.5px;color:var(--muted)">${t("暂无人类审稿意见或 PR 讨论", "No human reviews or PR comments yet.")}</div>`;
+      }
+
+      // Meta badges row
+      const badges = [
+        `<span class="tag tg-co" style="font-family:var(--mono)">${escHtml(item.key)}</span>`,
+        item.pool === "v02_strong" ? `<span class="tag tg-em">v0.2 Strong</span>` : "",
+        item.pool === "v02_bl" ? `<span class="tag tg-oc">v0.2 Borderline</span>` : "",
+        item.kind === "v01_task" ? `<span class="tag tg-pu">v0.1 冻结题</span>` : "",
+        item.domainKey ? domBadge(item.domainKey) : "",
+        item.modality ? modBadge(item.modality) : "",
+        item.capability ? `<span class="tag tg-gr">${escHtml(capShort(item.capability))}</span>` : "",
+        aiBadge(item.aiTier),
+        item.sourcePlatform ? `<span class="tag tg-gr">📦 ${escHtml(item.sourcePlatform)}</span>` : "",
+        item.sourceLicense ? `<span class="tag tg-gr">⚖️ ${escHtml(item.sourceLicense)}</span>` : "",
+        item.watchNote ? `<span class="tag tg-oc">⚠️ ${escHtml(item.watchNote)}</span>` : "",
+      ].filter(Boolean).join(" ");
+
+      stageMainHtml = `
+        <div class="st-header">
+          <div style="flex:1;min-width:260px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${badges}</div>
+            <div style="font-size:17px;font-weight:800;line-height:1.35;color:var(--ink)">
+              ${escHtml(item.title)}
+              ${item.author ? `<span style="font-weight:500;font-size:13px;color:var(--muted);margin-left:8px">by ${ghUserLink(item.author)}</span>` : ""}
+            </div>
+            ${item.taskId && item.title !== item.taskId ? `<div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px">${escHtml(item.taskId)}</div>` : ""}
+          </div>
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(-1)">◀ ${en ? "Prev" : "上一题"}</button>
+            <span style="font-family:var(--mono);font-size:13px;font-weight:700;min-width:54px;text-align:center">${curIdx >= 0 ? `${curIdx + 1} / ${list.length}` : `— / ${list.length}`}</span>
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(1)">${en ? "Next" : "下一题"} ▶</button>
+            ${item.url ? `<a class="btn" target="_blank" rel="noopener" href="${escHtml(item.url)}">GitHub ↗</a>` : ""}
+            <button type="button" class="btn btn-dark" onclick="window.VLECollab.toggleFullscreen()">${STAGE.fullscreen ? (en ? "✕ Exit Fullscreen" : "✕ 退出全屏") : (en ? "⛶ Fullscreen" : "⛶ 全屏大播放")}</button>
+          </div>
+        </div>
+
+        <div class="st-grid">
+          <div class="st-left">
+            ${mediaHtml}
+            <div id="stDocPaneRoot" class="st-card" style="margin-top:12px">
+              ${renderStageDocPaneHtml(item, det, ld)}
+            </div>
+          </div>
+
+          <div class="st-right">
+            <div id="stCommentsRoot">${renderStageCommentsHtml(item)}</div>
+
+            <div class="st-card">
+              <div class="st-card-hd">
+                <span>🤖 ${en ? "AI Pre-Screen Opinion" : "AI 预筛完整意见"}</span>
+                ${aiBadge(item.aiTier)}
+              </div>
+              ${aiBodyHtml}
+            </div>
+
+            <div class="st-card">
+              <div class="st-card-hd">
+                <span>${item.kind === "v01_task" ? (en ? "🧪 v0.1 Audit Risk & Issues" : "🧪 v0.1 体检风险与质疑") : (en ? `🧑‍⚖️ Human Reviews (${hRevs.length}) & PR Discussion (${hCmts.length})` : `🧑‍⚖️ 审稿人意见 (${hRevs.length}) 与 PR 讨论 (${hCmts.length})`)}</span>
+              </div>
+              ${revHtml}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    const wrapCls = STAGE.fullscreen ? "st-shell st-fullscreen" : "st-shell";
+    root.innerHTML = `
+      ${STAGE.fullscreen ? `<div class="drw-backdrop" onclick="window.VLECollab.toggleFullscreen()"></div>` : ""}
+      <div class="${wrapCls}">
+        <div class="st-topbar">
+          <div class="toolbar" style="margin-bottom:0;flex:1">
+            ${playlistChips.map(([k, lbl]) => `
+              <button type="button" class="fchip ${STAGE.playlist === k ? "active" : ""}" onclick="window.VLECollab.setPlaylist('${k}')">${lbl}</button>
+            `).join("")}
+            <select onchange="window.VLECollab.setStageDomain(this.value)" style="font-size:12px">
+              <option value="">${en ? "All 12 Domains" : "全部 12 学科"}</option>
+              ${DOMAINS.map(d => `<option value="${d.key}" ${STAGE.domain === d.key ? "selected" : ""}>${d.code} ${en ? d.en : d.zh}</option>`).join("")}
+            </select>
+            <select onchange="window.VLECollab.openTarget(this.value, true)" style="max-width:260px;font-size:12px">
+              ${list.map((x, idx) => `<option value="${escHtml(x.key)}" ${x.key === STAGE.activeKey ? "selected" : ""}>${idx + 1}. [${x.key}] ${escHtml((x.taskId || x.title).slice(0, 46))}</option>`).join("")}
+            </select>
+          </div>
+          <span style="font-size:12px;color:var(--muted);white-space:nowrap">${en ? "Keys: ← / → switch · Esc exit" : "快捷键：← / → 切题 · 点击下方任意行直达播放"}</span>
+        </div>
+        ${stageMainHtml}
+      </div>`;
+  }
+
+  // ==================== LIGHTWEIGHT TEAM FEED DRAWER (TOP-RIGHT BUTTON ONLY) ====================
+  function renderFeedDrawer() {
     const root = document.getElementById("collabDrawerRoot");
     if (!root) return;
-    if (!COLLAB.drawerOpen) {
+    if (!COLLAB.feedOpen) {
       root.innerHTML = "";
       return;
     }
     const en = isEn();
-    const curHandle = effectiveAuthorHandle();
-
     let bodyHtml = "";
-    if (COLLAB.drawerMode === "unlock") {
+    if (!COLLAB.unlocked) {
       bodyHtml = `
         <div class="drw-box">
-          <div style="font-weight:700;font-size:15px;margin-bottom:6px">🔒 ${en ? "Unlock Private Team Notes & Votes" : "输入群内口令解锁内部私密批注"}</div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px">🔒 ${en ? "Unlock Private Team Notes" : "输入群内口令解锁内部私密批注"}</div>
           <div style="color:var(--ink2);font-size:13px;margin-bottom:12px">
-            ${en
-              ? "All comments & votes are stored in a dedicated private repo (invisible to public PR authors). Enter the team passcode once — no personal GitHub token needed."
-              : "所有讨论与去留表决均加密存入内部专属私有库（外部投稿作者完全不可见）。只需输入一次团队口令，无需配置个人 GitHub Token。"}
+            ${en ? "All comments & votes live in a private repo (invisible to external PR authors)." : "所有讨论与去留表决均加密存入内部私有库（外部投稿作者不可见）。输入一次团队口令即可解锁。"}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="drwPassInput" type="password" placeholder="${en ? "Enter team passcode..." : "输入团队内部口令..."}" style="flex:1;min-width:180px;padding:8px 11px;font-size:13.5px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode()" />
-            <button class="btn btn-dark" onclick="window.VLECollab.submitPasscode()">${en ? "Unlock" : "解锁进入"}</button>
+            <input id="drwPassInput" type="password" placeholder="${en ? "Enter team passcode..." : "输入团队内部口令..."}" style="flex:1;min-width:180px;padding:8px 11px;font-size:13.5px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('drwPassInput')" />
+            <button class="btn btn-dark" onclick="window.VLECollab.submitPasscode('drwPassInput')">${en ? "Unlock" : "解锁"}</button>
           </div>
           ${COLLAB.unlockErr ? `<div style="color:var(--vm);font-weight:600;margin-top:8px">${escHtml(COLLAB.unlockErr)}</div>` : ""}
         </div>`;
-    } else if (COLLAB.drawerMode === "feed") {
+    } else {
       const all = [...COLLAB.comments].reverse();
       const filtered = all.filter(c => {
         if (VF.feedFilter === "conflict") return hasConflictVote(c.target);
@@ -568,7 +1460,7 @@
             ["revise", "🔧 Fix"],
             ["drop", "❌ Drop"],
           ].map(([k, lbl]) => `<button class="fchip ${VF.feedFilter === k ? "active" : ""}" onclick="window.VLECollab.setFeedFilter('${k}')">${lbl}</button>`).join("")}
-          <button class="btn" style="margin-left:auto" onclick="window.VLECollab.refreshNow()">↻ ${en ? "Sync" : "同步"}</button>
+          <button class="btn" style="margin-left:auto" onclick="window.VLECollab.refreshNow()">↻</button>
         </div>
         <div class="drw-list">
           ${filtered.map(c => {
@@ -576,194 +1468,34 @@
             const reg = TARGET_REGISTRY.get(c.target) || {};
             const title = reg.title || c.targetTitle || c.target;
             const safeKey = escHtml(c.target).replace(/'/g, "\\'");
-            return `<div class="drw-cmt" style="cursor:pointer" onclick="window.VLECollab.openTarget('${safeKey}')">
+            return `<div class="drw-cmt" style="cursor:pointer" onclick="window.VLECollab.closeFeed();window.VLECollab.openTarget('${safeKey}')">
               <div class="drw-cmt-hd">
                 <span><b>@${escHtml(c.author)}</b> <span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh}</span></span>
                 <span style="color:var(--muted);font-size:12px">${fmtTimeShort(c.ts)}</span>
               </div>
-              <div style="font-size:12.5px;font-weight:600;color:var(--co);margin:3px 0">${escHtml(c.target)} · ${escHtml(title)}</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--co);margin:3px 0">▶ ${escHtml(c.target)} · ${escHtml(title)}</div>
               ${c.text ? `<div class="drw-cmt-txt">${escHtml(c.text)}</div>` : ""}
             </div>`;
-          }).join("") || `<div style="text-align:center;color:var(--muted);padding:28px">${en ? "No internal comments yet — click 💬 on any task or PR row to start!" : "暂无内部批注 —— 点击任意题目或 PR 右侧的 💬 即可发起讨论与投票"}</div>`}
-        </div>`;
-    } else {
-      const info = COLLAB.activeTarget || { key: "", title: "", url: "", sub: "" };
-      const list = COLLAB.byTarget.get(info.key) || [];
-      const votes = COLLAB.votesByTarget.get(info.key) || { keep: [], borderline: [], revise: [], drop: [] };
-      const voteSummary = ["keep", "borderline", "revise", "drop"].map(k => {
-        const arr = votes[k] || [];
-        if (!arr.length) return "";
-        const vm = VOTE_META[k];
-        return `<div style="font-size:12.5px"><span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh} (${arr.length})</span> ${arr.map(u => ghUserLink(u, true)).join(" ")}</div>`;
-      }).filter(Boolean).join("");
-
-      bodyHtml = `
-        <div class="drw-box" style="margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-            <div>
-              <div style="font-family:var(--mono);font-size:12px;color:var(--muted)">${escHtml(info.key)}</div>
-              <div style="font-weight:700;font-size:15px;margin-top:2px">${escHtml(info.title || info.key)}</div>
-            </div>
-            ${info.url ? `<a class="btn" target="_blank" rel="noopener" href="${escHtml(info.url)}">GitHub ↗</a>` : ""}
-          </div>
-          ${info.sub ? `<div style="font-size:12.5px;color:var(--ink2);margin-top:6px">${info.sub}</div>` : ""}
-          ${voteSummary ? `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:5px">${voteSummary}</div>` : ""}
-        </div>
-
-        <div class="drw-list" style="margin-bottom:14px">
-          ${list.map(c => {
-            const vm = VOTE_META[c.vote] || VOTE_META.note;
-            const canDel = curHandle && curHandle.toLowerCase() === c.author.toLowerCase();
-            return `<div class="drw-cmt">
-              <div class="drw-cmt-hd">
-                <span>${ghUserLink(c.author, true)} <span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh}</span></span>
-                <span style="display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px">
-                  ${fmtTimeShort(c.ts)}
-                  ${canDel ? `<button type="button" class="link-del" onclick="window.VLECollab.deleteComment(${c.id})">${en ? "Delete" : "删除"}</button>` : ""}
-                </span>
-              </div>
-              ${c.text ? `<div class="drw-cmt-txt">${escHtml(c.text)}</div>` : ""}
-            </div>`;
-          }).join("") || `<div style="text-align:center;color:var(--muted);padding:18px;background:var(--paper);border-radius:8px">${en ? "No notes on this item yet. Cast a vote or leave a note below." : "该项暂无内部讨论，在下方选态度或写一句批注即可"}</div>`}
-        </div>
-
-        <div class="drw-compose">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap">
-            <span style="font-size:12.5px;font-weight:700">${en ? "My Handle:" : "我的署名："}</span>
-            <input id="drwAuthorInput" type="text" value="${escHtml(curHandle)}" placeholder="${en ? "Your GitHub handle (e.g. joeyyhu)" : "输入你的 GitHub ID（如 joeyyhu）"}" style="flex:1;min-width:160px;padding:5px 9px;font-size:13px" />
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-            ${Object.entries(VOTE_META).map(([k, vm]) => `
-              <button type="button" class="fchip ${COLLAB.selectedVote === k ? "active" : ""}" onclick="window.VLECollab.setVote('${k}')">${vm.icon} ${en ? vm.en : vm.zh}</button>
-            `).join("")}
-          </div>
-          <textarea id="drwCommentText" rows="3" placeholder="${en ? "Internal note (invisible to external PR author; Cmd/Ctrl+Enter to post)..." : "写内部批注（仅团队可见，不会发到外部作者 PR；按 Cmd/Ctrl+Enter 发送）..."}" onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')window.VLECollab.submitComment()"></textarea>
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
-            <span style="font-size:12px;color:var(--muted)">🔒 ${en ? "Private store" : "仅内部可见"} ${COLLAB.lastSyncAt ? `· ${COLLAB.lastSyncAt}` : ""}</span>
-            <button type="button" class="btn btn-dark" ${COLLAB.posting ? "disabled" : ""} onclick="window.VLECollab.submitComment()">${COLLAB.posting ? (en ? "Posting..." : "发送中...") : (en ? "Post Internal Note" : "发送内部批注")}</button>
-          </div>
+          }).join("") || `<div style="text-align:center;color:var(--muted);padding:28px">${en ? "No team notes yet." : "暂无内部批注 —— 在大屏播放台右侧可直接投票与留言"}</div>`}
         </div>`;
     }
-
     root.innerHTML = `
-      <div class="drw-backdrop" onclick="window.VLECollab.closeDrawer()"></div>
+      <div class="drw-backdrop" onclick="window.VLECollab.closeFeed()"></div>
       <aside class="drw-panel" onclick="event.stopPropagation()">
         <div class="drw-top">
-          <div style="display:flex;gap:8px;align-items:center">
-            <button type="button" class="fchip ${COLLAB.drawerMode === "item" && COLLAB.activeTarget ? "active" : ""}" ${COLLAB.activeTarget ? `onclick="window.VLECollab.switchDrawerMode('item')"` : "disabled"}>${en ? "Current Item" : "当前条目"}</button>
-            <button type="button" class="fchip ${COLLAB.drawerMode === "feed" ? "active" : ""}" onclick="window.VLECollab.switchDrawerMode('feed')">${en ? `All Team Notes (${COLLAB.comments.length})` : `全部团队动态 (${COLLAB.comments.length})`}</button>
-          </div>
-          <button type="button" class="btn" onclick="window.VLECollab.closeDrawer()">✕</button>
+          <b style="font-size:14.5px">💬 ${en ? `Recent Team Notes (${COLLAB.comments.length})` : `全队最新批注动态 (${COLLAB.comments.length})`}</b>
+          <button type="button" class="btn" onclick="window.VLECollab.closeFeed()">✕</button>
         </div>
         <div class="drw-scroll">${bodyHtml}</div>
       </aside>`;
   }
 
-  // ==================== UNIFIED CORPUS BUILDER (ALL POOLS + 12 DOMAINS) ====================
-  function buildUnifiedItems() {
-    const items = [];
-    const v01 = STATE.v01_tasks || [];
-    const v02Branch = STATE.v02_branch_tasks || [];
-    const prs = STATE.prs || [];
-
-    v01.forEach(t => {
-      const dk = t.domainKey || inferDomKey(t.task_id, "");
-      items.push({
-        key: `TASK:${t.task_id}`,
-        pool: t.activeInV02 === false ? "v01_retired" : "v01",
-        poolOrder: 4,
-        taskId: t.task_id,
-        title: t.task_id,
-        domainKey: dk,
-        capability: t.capability || "",
-        modality: t.modality || "",
-        sourcePlatform: t.sourcePlatform || "",
-        author: t.auditor || "",
-        url: `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`,
-        aiTier: "",
-        riskTier: t.riskTier || "",
-        riskNote: t.riskNote || "",
-        linkedIssues: t.linked_issues || [],
-        raw: t,
-      });
-    });
-
-    v02Branch.forEach(b => {
-      const dk = b.domainKey || inferDomKey(b.task_id, "");
-      items.push({
-        key: b.prNumber ? `PR#${b.prNumber}` : `TASK:${b.task_id}`,
-        pool: b.tier === "borderline" ? "v02_bl" : "v02_strong",
-        poolSub: "branch",
-        poolOrder: 1,
-        prNumber: b.prNumber,
-        taskId: b.task_id,
-        title: `${b.task_id}${b.prNumber ? ` (#${b.prNumber})` : ""}`,
-        domainKey: dk,
-        capability: b.capability || "",
-        modality: b.modality || "",
-        sourcePlatform: b.sourcePlatform || "",
-        author: b.author || "",
-        url: b.prUrl || b.treeUrl,
-        treeUrl: b.treeUrl,
-        aiTier: "",
-        watchNote: b.watchNote || "",
-        raw: b,
-      });
-    });
-
-    prs.forEach(p => {
-      if (p.draft) return;
-      const c = classifyPR(p);
-      if (c !== "new") return;
-      const L = lbls(p), m = prMeta(p);
-      const dk = p.domainKey || inferDomKey(p.taskId, p.title);
-      let pool = "open_0_2";
-      let poolOrder = 2;
-      if (L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2) {
-        pool = L.includes("v0.2-borderline") ? "v02_bl" : "v02_strong";
-        poolOrder = 0;
-      } else if (L.includes("waiting-on-author")) {
-        pool = "waiting_author";
-        poolOrder = 3;
-      } else if (m.cnt === 1) {
-        pool = "open_1_2";
-        poolOrder = 1.5;
-      }
-      items.push({
-        key: `PR#${p.number}`,
-        pool,
-        poolSub: "open_pr",
-        poolOrder,
-        prNumber: p.number,
-        taskId: p.taskId || "",
-        title: p.title,
-        domainKey: dk,
-        capability: p.capability || "",
-        modality: p.modality || "",
-        sourcePlatform: p.sourcePlatform || "",
-        author: p.author || "",
-        url: ghItemUrl(p, "PR"),
-        aiTier: p.aiTier || "",
-        isBorderline: L.includes("v0.2-borderline"),
-        approvals: m.cnt,
-        reviewers: [...m.appr, ...m.req],
-        raw: p,
-      });
-    });
-
-    return items;
-  }
-
-  // ==================== VIEW 2: 12-DOMAIN EXPLORER ====================
+  // ==================== SECTION: 12-DOMAIN PANORAMA ====================
   function renderDomainsView() {
     const el = document.getElementById("view-domains");
     if (!el) return;
     const en = isEn();
-    const allItems = buildUnifiedItems();
-
-    // Update top nav badge
-    const navBadge = document.getElementById("navDomCnt");
-    if (navBadge) navBadge.textContent = "12";
+    const allItems = buildUnifiedItems().filter(x => x.prClass === "new" || x.prClass === "v01");
 
     const byDom = {};
     DOMAINS.forEach(d => {
@@ -780,7 +1512,7 @@
       else if (it.pool === "open_0_2") st.open_0_2++;
       else if (it.pool === "waiting_author") st.waiting_author++;
 
-      if (it.pool !== "v01_retired" && it.pool !== "waiting_author") {
+      if (it.pool !== "v01_retired" && it.pool !== "waiting_author" && it.pool !== "draft") {
         if (/^I\./i.test(it.capability)) st.cap1++;
         else if (/^II\./i.test(it.capability)) st.cap2++;
         else if (/^III\./i.test(it.capability)) st.cap3++;
@@ -797,13 +1529,10 @@
       const totActive = s.v01 + v02Tot + revTot;
       const mx = Math.max(1, totActive + s.waiting_author);
       const act = VF.domSelected === d.key ? "active" : "";
-      const domTarget = `DOM:${d.key}`;
-      const domCmts = (COLLAB.byTarget.get(domTarget) || []).length;
-      regTarget(domTarget, { title: `${d.code} ${en ? d.en : d.zh}`, sub: en ? "Domain-wide curation & balance notes" : "学科整体均衡度与选题讨论" });
       return `<div class="dom-card ${act}" onclick="window.VLECollab.toggleDom('${d.key}')">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
           <div><span style="font-family:var(--mono);font-weight:700;color:var(--muted)">${d.code}</span> <b>${en ? d.en : d.zh}</b></div>
-          <button type="button" class="cbtn ${domCmts ? "has" : ""}" onclick="event.stopPropagation();window.VLECollab.openTarget('${domTarget}')">💬${domCmts ? " " + domCmts : ""}</button>
+          <button type="button" class="cbtn" onclick="event.stopPropagation();window.VLECollab.playDomain('${d.key}')" title="${en ? "Play this domain in Big Stage" : "在大屏播放台逐题看该学科"}">▶ ${en ? "Play" : "播放"}</button>
         </div>
         <div style="display:flex;gap:10px;margin:7px 0 6px;font-size:12.5px;flex-wrap:wrap">
           <span>v0.1: <b>${s.v01}</b></span>
@@ -825,6 +1554,7 @@
     }).join("");
 
     const filtered = allItems.filter(it => {
+      if (it.pool === "draft") return false;
       if (VF.domSelected && it.domainKey !== VF.domSelected) return false;
       if (VF.domStage === "v01" && it.pool !== "v01") return false;
       if (VF.domStage === "v02" && it.pool !== "v02_strong" && it.pool !== "v02_bl") return false;
@@ -869,7 +1599,7 @@
 
       <section class="section">
         <div class="sec-hd">
-          <h2 class="sec-title">${VF.domSelected ? `${DOM_MAP[VF.domSelected].code} ${en ? DOM_MAP[VF.domSelected].en : DOM_MAP[VF.domSelected].zh} · ` : ""}${en ? `Multi-Dimension Task Explorer (${filtered.length})` : `多维交叉检索明细（共 ${filtered.length} 项）`}</h2>
+          <h2 class="sec-title">${VF.domSelected ? `${DOM_MAP[VF.domSelected].code} ${en ? DOM_MAP[VF.domSelected].en : DOM_MAP[VF.domSelected].zh} · ` : ""}${en ? `Multi-Dimension Explorer (${filtered.length})` : `多维交叉检索明细（共 ${filtered.length} 项）`}</h2>
           ${VF.domSelected ? `<button class="btn" onclick="window.VLECollab.toggleDom('')">${en ? "Show All 12 Domains" : "显示全部 12 学科"}</button>` : ""}
         </div>
         <div class="toolbar">
@@ -909,7 +1639,7 @@
           </select>
           <input type="text" value="${escHtml(VF.domQ)}" placeholder="${en ? "Search task ID / title / author / source..." : "搜 task_id / 标题 / 作者 / 数据源..."}" oninput="window.VLECollab.setVFSearch('domQ',this.value)" style="min-width:200px" />
         </div>
-        <div class="tbl-wrap" style="max-height:560px">
+        <div class="tbl-wrap" style="max-height:460px">
           <table>
             <thead>
               <tr>
@@ -918,12 +1648,12 @@
                 <th>${en ? "Cap / Modality" : "能力与模态"}</th>
                 <th>${en ? "Task / PR" : "题目 / PR"}</th>
                 <th>${en ? "Author / Source" : "作者 / 来源"}</th>
-                <th>${en ? "Team Notes" : "内部批注"}</th>
+                <th>${en ? "Play & Notes" : "大屏播放与批注"}</th>
               </tr>
             </thead>
-            <tbody id="domExplorerBody">
+            <tbody>
               ${filtered.slice(0, 260).map(it => {
-                const subInfo = `${domBadge(it.domainKey)} ${modBadge(it.modality)} <span class="tag tg-gr">${escHtml(capShort(it.capability))}</span>`;
+                const subInfo = `${domBadge(it.domainKey)} ${modBadge(it.modality)}`;
                 const extraWarn = it.riskTier && RISK_LABELS[it.riskTier]
                   ? ` <span class="tag ${RISK_LABELS[it.riskTier].cls}" title="${escHtml(it.riskNote)}">${en ? RISK_LABELS[it.riskTier].en : RISK_LABELS[it.riskTier].zh}</span>`
                   : (it.watchNote ? ` <span class="tag tg-oc" title="${escHtml(it.watchNote)}">⚠️ ${t("终选观察", "Watch")}</span>` : "");
@@ -948,51 +1678,9 @@
       </section>`;
   }
 
-  // ==================== VIEW 3: UNIFIED v0.2 CANDIDATE POOL ====================
+  // ==================== SECTION: UNIFIED v0.2 CANDIDATE POOL ====================
   function getV02Candidates() {
-    const out = [];
-    (STATE.prs || []).forEach(p => {
-      if (p.draft || classifyPR(p) !== "new") return;
-      const L = lbls(p), m = prMeta(p);
-      if (!(L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2)) return;
-      const isBl = L.includes("v0.2-borderline");
-      out.push({
-        key: `PR#${p.number}`,
-        origin: "open_pool",
-        tier: isBl ? "borderline" : "strong",
-        prNumber: p.number,
-        taskId: p.taskId || "",
-        title: p.title,
-        domainKey: p.domainKey || inferDomKey(p.taskId, p.title),
-        capability: p.capability || "",
-        modality: p.modality || "",
-        sourcePlatform: p.sourcePlatform || "",
-        author: p.author || "",
-        approvals: m.appr,
-        url: ghItemUrl(p, "PR"),
-        watchNote: "",
-      });
-    });
-    (STATE.v02_branch_tasks || []).forEach(b => {
-      out.push({
-        key: b.prNumber ? `PR#${b.prNumber}` : `TASK:${b.task_id}`,
-        origin: "branch",
-        tier: b.tier === "borderline" ? "borderline" : "strong",
-        prNumber: b.prNumber,
-        taskId: b.task_id,
-        title: b.task_id,
-        domainKey: b.domainKey || inferDomKey(b.task_id, ""),
-        capability: b.capability || "",
-        modality: b.modality || "",
-        sourcePlatform: b.sourcePlatform || "",
-        author: b.author || "",
-        approvals: [],
-        url: b.prUrl || b.treeUrl,
-        treeUrl: b.treeUrl,
-        watchNote: b.watchNote || "",
-      });
-    });
-    return out;
+    return buildUnifiedItems().filter(x => x.pool === "v02_strong" || x.pool === "v02_bl");
   }
 
   function renderV02View() {
@@ -1003,15 +1691,17 @@
     const navBadge = document.getElementById("navV02Cnt");
     if (navBadge) navBadge.textContent = String(list.length);
 
-    const openCnt = list.filter(x => x.origin === "open_pool").length;
-    const branchCnt = list.filter(x => x.origin === "branch").length;
-    const strongCnt = list.filter(x => x.tier === "strong").length;
-    const blCnt = list.filter(x => x.tier === "borderline").length;
+    const openCnt = list.filter(x => x.poolSub === "open_pr").length;
+    const branchCnt = list.filter(x => x.poolSub === "branch").length;
+    const strongCnt = list.filter(x => x.pool === "v02_strong").length;
+    const blCnt = list.filter(x => x.pool === "v02_bl").length;
     const votedCnt = list.filter(x => COLLAB.votesByTarget.has(x.key) || (COLLAB.byTarget.get(x.key) || []).length > 0).length;
 
     const filtered = list.filter(x => {
-      if (VF.v02Tier !== "all" && x.tier !== VF.v02Tier) return false;
-      if (VF.v02Src !== "all" && x.origin !== VF.v02Src) return false;
+      const tier = x.pool === "v02_bl" ? "borderline" : "strong";
+      const src = x.poolSub === "open_pr" ? "open_pool" : "branch";
+      if (VF.v02Tier !== "all" && tier !== VF.v02Tier) return false;
+      if (VF.v02Src !== "all" && src !== VF.v02Src) return false;
       if (VF.v02Dom && x.domainKey !== VF.v02Dom) return false;
       if (VF.v02Mod && x.modality !== VF.v02Mod) return false;
       if (!matchesTalkFilter(x.key, VF.v02Talk)) return false;
@@ -1020,16 +1710,17 @@
     });
 
     el.innerHTML = `
-      <div class="stats-meta-bar">
-        <span><b>${en ? "New Non-Merge Candidate Policy Active:" : "新题「过审不提前 Merge」候选池机制已启用："}</b> ${en ? "2/2 approved new tasks stay Open with label <code>v0.2-candidate</code>; earlier 14 staged tasks live on branch <code>v0.2-candidates</code>. Final selection merges into <code>main</code> for v0.2.0." : "新题满 2/2 后保持 Open 并打标 <code>v0.2-candidate</code>（不提前点 Merge，避免误解）；此前已合入的 14 道暂存于 <code>v0.2-candidates</code> 分支。终选通过后一次性合入 <code>main</code> 发正式版。"}</span>
-      </div>
-      <div class="stats-kpi-row">
-        <div class="stats-kpi"><div class="sk-k">${en ? "Total v0.2 Candidates" : "v0.2 候选总池"}</div><div class="sk-v">${list.length}</div><div class="sk-s">${en ? `${openCnt} Open Pool + ${branchCnt} Branch` : `Open 池 ${openCnt} + 暂存分支 ${branchCnt}`}</div></div>
-        <div class="stats-kpi"><div class="sk-k">Strong Accept</div><div class="sk-v" style="color:var(--em)">${strongCnt}</div><div class="sk-s">${en ? "Primary release candidates" : "优先收录候选"}</div></div>
-        <div class="stats-kpi"><div class="sk-k">Borderline</div><div class="sk-v" style="color:var(--oc)">${blCnt}</div><div class="sk-s">${en ? "Comparative selection pool" : "发版前横向择优备选"}</div></div>
-        <div class="stats-kpi"><div class="sk-k">${en ? "Team Discussed / Voted" : "已有内部表决/批注"}</div><div class="sk-v" style="color:var(--co)">${votedCnt} / ${list.length}</div><div class="sk-s">${en ? "Click 💬 on any row to vote" : "点右侧 💬 即可投保留/淘汰票"}</div></div>
-      </div>
       <section class="section">
+        <div class="sec-hd">
+          <h2 class="sec-title">${en ? `v0.2 Unified Candidate Pool (${list.length})` : `v0.2 候选总池（共 ${list.length} 道 · Open 池 ${openCnt} + 暂存分支 ${branchCnt}）`}</h2>
+          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v02', true)">▶ ${en ? "Play All v0.2 in Big Stage" : "在大屏逐题播放全部 v0.2 候选"}</button>
+        </div>
+        <div class="stats-kpi-row" style="margin-bottom:12px">
+          <div class="stats-kpi"><div class="sk-k">${en ? "Total v0.2 Candidates" : "v0.2 候选总池"}</div><div class="sk-v">${list.length}</div><div class="sk-s">${en ? `${openCnt} Open Pool + ${branchCnt} Branch` : `Open 池 ${openCnt} + 暂存分支 ${branchCnt}`}</div></div>
+          <div class="stats-kpi"><div class="sk-k">Strong Accept</div><div class="sk-v" style="color:var(--em)">${strongCnt}</div><div class="sk-s">${en ? "Primary release candidates" : "优先收录候选"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">Borderline</div><div class="sk-v" style="color:var(--oc)">${blCnt}</div><div class="sk-s">${en ? "Comparative selection pool" : "发版前横向择优备选"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Team Discussed / Voted" : "已有内部表决/批注"}</div><div class="sk-v" style="color:var(--co)">${votedCnt} / ${list.length}</div><div class="sk-s">${en ? "Click ▶ to watch & vote" : "点右侧 ▶ 边看原视频边投票"}</div></div>
+        </div>
         <div class="toolbar">
           ${[
             ["all", en ? `All (${list.length})` : `全部候选 (${list.length})`],
@@ -1053,7 +1744,7 @@
           </select>
           <input type="text" value="${escHtml(VF.v02Q)}" placeholder="${en ? "Search candidate task / author..." : "搜候选题目 / 作者..."}" oninput="window.VLECollab.setVFSearch('v02Q',this.value)" />
         </div>
-        <div class="tbl-wrap" style="max-height:580px">
+        <div class="tbl-wrap" style="max-height:480px">
           <table>
             <thead>
               <tr>
@@ -1062,13 +1753,14 @@
                 <th>${en ? "Domain & Modality" : "学科与模态"}</th>
                 <th>${en ? "Task & Watch Notes" : "题目与终选提示"}</th>
                 <th>${en ? "Author" : "作者"}</th>
-                <th>${en ? "Team Vote & Notes" : "全员表决与批注"}</th>
+                <th>${en ? "Play & Team Vote" : "大屏播放与投票"}</th>
               </tr>
             </thead>
             <tbody>
               ${filtered.map(x => {
-                const tierTag = x.tier === "strong" ? `<span class="tag tg-em">Strong</span>` : `<span class="tag tg-oc">Borderline</span>`;
-                const locTag = x.origin === "open_pool"
+                const isBl = x.pool === "v02_bl";
+                const tierTag = isBl ? `<span class="tag tg-oc">Borderline</span>` : `<span class="tag tg-em">Strong</span>`;
+                const locTag = x.poolSub === "open_pr"
                   ? `<span class="tag tg-co">${en ? "Open Pool" : "Open 候选池"}</span>`
                   : `<span class="tag tg-gr">${en ? "Branch" : "暂存分支"}</span>`;
                 return `<tr>
@@ -1091,7 +1783,7 @@
       </section>`;
   }
 
-  // ==================== VIEW 4: UPGRADED v0.1 122-TASK AUDIT ====================
+  // ==================== SECTION: v0.1 122-TASK AUDIT ====================
   function renderV01View() {
     const el = document.getElementById("view-v01");
     if (!el) return;
@@ -1123,14 +1815,17 @@
     });
 
     el.innerHTML = `
-      <div class="stats-kpi-row">
-        <div class="stats-kpi"><div class="sk-k">${en ? "Frozen v0.1 Corpus" : "v0.1 冻结基准总题数"}</div><div class="sk-v">${tasks.length}</div><div class="sk-s">${en ? "main stays frozen; retirements apply to v0.2" : "main 保持冻结，淘汰/整改在 v0.2 生效"}</div></div>
-        <div class="stats-kpi"><div class="sk-k">${en ? "Tier 1 CV / Shortcut Hits" : "Tier 1 经典CV/非视觉捷径"}</div><div class="sk-v" style="color:var(--vm)">${t1Cnt}</div><div class="sk-s">${en ? "Verified reward=1 via template/audio/packet" : "已实证通用CV或纯音频/包大小满分"}</div></div>
-        <div class="stats-kpi"><div class="sk-k">${en ? "Static Classification Wrappers" : "独立静图分类/检测套壳"}</div><div class="sk-v" style="color:var(--oc)">${wrapCnt}</div><div class="sk-s">${en ? "Flagged under §2.1 #5 rule" : "撞本轮 §2.1 #5 独立静图套壳原则"}</div></div>
-        <div class="stats-kpi"><div class="sk-k">${en ? "Community Flagged / Voted" : "社区点名 / 已内部表决"}</div><div class="sk-v" style="color:var(--co)">${issCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Click 💬 to vote Keep / Revise / Drop" : "无需改 CSV，点右侧 💬 直接投票批注"}</div></div>
-      </div>
-
       <section class="section">
+        <div class="sec-hd">
+          <h2 class="sec-title">${en ? `v0.1 122-Task Audit & Retirement Board` : `v0.1 122 题存量体检与去留表决`}</h2>
+          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v01_risk', true)">▶ ${en ? "Play Flagged v0.1 in Big Stage" : "在大屏逐题核查 v0.1 高危/争议题"}</button>
+        </div>
+        <div class="stats-kpi-row" style="margin-bottom:12px">
+          <div class="stats-kpi"><div class="sk-k">${en ? "Frozen v0.1 Corpus" : "v0.1 冻结总题数"}</div><div class="sk-v">${tasks.length}</div><div class="sk-s">${en ? "main stays frozen; changes ship in v0.2" : "main 冻结，淘汰/整改在 v0.2 生效"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Tier 1 CV / Shortcut Hits" : "Tier 1 经典CV/捷径"}</div><div class="sk-v" style="color:var(--vm)">${t1Cnt}</div><div class="sk-s">${en ? "Verified reward=1 via template/audio" : "已实证通用CV或音频/包大小满分"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Static Classification Wrappers" : "独立静图分类套壳"}</div><div class="sk-v" style="color:var(--oc)">${wrapCnt}</div><div class="sk-s">${en ? "Flagged under §2.1 #5 rule" : "撞本轮 §2.1 #5 独立静图套壳原则"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Community Flagged / Voted" : "社区点名 / 已内部表决"}</div><div class="sk-v" style="color:var(--co)">${issCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Click ▶ to watch video & vote" : "点右侧 ▶ 边看原视频答案边投票"}</div></div>
+        </div>
         <div class="toolbar">
           ${[
             ["all", en ? `All (${tasks.length})` : `全部 (${tasks.length})`],
@@ -1160,7 +1855,7 @@
           </select>
           <input type="text" value="${escHtml(VF.v01Q)}" placeholder="${en ? "Search task_id / risk / source..." : "搜题目 ID / 风险原因 / 数据源..."}" oninput="window.VLECollab.setVFSearch('v01Q',this.value)" />
         </div>
-        <div class="tbl-wrap" style="max-height:600px">
+        <div class="tbl-wrap" style="max-height:480px">
           <table>
             <thead>
               <tr>
@@ -1168,7 +1863,7 @@
                 <th>${en ? "Domain & Modality" : "学科与模态"}</th>
                 <th>${en ? "Audit Risk & Principle Check" : "本轮新原则体检扫描结论"}</th>
                 <th>${en ? "Issues / Fix PRs" : "关联 Issue / 修复 PR"}</th>
-                <th>${en ? "Team Vote & Notes" : "全员表决与批注"}</th>
+                <th>${en ? "Play & Team Vote" : "大屏播放与表决"}</th>
               </tr>
             </thead>
             <tbody>
@@ -1201,7 +1896,7 @@
       </section>`;
   }
 
-  // ==================== CUSTOM HANDLE CHIP ====================
+  // ==================== CUSTOM HANDLE & NAVIGATION HELPERS ====================
   function syncCustomChip() {
     const btn = document.getElementById("customUserBtn");
     if (!btn) return;
@@ -1236,6 +1931,80 @@
     renderAll();
   }
 
+  function openTarget(targetKey, noScroll) {
+    if (!targetKey) return;
+    STAGE.activeKey = targetKey;
+    STAGE.assetIdx = 0;
+    STAGE.docTab = "instruction";
+    STAGE.aiExpanded = false;
+    STAGE.loadedData = null;
+
+    // Ensure target is in current playlist or switch playlist to match
+    const curList = getPlaylistItems();
+    if (!curList.some(x => x.key === targetKey)) {
+      const it = findItemByKey(targetKey);
+      if (it) {
+        STAGE.domain = "";
+        if (it.pool === "v02_strong" || it.pool === "v02_bl") STAGE.playlist = "v02";
+        else if (it.pool === "open_1_2" || it.pool === "open_0_2") STAGE.playlist = "in_review";
+        else if (it.prClass === "new" && it.kind === "open_pr") STAGE.playlist = "all_new";
+        else if (it.kind === "v01_task") STAGE.playlist = "v01_all";
+        else if (it.pool === "fix") STAGE.playlist = "fix";
+        else if (it.pool === "design" || it.kind === "issue") STAGE.playlist = "design";
+      }
+    }
+    renderStage();
+    loadStageContent(true);
+    if (!noScroll && !STAGE.fullscreen) {
+      const sec = document.getElementById("sec-stage");
+      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function stepStage(delta) {
+    const list = getPlaylistItems();
+    if (!list.length) return;
+    const idx = list.findIndex(x => x.key === STAGE.activeKey);
+    const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+    openTarget(list[nextIdx].key, true);
+  }
+
+  function refreshAllCollabUI() {
+    updateFeedHeaderBtn();
+    // Update comments pane in-place without rebuilding <video> if active item is already rendered
+    if (document.getElementById("stCommentsRoot") && STAGE.activeKey) {
+      renderStageCommentsOnly();
+    } else {
+      renderStage();
+    }
+    renderDomainsView();
+    renderV02View();
+    renderV01View();
+    renderFeedDrawer();
+    if (typeof renderFix === "function") renderFix();
+    if (typeof renderNew === "function") renderNew();
+    if (typeof renderAudit === "function") renderAudit();
+  }
+
+  // Keyboard shortcuts: Left / Right arrow to step through Big Stage, Esc to exit fullscreen/feed
+  document.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "Escape") {
+      if (STAGE.fullscreen) {
+        STAGE.fullscreen = false;
+        renderStage();
+      } else if (COLLAB.feedOpen) {
+        COLLAB.feedOpen = false;
+        renderFeedDrawer();
+      }
+    } else if (e.key === "ArrowLeft") {
+      stepStage(-1);
+    } else if (e.key === "ArrowRight") {
+      stepStage(1);
+    }
+  });
+
   // ==================== PUBLIC HOOKS ====================
   window.VLECollab = {
     DOMAINS,
@@ -1250,41 +2019,120 @@
     matchesTalkFilter,
     getV02Candidates,
     openTarget,
-    openFeed,
-    closeDrawer,
-    setVote,
+    stepStage,
+    setPlaylist: (pl, scrollTo) => {
+      STAGE.playlist = pl;
+      const list = getPlaylistItems();
+      STAGE.activeKey = list.length ? list[0].key : "";
+      STAGE.assetIdx = 0;
+      STAGE.docTab = "instruction";
+      STAGE.loadedData = null;
+      renderStage();
+      if (STAGE.activeKey) loadStageContent(true);
+      if (scrollTo && !STAGE.fullscreen) {
+        const sec = document.getElementById("sec-stage");
+        if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    setStageDomain: dk => {
+      STAGE.domain = dk;
+      const list = getPlaylistItems();
+      if (list.length && !list.some(x => x.key === STAGE.activeKey)) {
+        STAGE.activeKey = list[0].key;
+        STAGE.assetIdx = 0;
+        STAGE.loadedData = null;
+      }
+      renderStage();
+      if (STAGE.activeKey) loadStageContent(false);
+    },
+    playDomain: dk => {
+      STAGE.domain = dk;
+      STAGE.playlist = "all_new";
+      let list = getPlaylistItems();
+      if (!list.length) {
+        STAGE.playlist = "v02";
+        list = getPlaylistItems();
+      }
+      if (!list.length) {
+        STAGE.playlist = "v01_all";
+        list = getPlaylistItems();
+      }
+      STAGE.activeKey = list.length ? list[0].key : "";
+      STAGE.assetIdx = 0;
+      STAGE.loadedData = null;
+      renderStage();
+      if (STAGE.activeKey) loadStageContent(true);
+      const sec = document.getElementById("sec-stage");
+      if (sec) sec.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    setStageAsset: idx => {
+      STAGE.assetIdx = idx;
+      renderStage();
+    },
+    setStageDocTab: tab => {
+      STAGE.docTab = tab;
+      renderStageDocPaneOnly();
+    },
+    previewFile: async path => {
+      if (!STAGE.loadedData) return;
+      STAGE.customFilePath = path;
+      STAGE.docTab = "file";
+      STAGE.loadedData.docs.custom = { path, text: t("正在读取文件...", "Loading file...") };
+      renderStageDocPaneOnly();
+      const r = await fetchTextFile(STAGE.loadedData.repo, STAGE.loadedData.ref, path);
+      if (STAGE.loadedData) {
+        STAGE.loadedData.docs.custom = { path, text: r.ok ? r.text : t("无法读取该文件（可能为二进制文件）", "Could not read file (binary or unavailable).") };
+        renderStageDocPaneOnly();
+      }
+    },
+    toggleAiExpand: () => {
+      STAGE.aiExpanded = !STAGE.aiExpanded;
+      renderStage();
+    },
+    toggleFullscreen: () => {
+      STAGE.fullscreen = !STAGE.fullscreen;
+      renderStage();
+    },
+    videoFallback: loadVideoBlobFallback,
+    openFeed: () => {
+      COLLAB.feedOpen = true;
+      renderFeedDrawer();
+    },
+    closeFeed: () => {
+      COLLAB.feedOpen = false;
+      renderFeedDrawer();
+    },
+    setFeedFilter: f => {
+      VF.feedFilter = f;
+      renderFeedDrawer();
+    },
+    setVote: v => {
+      COLLAB.selectedVote = v;
+      renderStageCommentsOnly();
+    },
     submitComment,
     deleteComment: deleteOwnComment,
     submitPasscode: submitPasscodeUnlock,
     promptCustomUser,
     refreshNow: () => fetchComments(true),
-    switchDrawerMode: m => {
-      COLLAB.drawerMode = COLLAB.unlocked ? m : "unlock";
-      renderDrawer();
-    },
-    setFeedFilter: f => {
-      VF.feedFilter = f;
-      renderDrawer();
-    },
     toggleDom: dk => {
       VF.domSelected = VF.domSelected === dk ? "" : dk;
       renderDomainsView();
     },
     setVF: (k, v) => {
       VF[k] = v;
-      if (CURRENT_VIEW === "domains") renderDomainsView();
-      else if (CURRENT_VIEW === "v02") renderV02View();
-      else if (CURRENT_VIEW === "v01") renderV01View();
+      if (k.startsWith("dom")) renderDomainsView();
+      else if (k.startsWith("v02")) renderV02View();
+      else if (k.startsWith("v01")) renderV01View();
     },
     setVFSearch: (k, v) => {
       VF[k] = v;
-      // Avoid destroying input focus by updating in place or keeping cursor
-      const activeId = document.activeElement && document.activeElement.placeholder;
-      if (CURRENT_VIEW === "domains") renderDomainsView();
-      else if (CURRENT_VIEW === "v02") renderV02View();
-      else if (CURRENT_VIEW === "v01") renderV01View();
-      if (activeId) {
-        const inp = [...document.querySelectorAll("input[type='text']")].find(x => x.placeholder === activeId);
+      const activePh = document.activeElement && document.activeElement.placeholder;
+      if (k.startsWith("dom")) renderDomainsView();
+      else if (k.startsWith("v02")) renderV02View();
+      else if (k.startsWith("v01")) renderV01View();
+      if (activePh) {
+        const inp = [...document.querySelectorAll("input[type='text']")].find(x => x.placeholder === activePh);
         if (inp) {
           inp.focus();
           const len = inp.value.length;
@@ -1295,20 +2143,25 @@
     onRenderAll: () => {
       syncCustomChip();
       updateFeedHeaderBtn();
-      // Keep top nav counts updated even before visiting tabs
-      const navV02 = document.getElementById("navV02Cnt");
-      if (navV02) navV02.textContent = String(getV02Candidates().length);
-      const navV01 = document.getElementById("navV01Cnt");
-      if (navV01) navV01.textContent = String((STATE.v01_tasks || []).length || 122);
-      if (CURRENT_VIEW === "domains") renderDomainsView();
-      else if (CURRENT_VIEW === "v02") renderV02View();
-      else if (CURRENT_VIEW === "v01") renderV01View();
+      const prevKey = STAGE.activeKey;
+      ensureActiveStageItem();
+      if (!STAGE.loadedData || STAGE.loadedData.key !== STAGE.activeKey) {
+        renderStage();
+        if (STAGE.activeKey) loadStageContent(false);
+      } else if (prevKey !== STAGE.activeKey) {
+        renderStage();
+      } else {
+        renderStageCommentsOnly();
+      }
+      renderDomainsView();
+      renderV02View();
+      renderV01View();
     },
     init: async () => {
       syncCustomChip();
       updateFeedHeaderBtn();
-      await tryAutoUnlock();
-      updateFeedHeaderBtn();
+      await Promise.all([loadDetailsJson(), tryAutoUnlock()]);
+      refreshAllCollabUI();
     },
   };
 })();
