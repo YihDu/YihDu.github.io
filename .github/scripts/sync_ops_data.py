@@ -18,18 +18,34 @@ from pathlib import Path
 REPO = "vision-last-exam/vision-last-exam"
 STAGING_BRANCH = "v0.2-candidates"
 REVIEWERS = [
-    "bijiaxihh",
-    "joeyyhu",
-    "Qiming-Zhu",
-    "hongxing-pan",
     "lijm48",
-    "rosierao",
+    "tongxuluo",
     "WangRongsheng",
-    "satsuki2486441738",
-    "haideraltahan",
     "hxwxss",
+    "haideraltahan",
+    "Qiming-Zhu",
+    "joeyyhu",
+    "YihDu",
+    "bijiaxihh",
+    "hongxing-pan",
+    "rosierao",
+    "satsuki2486441738",
 ]
-REVIEWER_CAPS = {"haideraltahan": 12}
+REVIEWER_CAPS: dict[str, int] = {}
+DOMAIN_REVIEWERS = {
+    "phys": ["lijm48", "tongxuluo"],
+    "med": ["WangRongsheng"],
+    "bio": ["hxwxss", "haideraltahan"],
+    "ind": ["lijm48", "haideraltahan"],
+    "geo": ["Qiming-Zhu", "joeyyhu"],
+    "trans": ["YihDu", "Qiming-Zhu"],
+    "sport": ["YihDu", "bijiaxihh"],
+    "game": ["joeyyhu", "hongxing-pan"],
+    "music": ["bijiaxihh", "YihDu"],
+    "art": ["rosierao", "tongxuluo"],
+    "comm": ["satsuki2486441738", "hongxing-pan"],
+    "forensics": ["satsuki2486441738", "hongxing-pan"],
+}
 DESIGN_ADMINS = ["tongxuluo", "bijiaxihh"]
 MERGE_MAINTAINERS = ["YihDu", "tongxuluo", "bijiaxihh", "WangRongsheng"]
 REVERTED_PRS = {7, 9, 11, 45, 105, 140, 146, 196, 209}
@@ -1208,6 +1224,7 @@ def main() -> int:
         "v01_tasks": v01_tasks,
         "v02_branch_tasks": v02_branch_tasks,
         "workload": {"reviewers": wl_reviewers, "design": wl_design, "caps": REVIEWER_CAPS},
+        "domain_reviewers": DOMAIN_REVIEWERS,
         "prescreen": prescreen_meta,
         "ops_health": ops_health,
         "merge_maintainers": MERGE_MAINTAINERS,
