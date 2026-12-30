@@ -37,6 +37,7 @@
   const VIDEO_RE = /\.(mp4|webm|mov|m4v|mkv|avi|ogv)$/i;
   const AUDIO_RE = /\.(wav|mp3|flac|ogg|m4a|aac)$/i;
   const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp|tiff?|svg)$/i;
+  const UNSUPPORTED_MEDIA_RE = /\.(avi|mkv|tiff?)$/i;
 
   // Realtime encrypted collab state
   const COLLAB = {
@@ -62,6 +63,7 @@
     prs: {},
     v02: {},
     v01: {},
+    issues: {},
   };
   const FILE_CACHE = new Map();       // "repo@ref/path" -> { ok, text, err }
   const BLOB_URL_CACHE = new Map();   // rawUrl -> objectURL
@@ -76,6 +78,7 @@
     activeKey: "",
     fullscreen: false,
     assetIdx: 0,
+    baseTaskIdx: 0,
     docTab: "instruction", // "instruction" | "gt" | "solve" | "eval" | "meta" | "prbody" | "file"
     rightTab: "notes",     // "notes" | "ai" | "reviews"
     customFilePath: "",
@@ -232,6 +235,7 @@
         DETAILS.prs = d.prs || {};
         DETAILS.v02 = d.v02 || {};
         DETAILS.v01 = d.v01 || {};
+        DETAILS.issues = d.issues || {};
         DETAILS.loaded = true;
         if (STAGE.activeKey) loadStageContent(true);
       }
@@ -245,6 +249,10 @@
 
   function jsdelivrUrl(repo, ref, path) {
     const cleanPath = String(path || "").split("/").map(encodeURIComponent).join("/");
+    // jsDelivr treats dotted refs like @v0.2-candidates as semver tags -> 404; only use jsDelivr for 40-char SHA or main
+    if (!(/^[0-9a-f]{40}$/i.test(String(ref || "")) || ref === "main")) {
+      return rawUrl(repo, ref, path);
+    }
     return `https://cdn.jsdelivr.net/gh/${repo}@${encodeURIComponent(ref)}/${cleanPath}`;
   }
 
@@ -274,12 +282,12 @@
     return res;
   }
 
-  // Fallback for >20MB videos where jsDelivr rejects size limit: fetch raw blob with video/mp4 MIME
+  // Progress-streaming Blob fallback for >20MB videos where jsDelivr returns 403
   async function loadVideoBlobFallback(vidEl, rawU, fbRawU) {
     if (!vidEl || vidEl.dataset.blobTried === "1") return;
     vidEl.dataset.blobTried = "1";
     const statusEl = document.getElementById("stMediaStatus");
-    if (statusEl) statusEl.textContent = t("原视频较大，正在从 GitHub Raw 缓冲加载...", "Large video — buffering via GitHub Raw...");
+    if (statusEl) statusEl.textContent = t("原视频超过 CDN 20MB 限制，正在从 GitHub Raw 缓冲加载...", "Video >20MB — buffering via GitHub Raw...");
     if (BLOB_URL_CACHE.has(rawU)) {
       vidEl.src = BLOB_URL_CACHE.get(rawU);
       if (statusEl) statusEl.textContent = "";
@@ -290,17 +298,44 @@
       try {
         const r = await fetch(u);
         if (!r.ok) continue;
-        const ab = await r.arrayBuffer();
-        const ext = (u.split(".").pop() || "mp4").toLowerCase();
-        const mime = ext === "webm" ? "video/webm" : (ext === "mov" ? "video/quicktime" : "video/mp4");
-        const blobUrl = URL.createObjectURL(new Blob([ab], { type: mime }));
+        const total = Number(r.headers.get("Content-Length") || 0);
+        let blob;
+        if (r.body && r.body.getReader && total > 0) {
+          const reader = r.body.getReader();
+          const chunks = [];
+          let loaded = 0;
+          let lastPct = -1;
+          const totMb = (total / 1048576).toFixed(1);
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.byteLength;
+            const pct = Math.min(99, Math.round((loaded / total) * 100));
+            if (pct !== lastPct && statusEl) {
+              lastPct = pct;
+              statusEl.textContent = t(`原视频 ${totMb} MB，正在缓冲 ${pct}%...`, `Buffering ${totMb} MB video (${pct}%)...`);
+            }
+          }
+          const ext = (u.split(".").pop() || "mp4").toLowerCase();
+          const mime = ext === "webm" ? "video/webm" : (ext === "mov" ? "video/quicktime" : "video/mp4");
+          blob = new Blob(chunks, { type: mime });
+        } else {
+          const ab = await r.arrayBuffer();
+          const ext = (u.split(".").pop() || "mp4").toLowerCase();
+          const mime = ext === "webm" ? "video/webm" : (ext === "mov" ? "video/quicktime" : "video/mp4");
+          blob = new Blob([ab], { type: mime });
+        }
+        const blobUrl = URL.createObjectURL(blob);
         BLOB_URL_CACHE.set(rawU, blobUrl);
-        vidEl.src = blobUrl;
-        if (statusEl) statusEl.textContent = "";
+        if (document.contains(vidEl)) {
+          vidEl.src = blobUrl;
+          if (statusEl) statusEl.textContent = "";
+        }
         return;
       } catch (_) {}
     }
-    if (statusEl) statusEl.textContent = t("浏览器无法直连播放该视频（可能为私有/已删 Fork 或非 H.264 编码），请点右上角原文件链接下载查看", "Unable to stream directly (deleted fork or non-H.264 codec); use direct file link above.");
+    if (statusEl) statusEl.textContent = t("浏览器无法直连播放该视频（可能为私有/已删 Fork 或非 H.264 编码），请点下方「原文件 ↗」下载查看", "Unable to stream directly (deleted fork or non-H.264 codec); use Raw link below.");
   }
 
   // ==================== WEBCRYPTO VAULT & PRIVATE GITHUB COMMENTS ====================
@@ -631,6 +666,11 @@
     }
   }
 
+  function isFixPr(p) {
+    const L = lbls(p), tl = (p.title || "").toLowerCase();
+    return L.includes("task-fix") || tl.startsWith("[fix]") || tl.startsWith("fix(");
+  }
+
   // ==================== UNIFIED CORPUS BUILDER ====================
   function buildUnifiedItems() {
     const items = [];
@@ -643,10 +683,11 @@
     prs.forEach(p => {
       const c = classifyPR(p);
       const L = lbls(p), m = prMeta(p);
+      const fixFlag = isFixPr(p);
       const dk = p.domainKey || inferDomKey(p.taskId, p.title);
       let pool = "open_0_2";
       let poolOrder = 2;
-      if (c === "fix") {
+      if (fixFlag) {
         pool = "fix";
         poolOrder = 2.5;
       } else if (c === "design") {
@@ -673,12 +714,15 @@
       items.push({
         key,
         kind: "open_pr",
-        prClass: c,
+        prClass: fixFlag ? "fix" : c,
+        isFix: fixFlag,
+        isDesign: L.includes("design-todo"),
         pool,
         poolSub: "open_pr",
         poolOrder,
         prNumber: p.number,
         taskId: p.taskId || "",
+        touchedTasks: p.touchedTasks || [],
         title: p.title,
         domainKey: dk,
         capability: p.capability || "",
@@ -739,7 +783,11 @@
       const key = `TASK:${t.task_id}`;
       if (seenKeys.has(key)) return;
       seenKeys.add(key);
-      const isFlagged = Boolean(t.riskTier || (t.linked_issues && t.linked_issues.length));
+      const isHighRisk = Boolean(
+        t.isHighRisk !== undefined
+          ? t.isHighRisk
+          : (t.activeInV02 !== false && t.riskTier && t.riskTier !== "retired")
+      );
       items.push({
         key,
         kind: "v01_task",
@@ -753,15 +801,18 @@
         modality: t.modality || "",
         sourcePlatform: t.sourcePlatform || "",
         author: t.auditor || "",
-        assignedTo: isFlagged ? ["bijiaxihh"] : (t.auditor ? [t.auditor] : []),
+        assignedTo: isHighRisk ? ["bijiaxihh"] : (t.auditor ? [t.auditor] : []),
         url: `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`,
         headRepo: REPO,
         headSha: "main",
         aiTier: "",
+        isHighRisk,
         riskTier: t.riskTier || "",
         riskNote: t.riskNote || "",
         linkedIssues: t.linked_issues || [],
+        targetedIssues: t.targeted_issues || [],
         openFixPrs: t.open_fix_prs || [],
+        mergedFixPrs: t.merged_fix_prs || [],
         raw: t,
       });
     });
@@ -779,12 +830,16 @@
       const num = Number(key.slice(4));
       const iss = (STATE.issues || []).find(i => i.number === num);
       if (iss) {
+        const firstTid = (iss.mentionedTasks && iss.mentionedTasks[0]) || "";
         return {
           key,
           kind: "issue",
-          pool: "design",
+          pool: lbls(iss).includes("task-fix") ? "fix" : "design",
+          taskId: firstTid,
+          domainKey: inferDomKey(firstTid, iss.title),
           title: iss.title,
           author: iss.author || "",
+          assignedTo: (iss.assignees || []).map(a => a && a.login).filter(Boolean),
           url: ghItemUrl(iss, "Issue"),
           labels: lbls(iss),
           raw: iss,
@@ -819,21 +874,29 @@
     return assigned.includes(revFilter.toLowerCase());
   }
 
-  function getOpenAssignedUniverse() {
-    const all = buildUnifiedItems();
-    const openPrs = all.filter(x => x.kind === "open_pr" && !x.raw.draft);
-    const openIssues = (STATE.issues || []).map(iss => ({
+  function buildIssueStageItem(iss) {
+    const firstTid = (iss.mentionedTasks && iss.mentionedTasks[0]) || "";
+    const isFixIss = lbls(iss).includes("task-fix");
+    return {
       key: `ISS#${iss.number}`,
       kind: "issue",
-      prClass: lbls(iss).includes("design-todo") ? "design" : "fix",
-      pool: lbls(iss).includes("design-todo") ? "design" : "fix",
+      prClass: isFixIss ? "fix" : "design",
+      pool: isFixIss ? "fix" : "design",
+      taskId: firstTid,
+      domainKey: inferDomKey(firstTid, iss.title),
       title: iss.title,
       author: iss.author || "",
       url: ghItemUrl(iss, "Issue"),
       assignedTo: (iss.assignees || []).map(a => a && a.login).filter(Boolean),
       labels: lbls(iss),
       raw: iss,
-    }));
+    };
+  }
+
+  function getOpenAssignedUniverse() {
+    const all = buildUnifiedItems();
+    const openPrs = all.filter(x => x.kind === "open_pr" && !x.raw.draft);
+    const openIssues = (STATE.issues || []).map(buildIssueStageItem);
     return [...openPrs, ...openIssues];
   }
 
@@ -857,26 +920,21 @@
       list = all.filter(x => x.prClass === "new" && x.kind === "open_pr" && !x.raw.draft);
       list.sort((a, b) => comparePrPriority(a.raw, b.raw));
     } else if (STAGE.playlist === "v01_risk") {
-      list = all.filter(x => x.kind === "v01_task" && (x.riskTier || (x.linkedIssues && x.linkedIssues.length)));
+      list = all.filter(x => x.kind === "v01_task" && x.isHighRisk);
     } else if (STAGE.playlist === "v01_all") {
       list = all.filter(x => x.kind === "v01_task");
     } else if (STAGE.playlist === "fix") {
-      list = all.filter(x => x.pool === "fix" && !x.raw.draft);
+      const fixPrs = all.filter(x => x.kind === "open_pr" && x.isFix)
+        .sort((a, b) => (Number(Boolean(a.raw.draft)) - Number(Boolean(b.raw.draft))) || ((b.prNumber || 0) - (a.prNumber || 0)));
+      const fixIssues = (STATE.issues || [])
+        .filter(i => lbls(i).includes("task-fix"))
+        .map(buildIssueStageItem)
+        .sort((a, b) => (b.raw.number || 0) - (a.raw.number || 0));
+      list = [...fixPrs, ...fixIssues];
     } else if (STAGE.playlist === "design") {
-      list = all.filter(x => x.pool === "design");
-      (STATE.issues || []).filter(i => lbls(i).includes("design-todo")).forEach(iss => {
-        list.push({
-          key: `ISS#${iss.number}`,
-          kind: "issue",
-          pool: "design",
-          title: iss.title,
-          author: iss.author || "",
-          url: ghItemUrl(iss, "Issue"),
-          assignedTo: (iss.assignees || []).map(a => a && a.login).filter(Boolean),
-          labels: lbls(iss),
-          raw: iss,
-        });
-      });
+      const desPrs = all.filter(x => x.kind === "open_pr" && x.isDesign);
+      const desIssues = (STATE.issues || []).filter(i => lbls(i).includes("design-todo")).map(buildIssueStageItem);
+      list = [...desPrs, ...desIssues];
     } else if (STAGE.playlist === "commented") {
       list = all.filter(x => (COLLAB.byTarget.get(x.key) || []).length > 0);
     } else {
@@ -903,6 +961,9 @@
     if (item.kind === "v01_task" && item.taskId) {
       return DETAILS.v01[item.taskId] || {};
     }
+    if (item.kind === "issue" && item.raw && item.raw.number) {
+      return DETAILS.issues[String(item.raw.number)] || {};
+    }
     return {};
   }
 
@@ -913,81 +974,165 @@
     const seq = ++STAGE.loadingSeq;
 
     const det = getDetailRecord(item);
-    const repo = det.headRepo || item.headRepo || REPO;
-    const ref = det.headSha || item.headSha || (item.kind === "v02_branch" ? (STATE.staging_branch || "v0.2-candidates") : "main");
-    let files = Array.isArray(det.files) && det.files.length ? [...det.files] : (EXTRA_FILES_CACHE.get(item.key) || []);
+    const prRepo = det.headRepo || item.headRepo || REPO;
+    const prRef = det.headSha || item.headSha || (item.kind === "v02_branch" ? (STATE.staging_branch || "v0.2-candidates") : "main");
 
-    // If files not yet in details.json for an open PR, try lightweight fallback from known task path
-    if (!files.length && item.taskId) {
-      files = [
-        `tasks/${item.taskId}/instruction.md`,
-        `tasks/${item.taskId}/task.toml`,
-        `tasks/${item.taskId}/solution/solve.sh`,
-        `tasks/${item.taskId}/tests/evaluate.py`,
-        `tasks/${item.taskId}/tests/gt.json`,
-        `tasks/${item.taskId}/tests/test.sh`,
-      ];
+    // Resolve Fix PR / Issue baseTasks (original tasks from v0.2-candidates or main)
+    const baseTasks = Array.isArray(det.baseTasks) ? det.baseTasks : [];
+    const safeBtIdx = baseTasks.length ? Math.min(STAGE.baseTaskIdx, baseTasks.length - 1) : 0;
+    const activeBase = baseTasks[safeBtIdx] || null;
+
+    const changedSet = new Set(Array.isArray(det.prChangedFiles) ? det.prChangedFiles : []);
+    const largeSet = new Set([
+      ...((det.largeFiles) || []),
+      ...((activeBase && activeBase.largeFiles) || []),
+    ]);
+
+    // Build unified file map: path -> { path, repo, ref, modified, baseRepo, baseRef, isLarge }
+    const fileMap = new Map();
+    if (activeBase && Array.isArray(activeBase.files)) {
+      for (const fp of activeBase.files) {
+        if (!fp) continue;
+        const isMod = item.kind === "open_pr" && changedSet.has(fp);
+        fileMap.set(fp, {
+          path: fp,
+          repo: isMod ? prRepo : REPO,
+          ref: isMod ? prRef : activeBase.ref,
+          modified: isMod,
+          baseRepo: REPO,
+          baseRef: activeBase.ref,
+          isLarge: largeSet.has(fp),
+        });
+      }
+      // Also include any PR-modified files (including new files added by the Fix PR or files on other tasks)
+      if (item.kind === "open_pr") {
+        const prFiles = Array.isArray(det.files) ? det.files : [];
+        for (const fp of prFiles) {
+          if (!fp) continue;
+          const belongsToActive = fp.startsWith(`tasks/${activeBase.taskId}/`);
+          const belongsToAnyTask = fp.startsWith("tasks/");
+          if (belongsToActive || !belongsToAnyTask) {
+            const prev = fileMap.get(fp);
+            fileMap.set(fp, {
+              path: fp,
+              repo: prRepo,
+              ref: prRef,
+              modified: true,
+              baseRepo: prev ? prev.baseRepo : REPO,
+              baseRef: prev ? prev.baseRef : activeBase.ref,
+              isLarge: largeSet.has(fp),
+            });
+          }
+        }
+      }
+    } else {
+      let files = Array.isArray(det.files) && det.files.length ? [...det.files] : (EXTRA_FILES_CACHE.get(item.key) || []);
+      if (!files.length && item.taskId) {
+        files = [
+          `tasks/${item.taskId}/instruction.md`,
+          `tasks/${item.taskId}/task.toml`,
+          `tasks/${item.taskId}/solution/solve.sh`,
+          `tasks/${item.taskId}/tests/evaluate.py`,
+          `tasks/${item.taskId}/tests/gt.json`,
+          `tasks/${item.taskId}/tests/test.sh`,
+        ];
+      }
+      for (const fp of files) {
+        if (!fp) continue;
+        fileMap.set(fp, {
+          path: fp,
+          repo: prRepo,
+          ref: prRef,
+          modified: false,
+          baseRepo: "",
+          baseRef: "",
+          isLarge: largeSet.has(fp),
+        });
+      }
     }
+
+    const activeTid = (activeBase && activeBase.taskId) || item.taskId || "";
+    const fileEntries = [...fileMap.values()].sort((a, b) => a.path.localeCompare(b.path));
+    const sortedFiles = fileEntries.map(e => e.path);
 
     // Categorize files
     const media = [];
-    let instrPath = "";
-    let tomlPath = "";
-    let provPath = "";
-    const gtPaths = [];
-    const solvePaths = [];
-    const evalPaths = [];
+    let instrEnt = null;
+    let tomlEnt = null;
+    let provEnt = null;
+    const gtEnts = [];
+    const solveEnts = [];
+    const evalEnts = [];
 
-    const sortedFiles = [...files].sort();
-    for (const p of sortedFiles) {
+    for (const ent of fileEntries) {
+      const p = ent.path;
       const low = p.toLowerCase();
       const base = low.split("/").pop() || "";
+      const inAssets = low.includes("/environment/assets/");
+      const inAuthoring = low.includes("/authoring/") || low.includes("/tests/");
+      const unsupported = UNSUPPORTED_MEDIA_RE.test(low);
+      const shortRel = p.replace(/^tasks\/[^/]+\//, "");
+      const dispName = inAuthoring ? `[authoring] ${base}` : (inAssets ? shortRel.replace(/^environment\/assets\//, "") : shortRel);
+      const tier = inAssets ? (unsupported ? 1 : 0) : (inAuthoring ? 3 : 2);
+
       if (VIDEO_RE.test(low)) {
-        media.push({ type: "video", path: p, name: p.split("/").pop() });
+        media.push({ ...ent, type: "video", name: base, dispName, tier, unsupported });
       } else if (AUDIO_RE.test(low)) {
-        media.push({ type: "audio", path: p, name: p.split("/").pop() });
+        media.push({ ...ent, type: "audio", name: base, dispName, tier, unsupported });
       } else if (IMAGE_RE.test(low)) {
-        media.push({ type: "image", path: p, name: p.split("/").pop() });
+        media.push({ ...ent, type: "image", name: base, dispName, tier, unsupported });
       } else if (base === "instruction.md") {
-        instrPath = p;
+        instrEnt = ent;
       } else if (base === "task.toml") {
-        tomlPath = p;
+        tomlEnt = ent;
       } else if (base === "provenance.md" || base === "notice") {
-        if (!provPath || base === "provenance.md") provPath = p;
+        if (!provEnt || base === "provenance.md") provEnt = ent;
       } else if (low.includes("/solution/") || base === "solve.sh") {
-        solvePaths.push(p);
+        solveEnts.push(ent);
       } else if (
         low.includes("/tests/") &&
         (base.includes("gt") || base.includes("ground_truth") || base.includes("expected") || base.includes("answer") || /\.(json|csv|tsv|txt|yaml|yml)$/i.test(base))
       ) {
-        gtPaths.push(p);
+        gtEnts.push(ent);
       } else if (low.includes("/tests/") && /\.(py|sh)$/i.test(base)) {
-        evalPaths.push(p);
+        evalEnts.push(ent);
       }
     }
 
-    // Put videos first, then audio, then images
+    // Priority: environment/assets/ playable FIRST -> env/assets unsupported -> other task media -> authoring/tests helper images LAST!
     const typeOrd = { video: 0, audio: 1, image: 2 };
-    media.sort((a, b) => (typeOrd[a.type] - typeOrd[b.type]) || a.path.localeCompare(b.path));
+    media.sort((a, b) => (a.tier - b.tier) || (typeOrd[a.type] - typeOrd[b.type]) || a.path.localeCompare(b.path));
 
-    // Guarantee canonical spec/answer paths are always probed when item.taskId is known
-    if (item.taskId) {
-      const baseP = `tasks/${item.taskId}/`;
-      if (!instrPath) instrPath = `${baseP}instruction.md`;
-      if (!tomlPath) tomlPath = `${baseP}task.toml`;
-      if (!solvePaths.length) solvePaths.push(`${baseP}solution/solve.sh`);
-      if (!evalPaths.length) evalPaths.push(`${baseP}tests/evaluate.py`, `${baseP}tests/test.sh`);
-      if (!gtPaths.length) gtPaths.push(`${baseP}tests/gt.json`, `${baseP}tests/expected.json`);
+    // Guarantee canonical spec/answer paths are probed when activeTid is known
+    const defRepo = activeBase ? REPO : prRepo;
+    const defRef = activeBase ? activeBase.ref : prRef;
+    const mkFallback = fp => ({ path: fp, repo: defRepo, ref: defRef, modified: false, baseRepo: "", baseRef: "", isLarge: false });
+    if (activeTid) {
+      const baseP = `tasks/${activeTid}/`;
+      if (!instrEnt) instrEnt = mkFallback(`${baseP}instruction.md`);
+      if (!tomlEnt) tomlEnt = mkFallback(`${baseP}task.toml`);
+      if (!solveEnts.length) solveEnts.push(mkFallback(`${baseP}solution/solve.sh`));
+      if (!evalEnts.length) evalEnts.push(mkFallback(`${baseP}tests/evaluate.py`), mkFallback(`${baseP}tests/test.sh`));
+      if (!gtEnts.length) gtEnts.push(mkFallback(`${baseP}tests/gt.json`), mkFallback(`${baseP}tests/expected.json`));
     }
 
-    if (!forceReload && STAGE.loadedData && STAGE.loadedData.key === item.key && STAGE.loadedData.ref === ref && STAGE.loadedData.files.length === files.length) {
+    const loadKeySig = `${item.key}@${prRef}@bt=${activeTid}`;
+    if (!forceReload && STAGE.loadedData && STAGE.loadedData.sig === loadKeySig && STAGE.loadedData.files.length === sortedFiles.length) {
       return;
     }
 
     STAGE.loadedData = {
+      sig: loadKeySig,
       key: item.key,
-      repo,
-      ref,
+      repo: defRepo,
+      ref: defRef,
+      prRepo,
+      prRef,
+      activeTid,
+      activeBase,
+      baseTasks,
+      prChangedFiles: Array.isArray(det.prChangedFiles) ? det.prChangedFiles : [],
+      fileMap,
       files: sortedFiles,
       media,
       loading: true,
@@ -998,28 +1143,33 @@
 
     // Fetch core text specs in parallel from raw.githubusercontent.com (ZERO GitHub API rate limit!)
     const fetchList = [];
-    if (instrPath) fetchList.push(fetchTextFile(repo, ref, instrPath).then(r => ({ k: "instruction", p: instrPath, r })));
-    if (tomlPath) fetchList.push(fetchTextFile(repo, ref, tomlPath).then(r => ({ k: "toml", p: tomlPath, r })));
-    if (provPath) fetchList.push(fetchTextFile(repo, ref, provPath).then(r => ({ k: "provenance", p: provPath, r })));
-    gtPaths.slice(0, 4).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "gt", p, r }))));
-    solvePaths.slice(0, 3).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "solve", p, r }))));
-    evalPaths.slice(0, 3).forEach(p => fetchList.push(fetchTextFile(repo, ref, p).then(r => ({ k: "eval", p, r }))));
+    const queueFetch = (k, ent) => {
+      if (!ent) return;
+      fetchList.push(fetchTextFile(ent.repo, ent.ref, ent.path).then(r => ({ k, ent, r })));
+    };
+    queueFetch("instruction", instrEnt);
+    queueFetch("toml", tomlEnt);
+    queueFetch("provenance", provEnt);
+    gtEnts.slice(0, 4).forEach(e => queueFetch("gt", e));
+    solveEnts.slice(0, 3).forEach(e => queueFetch("solve", e));
+    evalEnts.slice(0, 3).forEach(e => queueFetch("eval", e));
 
     const results = await Promise.all(fetchList);
     if (seq !== STAGE.loadingSeq) return; // user switched items
 
     const docs = { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null };
-    for (const { k, p, r } of results) {
+    for (const { k, ent, r } of results) {
       if (!r.ok) continue;
+      const entry = { path: ent.path, text: r.text, repo: ent.repo, ref: ent.ref, modified: ent.modified, baseRepo: ent.baseRepo, baseRef: ent.baseRef };
       if (k === "instruction" || k === "toml" || k === "provenance") {
-        docs[k] = { path: p, text: r.text };
+        docs[k] = entry;
       } else {
-        docs[k].push({ path: p, text: r.text });
+        docs[k].push(entry);
       }
     }
     STAGE.loadedData = { ...STAGE.loadedData, loading: false, docs };
 
-    // Auto-select sensible default tab if instruction.md doesn't exist (e.g. infra/issue/PR without task files)
+    // Auto-select sensible default tab if instruction.md doesn't exist
     if (!docs.instruction && STAGE.docTab === "instruction") {
       if (det.body) STAGE.docTab = "prbody";
       else if (docs.gt.length) STAGE.docTab = "gt";
@@ -1052,9 +1202,24 @@
     return list;
   }
 
+  function renderFileHeaderHtml(f, ld) {
+    const en = isEn();
+    const fRepo = f.repo || (ld && ld.repo) || REPO;
+    const fRef = f.ref || (ld && ld.ref) || "main";
+    const modTag = f.modified ? ` <span class="tag tg-oc">${en ? "Modified in PR" : "本 PR 修改"}</span>` : "";
+    const origLink = f.modified && f.baseRepo && f.baseRef
+      ? `<a class="tlink" style="color:var(--muted)" target="_blank" rel="noopener" href="${ghBlobUrl(f.baseRepo, f.baseRef, f.path)}">${en ? "Original ↗" : "原题版 ↗"}</a>`
+      : "";
+    return `<div class="st-file-hd">
+      <span>${escHtml(f.path)}${modTag}</span>
+      <span style="display:inline-flex;gap:10px">${origLink}<a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(fRepo, fRef, f.path)}">GitHub ↗</a></span>
+    </div>`;
+  }
+
   function renderStageDocPaneHtml(item, det, ld) {
     const en = isEn();
     const docs = (ld && ld.docs) || { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null };
+    const bodyTabLbl = item.kind === "issue" ? (en ? "Issue Body" : "Issue 描述") : (en ? "PR Description" : "PR 描述");
 
     const tabBtns = [
       ["instruction", en ? "Prompt" : "题目", Boolean(docs.instruction)],
@@ -1062,7 +1227,7 @@
       ["solve",       en ? `Solution (${docs.solve.length})` : `参考解法 (${docs.solve.length})`, docs.solve.length > 0],
       ["eval",        en ? `Evaluator (${docs.eval.length})` : `评测脚本 (${docs.eval.length})`, docs.eval.length > 0],
       ["meta",        en ? "Config & Files" : "配置与文件", Boolean(docs.toml || (ld && ld.files.length))],
-      ["prbody",      en ? "PR Description" : "PR 描述", Boolean(det.body)],
+      ["prbody",      bodyTabLbl, Boolean(det.body)],
     ];
 
     let contentHtml = "";
@@ -1070,65 +1235,50 @@
       contentHtml = `<div style="padding:26px;text-align:center;color:var(--muted)">${t("正在从 GitHub 直读题目与答案文件...", "Loading task prompt & ground-truth files from GitHub...")}</div>`;
     } else if (STAGE.docTab === "instruction") {
       contentHtml = docs.instruction
-        ? `<div class="st-md">${renderSimpleMd(docs.instruction.text)}</div>`
-        : `<div class="st-empty">${t("该条目未包含 instruction.md（可切换查看「PR 原文描述」或「全部文件」）", "No instruction.md found — switch to PR Description or All Files.")}</div>`;
+        ? `${docs.instruction.modified ? renderFileHeaderHtml(docs.instruction, ld) : ""}<div class="st-md">${renderSimpleMd(docs.instruction.text)}</div>`
+        : `<div class="st-empty">${t("该条目未包含 instruction.md（可切换查看「PR/Issue 描述」或「配置与文件」）", "No instruction.md found — switch to Description or Config & Files.")}</div>`;
     } else if (STAGE.docTab === "gt") {
       contentHtml = docs.gt.length
-        ? docs.gt.map(f => `
-            <div class="st-file-hd">
-              <span>${escHtml(f.path)}</span>
-              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
-            </div>
-            <pre class="st-code">${escHtml(prettyFormatCode(f.path, f.text).slice(0, 24000))}</pre>`).join("")
+        ? docs.gt.map(f => `${renderFileHeaderHtml(f, ld)}<pre class="st-code">${escHtml(prettyFormatCode(f.path, f.text).slice(0, 24000))}</pre>`).join("")
         : `<div class="st-empty">${t("tests/ 目录下未发现独立 gt/expected 数据文件，请查看「评测脚本」或「参考解法」确认真值位置", "No standalone gt/expected file in tests/ — inspect Evaluator or Solution tab.")}</div>`;
     } else if (STAGE.docTab === "solve") {
       contentHtml = docs.solve.length
-        ? docs.solve.map(f => `
-            <div class="st-file-hd">
-              <span>${escHtml(f.path)}</span>
-              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
-            </div>
-            <pre class="st-code">${escHtml(f.text.slice(0, 24000))}</pre>`).join("")
+        ? docs.solve.map(f => `${renderFileHeaderHtml(f, ld)}<pre class="st-code">${escHtml(f.text.slice(0, 24000))}</pre>`).join("")
         : `<div class="st-empty">${t("未发现 solution/solve.sh", "No solution/solve.sh found.")}</div>`;
     } else if (STAGE.docTab === "eval") {
       contentHtml = docs.eval.length
-        ? docs.eval.map(f => `
-            <div class="st-file-hd">
-              <span>${escHtml(f.path)}</span>
-              <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
-            </div>
-            <pre class="st-code">${escHtml(f.text.slice(0, 28000))}</pre>`).join("")
+        ? docs.eval.map(f => `${renderFileHeaderHtml(f, ld)}<pre class="st-code">${escHtml(f.text.slice(0, 28000))}</pre>`).join("")
         : `<div class="st-empty">${t("未发现 tests/*.py 或 tests/*.sh 评测脚本", "No evaluator script found in tests/.")}</div>`;
     } else if (STAGE.docTab === "prbody") {
       contentHtml = det.body
         ? `<div class="st-md">${renderSimpleMd(det.body)}</div>`
-        : `<div class="st-empty">${t("该条目暂无 PR 正文（v0.1 存量题请查看题目 Prompt / task.toml）", "No PR description body for this item.")}</div>`;
+        : `<div class="st-empty">${t("该条目暂无正文（v0.1 存量题请查看题目 Prompt / task.toml）", "No description body for this item.")}</div>`;
     } else if (STAGE.docTab === "file" && docs.custom) {
-      contentHtml = `
-        <div class="st-file-hd">
-          <span>${escHtml(docs.custom.path)}</span>
-          <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.custom.path)}">GitHub ↗</a>
-        </div>
-        <pre class="st-code">${escHtml(prettyFormatCode(docs.custom.path, docs.custom.text).slice(0, 28000))}</pre>`;
+      contentHtml = `${renderFileHeaderHtml(docs.custom, ld)}<pre class="st-code">${escHtml(prettyFormatCode(docs.custom.path, docs.custom.text).slice(0, 28000))}</pre>`;
     } else {
       // meta & all files
       const parts = [];
       if (docs.toml) {
-        parts.push(`<div class="st-file-hd"><span>${escHtml(docs.toml.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.toml.path)}">GitHub ↗</a></div><pre class="st-code">${escHtml(docs.toml.text)}</pre>`);
+        parts.push(`${renderFileHeaderHtml(docs.toml, ld)}<pre class="st-code">${escHtml(docs.toml.text)}</pre>`);
       }
       if (docs.provenance) {
-        parts.push(`<div class="st-file-hd"><span>${escHtml(docs.provenance.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.provenance.path)}">GitHub ↗</a></div><div class="st-md">${renderSimpleMd(docs.provenance.text)}</div>`);
+        parts.push(`${renderFileHeaderHtml(docs.provenance, ld)}<div class="st-md">${renderSimpleMd(docs.provenance.text)}</div>`);
       }
       if (ld && ld.files.length) {
         parts.push(`<div class="st-file-hd"><span>${en ? `All Files (${ld.files.length})` : `全部文件 (${ld.files.length})`} — ${en ? "click any text/code file to preview" : "点击文本/代码文件可就地预览"}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 0">
             ${ld.files.map(fp => {
+              const ent = ld.fileMap && ld.fileMap.get(fp);
+              const fRepo = (ent && ent.repo) || ld.repo;
+              const fRef = (ent && ent.ref) || ld.ref;
+              const isMod = Boolean(ent && ent.modified);
               const short = fp.replace(/^tasks\/[^/]+\//, "");
               const isMedia = VIDEO_RE.test(fp) || AUDIO_RE.test(fp) || IMAGE_RE.test(fp);
               const safeP = escHtml(fp).replace(/'/g, "\\'");
+              const modStyle = isMod ? "border-color:var(--oc);background:var(--oc-bg);color:var(--oc)" : "";
               return isMedia
-                ? `<a class="pr-chip" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, fp)}">${escHtml(short)} ↗</a>`
-                : `<button type="button" class="pr-chip" style="cursor:pointer" onclick="window.VLECollab.previewFile('${safeP}')">${escHtml(short)}</button>`;
+                ? `<a class="pr-chip" style="${modStyle}" target="_blank" rel="noopener" href="${ghBlobUrl(fRepo, fRef, fp)}">${isMod ? "✎ " : ""}${escHtml(short)} ↗</a>`
+                : `<button type="button" class="pr-chip" style="cursor:pointer;${modStyle}" onclick="window.VLECollab.previewFile('${safeP}')">${isMod ? "✎ " : ""}${escHtml(short)}</button>`;
             }).join("")}
           </div>`);
       }
@@ -1271,14 +1421,16 @@
 
     // Playlist chips counts
     const allU = buildUnifiedItems();
+    const fixPrCnt = allU.filter(x => x.kind === "open_pr" && x.isFix).length;
+    const fixIssCnt = (STATE.issues || []).filter(i => lbls(i).includes("task-fix")).length;
     const plCounts = {
       assigned: STAGE.reviewer ? assignedUni.filter(x => matchesReviewer(x, STAGE.reviewer)).length : assignedUni.length,
       v02: allU.filter(x => x.pool === "v02_strong" || x.pool === "v02_bl").length,
       in_review: allU.filter(x => x.pool === "open_1_2" || x.pool === "open_0_2").length,
       all_new: allU.filter(x => x.prClass === "new" && x.kind === "open_pr" && !x.raw.draft).length,
-      v01_risk: allU.filter(x => x.kind === "v01_task" && (x.riskTier || (x.linkedIssues && x.linkedIssues.length))).length,
+      v01_risk: allU.filter(x => x.kind === "v01_task" && x.isHighRisk).length,
       v01_all: allU.filter(x => x.kind === "v01_task").length,
-      fix: allU.filter(x => x.pool === "fix" && !x.raw.draft).length,
+      fix: fixPrCnt + fixIssCnt,
       commented: allU.filter(x => (COLLAB.byTarget.get(x.key) || []).length > 0).length,
     };
 
@@ -1287,9 +1439,9 @@
       ["v02",       en ? `v0.2 Pool (${plCounts.v02})` : `v0.2 候选池 (${plCounts.v02})`],
       ["in_review", en ? `In Review (${plCounts.in_review})` : `在审新题 (${plCounts.in_review})`],
       ["all_new",   en ? `All New PRs (${plCounts.all_new})` : `全部新题 (${plCounts.all_new})`],
-      ["v01_risk",  en ? `v0.1 Flagged (${plCounts.v01_risk})` : `v0.1 高危 (${plCounts.v01_risk})`],
+      ["fix",       en ? `Fixes & Fix Issues (${plCounts.fix})` : `老题修 Bug & Issue (${plCounts.fix})`],
+      ["v01_risk",  en ? `v0.1 Unresolved Risk (${plCounts.v01_risk})` : `v0.1 未解高危 (${plCounts.v01_risk})`],
       ["v01_all",   en ? `v0.1 All (${plCounts.v01_all})` : `v0.1 全部 (${plCounts.v01_all})`],
-      ["fix",       en ? `Fixes (${plCounts.fix})` : `老题修 Bug (${plCounts.fix})`],
       ["commented", en ? `Discussed (${plCounts.commented})` : `已有批注 (${plCounts.commented})`],
     ];
 
@@ -1299,27 +1451,47 @@
     } else {
       regTarget(item.key, { title: item.title, url: item.url });
 
-      // Build Media Player HTML
+      // Build Media Player HTML (handles per-file origin, >20MB progress fallback, .avi/.mkv/.tiff notice, build-time-fetch notice)
       let mediaHtml = "";
+      let autoLargeFallback = null;
       if (activeAsset && ld) {
-        const jUrl = jsdelivrUrl(ld.repo, ld.ref, activeAsset.path);
-        const rUrl = rawUrl(ld.repo, ld.ref, activeAsset.path);
-        const fbUrl = ld.repo !== REPO ? rawUrl(REPO, ld.ref, activeAsset.path) : "";
-        const gUrl = ghBlobUrl(ld.repo, ld.ref, activeAsset.path);
+        const aRepo = activeAsset.repo || ld.repo;
+        const aRef = activeAsset.ref || ld.ref;
+        const jUrl = jsdelivrUrl(aRepo, aRef, activeAsset.path);
+        const rUrl = rawUrl(aRepo, aRef, activeAsset.path);
+        const fbUrl = aRepo !== REPO ? rawUrl(REPO, aRef, activeAsset.path) : "";
+        const gUrl = ghBlobUrl(aRepo, aRef, activeAsset.path);
         const escR = escHtml(rUrl).replace(/'/g, "\\'");
         const escFb = escHtml(fbUrl).replace(/'/g, "\\'");
 
         let viewerEl = "";
-        if (activeAsset.type === "video") {
+        if (activeAsset.unsupported) {
+          const extUp = (activeAsset.name.split(".").pop() || "").toUpperCase();
           viewerEl = `
-            <video id="stVideoPlayer" class="st-video" controls playsinline preload="metadata"
-              src="${escHtml(jUrl)}"
-              onerror="window.VLECollab.videoFallback(this,'${escR}','${escFb}')"></video>`;
+            <div style="padding:36px 24px;text-align:center;color:#d6d3cd;max-width:520px">
+              <div style="font-family:var(--mono);font-size:13px;color:#fbbf24;margin-bottom:8px">.${escHtml(extUp)} ${en ? "Format Not Natively Playable in Browser" : "格式浏览器无法原生解码"}</div>
+              <div style="font-size:13px;color:#a8a49c;margin-bottom:16px">
+                ${en ? "Chrome / Safari cannot decode .avi / .mkv / .tiff directly. Download the raw file to inspect locally." : "Chrome / Safari 不支持直接播放 .avi / .mkv 或显示 .tiff 原图，请直接下载本地查看："}
+              </div>
+              <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+                <a class="btn btn-dark" style="border-color:rgba(255,255,255,0.28)" target="_blank" rel="noopener" href="${escHtml(rUrl)}">${en ? "Download Raw File ↗" : "直接下载原文件 ↗"}</a>
+                <a class="btn" target="_blank" rel="noopener" href="${escHtml(gUrl)}">GitHub ↗</a>
+              </div>
+            </div>`;
+        } else if (activeAsset.type === "video") {
+          if (activeAsset.isLarge) {
+            viewerEl = `<video id="stVideoPlayer" class="st-video" controls playsinline preload="metadata"></video>`;
+            autoLargeFallback = { rawU: rUrl, fbRawU: fbUrl };
+          } else {
+            viewerEl = `
+              <video id="stVideoPlayer" class="st-video" controls playsinline preload="metadata"
+                src="${escHtml(jUrl)}"
+                onerror="window.VLECollab.videoFallback(this,'${escR}','${escFb}')"></video>`;
+          }
         } else if (activeAsset.type === "audio") {
           viewerEl = `
             <div style="padding:36px 20px;text-align:center;width:100%">
-              <div style="font-size:32px;margin-bottom:10px">🔊</div>
-              <div style="color:#fff;font-family:var(--mono);font-size:13px;margin-bottom:14px">${escHtml(activeAsset.name)}</div>
+              <div style="color:#fff;font-family:var(--mono);font-size:13px;margin-bottom:14px">${escHtml(activeAsset.dispName || activeAsset.name)}</div>
               <audio controls preload="metadata" style="width:min(480px,95%)" src="${escHtml(jUrl)}" onerror="this.onerror=null;this.src='${escR}'"></audio>
             </div>`;
         } else {
@@ -1333,11 +1505,11 @@
           ? `<div style="display:inline-flex;align-items:center;gap:6px">
               <button type="button" class="st-mlink" style="background:none;border:none;cursor:pointer;padding:0 4px" onclick="window.VLECollab.setStageAsset(${(safeAssetIdx - 1 + media.length) % media.length})">←</button>
               <select class="st-asset-sel" onchange="window.VLECollab.setStageAsset(Number(this.value))">
-                ${media.map((a, idx) => `<option value="${idx}" ${idx === safeAssetIdx ? "selected" : ""}>${idx + 1}/${media.length} · ${escHtml(a.name)}</option>`).join("")}
+                ${media.map((a, idx) => `<option value="${idx}" ${idx === safeAssetIdx ? "selected" : ""}>${idx + 1}/${media.length} · ${a.modified ? "✎ " : ""}${escHtml(a.dispName || a.name)}</option>`).join("")}
               </select>
               <button type="button" class="st-mlink" style="background:none;border:none;cursor:pointer;padding:0 4px" onclick="window.VLECollab.setStageAsset(${(safeAssetIdx + 1) % media.length})">→</button>
             </div>`
-          : `<span style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(activeAsset.name)}</span>`;
+          : `<span style="font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${activeAsset.modified ? "✎ " : ""}${escHtml(activeAsset.dispName || activeAsset.name)}</span>`;
 
         mediaHtml = `
           <div class="st-media-wrap">
@@ -1352,9 +1524,54 @@
             </div>
           </div>`;
       } else {
+        const hasBuildFetch = ld && (ld.files || []).some(p => /(?:prepare|fetch)\.py$/i.test(p));
+        const emptyMediaMsg = !DETAILS.loaded
+          ? t("正在加载素材索引...", "Loading media index...")
+          : (hasBuildFetch
+            ? t("该题素材通过 prepare.py / fetch.py 在容器构建时拉取（Git 未直接提交视频/图片），请查看下方「配置与文件」", "Assets are fetched at container build time via prepare.py / fetch.py (not committed in Git) — inspect Config & Files below.")
+            : t("该条目无视频/图片素材，请查看下方配置与文件", "No video/image asset indexed — see Config & Files below."));
         mediaHtml = `
-          <div class="st-media-wrap" style="padding:28px 18px;text-align:center;color:#9c9890;font-size:13px">
-            ${!DETAILS.loaded ? t("正在加载素材索引...", "Loading media index...") : t("该条目无视频/图片素材，请查看下方配置与文件", "No video/image asset indexed — see Config & Files below.")}
+          <div class="st-media-wrap" style="padding:28px 18px;text-align:center;color:#9c9890;font-size:13px">${emptyMediaMsg}</div>`;
+      }
+
+      // Build Fix PR / Issue original-task context bar (shows original task switcher + v0.1 risk + PR modified files!)
+      let fixContextHtml = "";
+      if (ld && ((ld.baseTasks && ld.baseTasks.length) || (item.isFix && ld.prChangedFiles && ld.prChangedFiles.length))) {
+        const bts = ld.baseTasks || [];
+        const actBt = ld.activeBase;
+        const v01RefObj = actBt ? (STATE.v01_tasks || []).find(x => x.task_id === actBt.taskId) : null;
+        const riskBadge = v01RefObj && v01RefObj.riskTier && RISK_LABELS[v01RefObj.riskTier]
+          ? `<span class="tag ${RISK_LABELS[v01RefObj.riskTier].cls}" title="${escHtml(v01RefObj.riskNote || "")}">${en ? RISK_LABELS[v01RefObj.riskTier].en : RISK_LABELS[v01RefObj.riskTier].zh}</span>`
+          : "";
+        const mergedFixBadges = v01RefObj && (v01RefObj.merged_fix_prs || []).length
+          ? v01RefObj.merged_fix_prs.map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">${en ? `Merged Fix #${n}` : `v0.2已修 #${n}`} ↗</a>`).join(" ")
+          : "";
+        const btControls = bts.length > 1
+          ? bts.map((bt, idx) => `<button type="button" class="fchip ${idx === Math.min(STAGE.baseTaskIdx, bts.length - 1) ? "active" : ""}" onclick="window.VLECollab.setBaseTask(${idx})">${escHtml(bt.taskId)} <span style="opacity:.7">(${escHtml(bt.branch)})</span></button>`).join("")
+          : (actBt ? `<span style="font-family:var(--mono);font-weight:600;color:var(--ink)">${escHtml(actBt.taskId)}</span> <span class="tag tg-gr">${escHtml(actBt.branch)}</span> <a class="tlink" style="font-size:12px;color:var(--muted)" target="_blank" rel="noopener" href="https://github.com/${REPO}/tree/${encodeURIComponent(actBt.branch)}/tasks/${encodeURIComponent(actBt.taskId)}">${en ? "Open Original ↗" : "看原题目录 ↗"}</a>` : "");
+        const modFiles = (item.kind === "open_pr" && ld.prChangedFiles && ld.prChangedFiles.length)
+          ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--muted)">
+              <span>${en ? `Modified in PR (${ld.prChangedFiles.length}):` : `本 PR 修改 (${ld.prChangedFiles.length})：`}</span>
+              ${ld.prChangedFiles.slice(0, 12).map(fp => {
+                const short = fp.replace(/^tasks\/[^/]+\//, "");
+                const safeP = escHtml(fp).replace(/'/g, "\\'");
+                const isMed = VIDEO_RE.test(fp) || AUDIO_RE.test(fp) || IMAGE_RE.test(fp);
+                return isMed
+                  ? `<a class="pr-chip" style="border-color:var(--oc);background:var(--oc-bg);color:var(--oc)" target="_blank" rel="noopener" href="${ghBlobUrl(ld.prRepo, ld.prRef, fp)}">✎ ${escHtml(short)} ↗</a>`
+                  : `<button type="button" class="pr-chip" style="cursor:pointer;border-color:var(--oc);background:var(--oc-bg);color:var(--oc)" onclick="window.VLECollab.previewFile('${safeP}')">✎ ${escHtml(short)}</button>`;
+              }).join("")}
+            </div>`
+          : "";
+        fixContextHtml = `
+          <div class="st-fix-bar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px">
+              <span style="color:var(--muted)">${en ? "Original Task Loaded:" : "已关联原题："}</span>
+              ${btControls}
+              ${riskBadge}
+              ${mergedFixBadges}
+            </div>
+            ${v01RefObj && v01RefObj.riskNote ? `<div style="font-size:12px;color:var(--ink2);margin-top:4px">${escHtml(v01RefObj.riskNote)}</div>` : ""}
+            ${modFiles}
           </div>`;
       }
 
@@ -1375,12 +1592,13 @@
           const cl = String(n).replace("#", "");
           return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues/${cl}">Issue #${cl} ↗</a>`;
         }).join(" ");
-        const fixLinks = (item.openFixPrs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix PR #${n} ↗</a>`).join(" ");
+        const fixLinks = (item.openFixPrs || []).map(n => `<a class="tag tg-oc" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Open Fix #${n} ↗</a>`).join(" ");
+        const mergedFixLinks = (item.mergedFixPrs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">${en ? `Merged Fix #${n}` : `v0.2已修 #${n}`} ↗</a>`).join(" ");
         revHtml = `
           <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
             <div>${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Baseline Clean" : "基线未触红线"}</span>`}</div>
             ${item.riskNote ? `<div style="color:var(--ink)">${escHtml(item.riskNote)}</div>` : ""}
-            ${(issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${issLinks} ${fixLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无关联社区质疑 Issue 或待审 Fix PR", "No linked issues or fix PRs.")}</div>`}
+            ${(mergedFixLinks || issLinks || fixLinks) ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${mergedFixLinks} ${fixLinks} ${issLinks}</div>` : `<div style="color:var(--muted);font-size:12.5px">${t("无未关闭的社区质疑 Issue 或待审 Fix PR", "No open issues or fix PRs.")}</div>`}
           </div>`;
       } else {
         const revBlocks = hRevs.map(r => {
@@ -1429,6 +1647,7 @@
           <div class="st-meta-line">${metaParts}</div>
           <h2 class="st-h2">${escHtml(item.title)}</h2>
         </div>
+        ${fixContextHtml}
 
         <div class="st-grid">
           <div class="st-left">
@@ -1470,7 +1689,7 @@
               ${DOMAINS.map(d => `<option value="${d.key}" ${STAGE.domain === d.key ? "selected" : ""}>${d.code} ${en ? d.en : d.zh}</option>`).join("")}
             </select>
             <select onchange="window.VLECollab.openTarget(this.value, true)" style="max-width:260px" aria-label="Jump to item">
-              ${list.map((x, idx) => `<option value="${escHtml(x.key)}" ${x.key === STAGE.activeKey ? "selected" : ""}>${idx + 1}. [${x.key}] ${escHtml((x.taskId || x.title).slice(0, 44))}</option>`).join("")}
+              ${list.map((x, idx) => `<option value="${escHtml(x.key)}" ${x.key === STAGE.activeKey ? "selected" : ""}>${idx + 1}. [${x.key}]${x.raw && x.raw.draft ? " [Draft]" : ""} ${escHtml((x.taskId || x.title).slice(0, 44))}</option>`).join("")}
             </select>
           </div>
           <div class="st-bar-right">
@@ -1483,6 +1702,10 @@
         </div>
         ${stageMainHtml}
       </div>`;
+    if (typeof autoLargeFallback !== "undefined" && autoLargeFallback) {
+      const vEl = document.getElementById("stVideoPlayer");
+      if (vEl) loadVideoBlobFallback(vEl, autoLargeFallback.rawU, autoLargeFallback.fbRawU);
+    }
   }
 
   // ==================== LIGHTWEIGHT TEAM FEED DRAWER (TOP-RIGHT BUTTON ONLY) ====================
@@ -2028,7 +2251,8 @@
 
     const t1Cnt = tasks.filter(t => t.riskTier === "tier1_cv" || t.riskTier === "tier1_shortcut").length;
     const wrapCnt = tasks.filter(t => t.riskTier === "static_wrapper").length;
-    const issCnt = tasks.filter(t => (t.linked_issues || []).length > 0).length;
+    const targetedCnt = tasks.filter(t => (t.targeted_issues || []).length > 0).length;
+    const fixedCnt = tasks.filter(t => (t.merged_fix_prs || []).length > 0).length;
     const discussedCnt = tasks.filter(t => {
       const k = `TASK:${t.task_id}`;
       return (COLLAB.byTarget.get(k) || []).length > 0 || COLLAB.votesByTarget.has(k) || ["Keep", "Revise", "Drop"].includes(t.status);
@@ -2041,7 +2265,8 @@
       if (VF.v01Risk === "tier1" && t.riskTier !== "tier1_cv" && t.riskTier !== "tier1_shortcut") return false;
       if (VF.v01Risk === "wrapper" && t.riskTier !== "static_wrapper") return false;
       if (VF.v01Risk === "tier2" && t.riskTier !== "tier2_watch") return false;
-      if (VF.v01Risk === "issues" && !(t.linked_issues || []).length) return false;
+      if (VF.v01Risk === "issues" && !(t.targeted_issues || []).length) return false;
+      if (VF.v01Risk === "fixed" && !(t.merged_fix_prs || []).length) return false;
       if (VF.v01Risk === "retired" && t.activeInV02 !== false && t.riskTier !== "retired") return false;
       if (!matchesTalkFilter(k, VF.v01Vote)) return false;
       if (VF.v01Q && !`${t.task_id} ${t.domain} ${t.sourcePlatform || ""} ${t.riskNote || ""} ${t.auditor || ""}`.toLowerCase().includes(VF.v01Q.toLowerCase())) return false;
@@ -2052,21 +2277,22 @@
       <section class="section">
         <div class="sec-hd">
           <h2 class="sec-title">${en ? `v0.1 122-Task Audit & Retirement Board` : `v0.1 122 题存量体检与去留表决`}</h2>
-          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v01_risk', true)">${en ? "Inspect Flagged v0.1" : "逐题核查 v0.1 高危题"}</button>
+          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v01_risk', true)">${en ? "Inspect Unresolved Risk" : "逐题核查 v0.1 未解高危"}</button>
         </div>
         <div class="stats-kpi-row" style="margin-bottom:12px">
-          <div class="stats-kpi"><div class="sk-k">${en ? "Frozen v0.1 Corpus" : "v0.1 冻结总题数"}</div><div class="sk-v">${tasks.length}</div><div class="sk-s">${en ? "main stays frozen; changes ship in v0.2" : "main 冻结，淘汰/整改在 v0.2 生效"}</div></div>
-          <div class="stats-kpi"><div class="sk-k">${en ? "Tier 1 CV / Shortcut Hits" : "Tier 1 经典CV/捷径"}</div><div class="sk-v" style="color:var(--vm)">${t1Cnt}</div><div class="sk-s">${en ? "Verified reward=1 via template/audio" : "已实证通用CV或音频/包大小满分"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Frozen v0.1 Corpus" : "v0.1 冻结总题数"}</div><div class="sk-v">${tasks.length}</div><div class="sk-s">${en ? `${fixedCnt} already received merged fixes in v0.2` : `其中 ${fixedCnt} 题已在 v0.2 合入修复`}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Tier 1 CV / Shortcut Hits" : "Tier 1 未修硬伤"}</div><div class="sk-v" style="color:var(--vm)">${t1Cnt}</div><div class="sk-s">${en ? "Verified CV / shortcut / open defect" : "实证通用CV、捷径或未关具体缺陷"}</div></div>
           <div class="stats-kpi"><div class="sk-k">${en ? "Static Classification Wrappers" : "独立静图分类套壳"}</div><div class="sk-v" style="color:var(--oc)">${wrapCnt}</div><div class="sk-s">${en ? "Flagged under §2.1 #5 rule" : "撞本轮 §2.1 #5 独立静图套壳原则"}</div></div>
-          <div class="stats-kpi"><div class="sk-k">${en ? "Community Flagged / Voted" : "社区点名 / 已内部表决"}</div><div class="sk-v" style="color:var(--co)">${issCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Click Open to inspect & vote" : "点右侧查看即可边看边投票"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Targeted Open Issues / Voted" : "未关专项 Issue / 已表决"}</div><div class="sk-v" style="color:var(--co)">${targetedCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Excludes closed & umbrella issues" : "已剔除已关 Issue 与泛扫汇总贴"}</div></div>
         </div>
         <div class="toolbar">
           ${[
             ["all", en ? `All (${tasks.length})` : `全部 (${tasks.length})`],
             ["tier1", en ? `Tier 1 (${t1Cnt})` : `Tier1 硬伤 (${t1Cnt})`],
             ["wrapper", en ? `Static Wrapper (${wrapCnt})` : `静图套壳 (${wrapCnt})`],
-            ["issues", en ? `Community Issues (${issCnt})` : `有社区 Issue (${issCnt})`],
+            ["issues", en ? `Open Targeted Issues (${targetedCnt})` : `未关专项 Issue (${targetedCnt})`],
             ["tier2", en ? "Tier 2 Watch" : "Tier2 观察"],
+            ["fixed", en ? `v0.2 Fixed (${fixedCnt})` : `v0.2 已修 (${fixedCnt})`],
             ["retired", en ? "Retired" : "已下线"],
           ].map(([k, lbl]) => `<button class="fchip ${VF.v01Risk === k ? "active" : ""}" onclick="window.VLECollab.setVF('v01Risk','${k}')">${lbl}</button>`).join("")}
           <select onchange="window.VLECollab.setVF('v01Dom',this.value)">
@@ -2104,11 +2330,14 @@
               ${filtered.map(t => {
                 const dk = t.domainKey || inferDomKey(t.task_id);
                 const rl = t.riskTier && RISK_LABELS[t.riskTier];
+                const tIss = new Set(t.targeted_issues || []);
                 const issLinks = (t.linked_issues || []).map(n => {
                   const cl = String(n).replace("#", "");
-                  return `<a class="tag tg-vm" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues/${cl}">#${cl}</a>`;
+                  const isTargeted = tIss.has(cl);
+                  return `<a class="tag ${isTargeted ? "tg-vm" : "tg-gr"}" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues/${cl}">#${cl}</a>`;
                 }).join(" ");
-                const fixLinks = (t.open_fix_prs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix#${n}</a>`).join(" ");
+                const fixLinks = (t.open_fix_prs || []).map(n => `<a class="tag tg-oc" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">Fix#${n}</a>`).join(" ");
+                const mergedFixLinks = (t.merged_fix_prs || []).map(n => `<a class="tag tg-em" style="text-decoration:none" target="_blank" rel="noopener" href="https://github.com/${REPO}/pull/${n}">${en ? `Fixed#${n}` : `已修#${n}`}</a>`).join(" ");
                 const url = `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`;
                 return `<tr>
                   <td>
@@ -2120,7 +2349,7 @@
                     ${rl ? `<span class="tag ${rl.cls}">${en ? rl.en : rl.zh}</span>` : `<span class="tag tg-em">${en ? "Clean in baseline scan" : "基线扫描未触发红线"}</span>`}
                     ${t.riskNote ? `<div style="font-size:12px;color:var(--ink2);margin-top:3px">${escHtml(t.riskNote)}</div>` : ""}
                   </td>
-                  <td>${issLinks || fixLinks ? `${issLinks} ${fixLinks}` : "—"}</td>
+                  <td>${mergedFixLinks || fixLinks || issLinks ? `${mergedFixLinks} ${fixLinks} ${issLinks}` : "—"}</td>
                   <td>${collabCellHtml(`TASK:${t.task_id}`, t.task_id, url, escHtml(t.riskNote || `${t.domain} · ${t.modality}`))}</td>
                 </tr>`;
               }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">${t("无匹配任务", "No matching tasks")}</td></tr>`}
@@ -2174,21 +2403,24 @@
     }
     STAGE.activeKey = targetKey;
     STAGE.assetIdx = 0;
-    STAGE.docTab = "instruction";
+    STAGE.baseTaskIdx = 0;
+    const itTarget = findItemByKey(targetKey);
+    STAGE.docTab = (itTarget && itTarget.kind === "issue") ? "prbody" : "instruction";
     STAGE.aiExpanded = false;
     STAGE.loadedData = null;
 
     // Ensure target is in current playlist or switch playlist to match
     const curList = getPlaylistItems();
     if (!curList.some(x => x.key === targetKey)) {
-      const it = findItemByKey(targetKey);
+      const it = itTarget;
       if (it) {
         STAGE.domain = "";
+        STAGE.reviewer = "";
         if (it.pool === "v02_strong" || it.pool === "v02_bl") STAGE.playlist = "v02";
         else if (it.pool === "open_1_2" || it.pool === "open_0_2") STAGE.playlist = "in_review";
+        else if (it.isFix || (it.kind === "issue" && (it.labels || []).includes("task-fix"))) STAGE.playlist = "fix";
         else if (it.prClass === "new" && it.kind === "open_pr") STAGE.playlist = "all_new";
         else if (it.kind === "v01_task") STAGE.playlist = "v01_all";
-        else if (it.pool === "fix") STAGE.playlist = "fix";
         else if (it.pool === "design" || it.kind === "issue") STAGE.playlist = "design";
       }
     }
@@ -2338,6 +2570,12 @@
       STAGE.assetIdx = idx;
       renderStage();
     },
+    setBaseTask: idx => {
+      STAGE.baseTaskIdx = idx;
+      STAGE.assetIdx = 0;
+      STAGE.loadedData = null;
+      loadStageContent(true);
+    },
     setStageDocTab: tab => {
       STAGE.docTab = tab;
       renderStageDocPaneOnly();
@@ -2393,11 +2631,14 @@
       if (!STAGE.loadedData) return;
       STAGE.customFilePath = path;
       STAGE.docTab = "file";
-      STAGE.loadedData.docs.custom = { path, text: t("正在读取文件...", "Loading file...") };
+      const ent = (STAGE.loadedData.fileMap && STAGE.loadedData.fileMap.get(path)) || null;
+      const fRepo = (ent && ent.repo) || STAGE.loadedData.prRepo || STAGE.loadedData.repo;
+      const fRef = (ent && ent.ref) || STAGE.loadedData.prRef || STAGE.loadedData.ref;
+      STAGE.loadedData.docs.custom = { path, repo: fRepo, ref: fRef, modified: Boolean(ent && ent.modified), baseRepo: ent && ent.baseRepo, baseRef: ent && ent.baseRef, text: t("正在读取文件...", "Loading file...") };
       renderStageDocPaneOnly();
-      const r = await fetchTextFile(STAGE.loadedData.repo, STAGE.loadedData.ref, path);
+      const r = await fetchTextFile(fRepo, fRef, path);
       if (STAGE.loadedData) {
-        STAGE.loadedData.docs.custom = { path, text: r.ok ? r.text : t("无法读取该文件（可能为二进制文件）", "Could not read file (binary or unavailable).") };
+        STAGE.loadedData.docs.custom = { path, repo: fRepo, ref: fRef, modified: Boolean(ent && ent.modified), baseRepo: ent && ent.baseRepo, baseRef: ent && ent.baseRef, text: r.ok ? r.text : t("无法读取该文件（可能为二进制文件）", "Could not read file (binary or unavailable).") };
         renderStageDocPaneOnly();
       }
     },

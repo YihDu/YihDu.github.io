@@ -49,13 +49,16 @@ DOMAIN_META = {
     "forensics": ("D12", "Forensics & Authentication", "刑侦与鉴伪"),
 }
 
+UMBRELLA_ISSUES = {"15", "24", "220", "350", "368", "373"}
+# Targeted substantive defect issues on specific v0.1 tasks (excluding C1 cosmetic alias/hyphen issues like #341/#281)
+C1_COSMETIC_ISSUES = {"281", "341"}
 # Built-in empirical audit findings on v0.1 tasks (2026-12-30 calibration)
 V01_AUDIT_RISKS = {
-    "ind-pulley-phase-001": ("retired", "已在 v0.2 下线淘汰 (Retired)"),
+    "ind-pulley-phase-001": ("retired", "已在 PR #459 正式下线淘汰 (Retired in v0.2)"),
     "forensics-forensic-splicing-001": ("tier1_cv", "Tier1 经典CV满分：5行 JPEG ELA 在 13/15 宽参数拿 9/9 满分 (§2.1 #2)"),
     "geo-shaketable-drift-001": ("tier1_cv", "Tier1 经典CV满分：未调参光流/相位相关 + FFT 拿 7/7 满分 (§2.1 #2)"),
     "med-respiration-rate-001": ("tier1_cv", "Tier1 经典CV满分：全画幅光流 + 带通峰值计数 12/12 宽参数满分，且无传感器真值 (§2.1)"),
-    "ind-composite-tap-001": ("tier1_shortcut", "Tier1 零像素捷径：仅凭题面查询点 x 坐标直接 8/8 满分 (#132 / §4.1)"),
+    "ind-composite-tap-001": ("tier1_shortcut", "Tier1 零像素捷径：仅凭题面查询点 x 坐标直接 8/8 满分 (#132 / Fix PR #274 待审)"),
     "forensics-foley-mismatch-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频自相关 & MP4 AAC 包大小直接 10/10 满分 (#163, #273)"),
     "forensics-av-forgery-001": ("tier1_shortcut", "Tier1 非视觉捷径：仅读 MP4 AAC 包大小直接满分 (#273, #368)"),
     "sport-badminton-tension-001": ("tier1_shortcut", "Tier1 非视觉捷径：纯音频频谱排序 & AAC 包大小直接 7/7 满分 (#165, #273)"),
@@ -68,7 +71,12 @@ V01_AUDIT_RISKS = {
     "med-fundus-dr-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：10 张独立眼底照 DR 分级静态打包"),
     "geo-disaster-damage-001": ("static_wrapper", "静图分类套壳 (§2.1 #5)：12 对独立灾前/灾后卫星图建筑损毁分级打包"),
     "ind-mvtec-defect-001": ("static_wrapper", "静图检测套壳 (§2.1 #5)：10 张独立 MVTec 公开工业零件静图打包"),
-    "trans-rover-slip-001": ("tier2_watch", "Tier2 边界观察：纯视觉相位相关 + 匈牙利匹配达 24/30，社区报告脚本可 30/30"),
+    "game-marble-collision-001": ("tier1_shortcut", "具体未关缺陷 (#495)：视频开头闪过碰撞后残影且 Round 1 真值矛盾"),
+    "ind-pcb-defect-001": ("tier1_shortcut", "具体未关缺陷 (#494)：两张板子重复且 6 张均可从 P 图编辑痕迹破防"),
+    "ind-mig-welding-001": ("tier2_watch", "具体未关缺陷 (#496)：场景周边背景线索泄露答案"),
+    "phys-chladni-video-001": ("tier2_watch", "具体未关缺陷 (#496)：场景周边背景线索泄露答案"),
+    "bio-bird-source-001": ("tier2_watch", "具体未关标注争议 (#137)：17.04s/19.31s 声源与目标指代争议"),
+    "trans-rover-slip-001": ("tier2_watch", "Tier2 边界观察：纯视觉相位相关 + 匈牙利匹配达 24/30（已修 UTC 表 PR #155）"),
     "phys-photoelastic-stress-001": ("tier2_watch", "Tier2 边界观察：未调参全局梯度均值排序达 6/8 (τ=0.93)"),
     "forensics-ballistics-match-001": ("tier2_watch", "Tier2 边界观察：未调参极坐标 1D FFT 互相关达 7/12"),
     "phys-honeycomb-pressure-001": ("tier2_watch", "Tier2 边界观察：给 82 张标注参考图 + 候选表，需防几何特征+KNN破防"),
@@ -341,7 +349,7 @@ def main() -> int:
             break
         cursor = pi.get("endCursor")
 
-    def extract_pr_detail_blob(node_obj: dict, pr_files: list[str] | None = None) -> dict:
+    def extract_pr_detail_blob(node_obj: dict, pr_files: list[str] | None = None, changed_files: list[str] | None = None) -> dict:
         pr_author = ((node_obj.get("author") or {}).get("login")) or ""
         head_repo = ((node_obj.get("headRepository") or {}).get("nameWithOwner")) or REPO
         body_full = (node_obj.get("body") or "").strip()
@@ -397,7 +405,7 @@ def main() -> int:
                 "body": rbody[:4000],
             })
 
-        return {
+        res_obj = {
             "headRepo": head_repo,
             "headSha": node_obj.get("headRefOid") or "",
             "author": pr_author,
@@ -407,6 +415,9 @@ def main() -> int:
             "reviews": human_revs[-12:],
             "comments": human_cmts[-8:],
         }
+        if changed_files is not None:
+            res_obj["prChangedFiles"] = changed_files
+        return res_obj
 
     # Load previous details.json early so complete file lists per (pr_num, headSha) are cached
     prev_details: dict = {}
@@ -483,18 +494,22 @@ def main() -> int:
             m = TASK_ID_RE.search(node.get("title") or "")
             if m:
                 tids = [m.group(0).lower()]
+        raw_changed_paths = list(paths)
         if has_more_files:
             old_det = prev_pr_details.get(str(num)) or {}
             if old_det.get("headSha") == sha and old_det.get("fullFilesFetched") and old_det.get("files"):
                 paths = list(old_det["files"])
+                if old_det.get("prChangedFiles"):
+                    raw_changed_paths = list(old_det["prChangedFiles"])
             else:
                 full_paths = fetch_full_pr_files(num, head_repo, sha, tids)
                 if full_paths:
                     paths = compact_task_files(full_paths)
+                    raw_changed_paths = list(full_paths[:80])
                     full_fetch_cnt += 1
         else:
             paths = compact_task_files(paths)
-        det_blob = extract_pr_detail_blob(node, paths)
+        det_blob = extract_pr_detail_blob(node, paths, changed_files=sorted(set(raw_changed_paths)) if len(raw_changed_paths) <= 40 else None)
         det_blob["fullFilesFetched"] = True
         pr_details[str(num)] = det_blob
         pr_touched_map[num] = tids
@@ -633,21 +648,82 @@ def main() -> int:
         "by_admin": {a: search_count(f"repo:{REPO} label:design-todo commenter:{a}", hdrs) for a in DESIGN_ADMINS},
     }
 
-    issues_raw = [i for i in get_all(f"https://api.github.com/repos/{REPO}/issues?state=open", hdrs) if "pull_request" not in i]
-    issues = [
-        {
-            "number": i["number"],
-            "title": i["title"],
-            "url": i["html_url"],
-            "author": (i.get("user") or {}).get("login", ""),
-            "updatedAt": i.get("updated_at", ""),
-            "labels": [l["name"] for l in i.get("labels", [])],
-            "assignees": [{"login": a["login"]} for a in i.get("assignees", []) if a.get("login")],
-            "comments": i.get("comments", 0),
-            "mentionedTasks": sorted({m.group(0).lower() for m in TASK_ID_RE.finditer(f"{i.get('title','')} {(i.get('body') or '')[:4000]}")}),
+    # Fetch open issues with full body + human comments via GraphQL (1 lightweight call for ~25 open issues)
+    gql_open_issues = """
+    query($cursor: String) {
+      repository(owner: "vision-last-exam", name: "vision-last-exam") {
+        issues(states: OPEN, first: 50, after: $cursor, orderBy: {field: UPDATED_AT, direction: DESC}) {
+          pageInfo { hasNextPage endCursor }
+          nodes {
+            number
+            title
+            body
+            url
+            createdAt
+            updatedAt
+            author { login }
+            labels(first: 15) { nodes { name } }
+            assignees(first: 10) { nodes { login } }
+            comments(last: 15) {
+              totalCount
+              nodes {
+                createdAt
+                body
+                author { login }
+              }
+            }
+          }
         }
-        for i in issues_raw
-    ]
+      }
+    }
+    """
+    issue_nodes: list[dict] = []
+    i_cur = None
+    for _ in range(4):
+        ires = post_gql(gql_open_issues, {"cursor": i_cur}, hdrs)
+        iconn = ((ires.get("data") or {}).get("repository") or {}).get("issues") or {}
+        issue_nodes.extend(iconn.get("nodes") or [])
+        ipi = iconn.get("pageInfo") or {}
+        if not ipi.get("hasNextPage"):
+            break
+        i_cur = ipi.get("endCursor")
+
+    issues = []
+    issue_details: dict[str, dict] = {}
+    for i in issue_nodes:
+        inum = i["number"]
+        ibody = (i.get("body") or "").strip()
+        mentioned = sorted({m.group(0).lower() for m in TASK_ID_RE.finditer(f"{i.get('title','')} {ibody[:8000]}")})
+        ilbls = [l["name"] for l in ((i.get("labels") or {}).get("nodes") or []) if l.get("name")]
+        iassignees = [{"login": a["login"]} for a in ((i.get("assignees") or {}).get("nodes") or []) if a.get("login")]
+        iauthor = ((i.get("author") or {}).get("login")) or ""
+        icmts_conn = i.get("comments") or {}
+        human_icmts = []
+        for c in (icmts_conn.get("nodes") or []):
+            if not c:
+                continue
+            cl = ((c.get("author") or {}).get("login")) or ""
+            cb = (c.get("body") or "").strip()
+            if not cb or cl.endswith("[bot]") or cl == "github-actions":
+                continue
+            human_icmts.append({"author": cl, "createdAt": c.get("createdAt") or "", "body": cb[:2500]})
+        issues.append({
+            "number": inum,
+            "title": i.get("title") or "",
+            "url": i.get("url") or f"https://github.com/{REPO}/issues/{inum}",
+            "author": iauthor,
+            "updatedAt": i.get("updatedAt") or "",
+            "labels": ilbls,
+            "assignees": iassignees,
+            "comments": int(icmts_conn.get("totalCount") or 0),
+            "mentionedTasks": mentioned,
+        })
+        issue_details[str(inum)] = {
+            "author": iauthor,
+            "body": ibody[:10000],
+            "mentionedTasks": mentioned,
+            "comments": human_icmts[-10:],
+        }
 
     # 2. Fetch v0.1 registry.json from main + v0.2-candidates tasks/ list + v01_audit.csv
     reg_meta = get_json(f"https://api.github.com/repos/{REPO}/contents/registry.json?ref=main", hdrs)
@@ -678,9 +754,18 @@ def main() -> int:
             blob_reqs.append((f"v01:{tid}", "main", tid))
     fetched_corpus_meta = fetch_task_toml_batch_gql(blob_reqs, hdrs) if blob_reqs else {}
 
-    # Fetch full file trees for main (v0.1) and STAGING_BRANCH (v0.2-candidates) for inline media/answer inspection
-    def fetch_task_files_by_tree(branch_ref: str) -> dict[str, list[str]]:
+    # Fetch exact commit SHAs + full file trees (with >19MB large-file flags) for main (v0.1) and STAGING_BRANCH (v0.2-candidates)
+    def fetch_branch_head_sha(branch_ref: str) -> str:
+        try:
+            ref_obj = get_json(f"https://api.github.com/repos/{REPO}/git/ref/heads/{urllib.parse.quote(branch_ref, safe='')}", hdrs)
+            sha = ((ref_obj.get("object") if isinstance(ref_obj, dict) else {}) or {}).get("sha") or ""
+            return str(sha) if sha else branch_ref
+        except Exception:
+            return branch_ref
+
+    def fetch_task_files_by_tree(branch_ref: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
         by_tid: dict[str, list[str]] = {}
+        large_by_tid: dict[str, list[str]] = {}
         try:
             tree_obj = get_json(f"https://api.github.com/repos/{REPO}/git/trees/{urllib.parse.quote(branch_ref, safe='')}?recursive=1", hdrs)
             for item in (tree_obj.get("tree") if isinstance(tree_obj, dict) else []) or []:
@@ -692,12 +777,41 @@ def main() -> int:
                 segs = p.split("/")
                 if len(segs) >= 3:
                     by_tid.setdefault(segs[1], []).append(p)
+                    if int(item.get("size") or 0) >= 19_000_000:
+                        large_by_tid.setdefault(segs[1], []).append(p)
         except Exception as exc:
             print(f"::warning::Failed fetching tree for {branch_ref}: {exc}")
-        return by_tid
+        return by_tid, large_by_tid
 
-    main_task_files = fetch_task_files_by_tree("main")
-    staging_task_files = fetch_task_files_by_tree(STAGING_BRANCH)
+    main_head_sha = fetch_branch_head_sha("main")
+    staging_head_sha = fetch_branch_head_sha(STAGING_BRANCH)
+    main_task_files, main_large_files = fetch_task_files_by_tree(main_head_sha)
+    staging_task_files, staging_large_files = fetch_task_files_by_tree(staging_head_sha)
+
+    def build_base_task_entries(tids_list: list[str]) -> list[dict]:
+        out = []
+        seen = set()
+        for tid in tids_list:
+            if not tid or tid in seen:
+                continue
+            seen.add(tid)
+            if tid in staging_task_files:
+                out.append({
+                    "taskId": tid,
+                    "branch": STAGING_BRANCH,
+                    "ref": staging_head_sha,
+                    "files": compact_task_files(staging_task_files[tid]),
+                    "largeFiles": staging_large_files.get(tid) or [],
+                })
+            elif tid in main_task_files:
+                out.append({
+                    "taskId": tid,
+                    "branch": "main",
+                    "ref": main_head_sha,
+                    "files": compact_task_files(main_task_files[tid]),
+                    "largeFiles": main_large_files.get(tid) or [],
+                })
+        return out
 
     # Match merged new-task PRs to v02_branch_tids so each branch candidate has PR #, author, AI comment & reviews
     merged_gql = """
@@ -722,6 +836,7 @@ def main() -> int:
     }
     """
     merged_by_tid: dict[str, dict] = {}
+    merged_fixes_by_tid: dict[str, list[int]] = {}
     m_cur = None
     for _ in range(4):
         m_res = post_gql(merged_gql, {"cursor": m_cur}, hdrs)
@@ -730,7 +845,16 @@ def main() -> int:
             if mp["number"] in REVERTED_PRS:
                 continue
             mlbls = [l["name"] for l in ((mp.get("labels") or {}).get("nodes") or [])]
-            if "new-task" not in mlbls and not str(mp.get("title") or "").lower().startswith("[task]"):
+            mt = str(mp.get("title") or "").lower()
+            is_merged_fix = ("task-fix" in mlbls) or mt.startswith("[fix]") or mt.startswith("fix(")
+            if is_merged_fix:
+                for f in ((mp.get("files") or {}).get("nodes") or []):
+                    segs = (f.get("path") or "").split("/")
+                    if len(segs) >= 3 and segs[0] == "tasks" and segs[1] in v01_id_set:
+                        lst = merged_fixes_by_tid.setdefault(segs[1], [])
+                        if mp["number"] not in lst:
+                            lst.append(mp["number"])
+            if "new-task" not in mlbls and not mt.startswith("[task]"):
                 continue
             for f in ((mp.get("files") or {}).get("nodes") or []):
                 segs = (f.get("path") or "").split("/")
@@ -755,19 +879,71 @@ def main() -> int:
         mp = merged_by_tid.get(tid) or {}
         d = dict(mp.get("detail") or {})
         d["headRepo"] = REPO
-        d["headSha"] = STAGING_BRANCH
+        d["headSha"] = staging_head_sha
+        d["branch"] = STAGING_BRANCH
         d["prNumber"] = mp.get("number")
-        d["files"] = staging_task_files.get(tid, d.get("files") or [])
+        d["files"] = compact_task_files(staging_task_files.get(tid, d.get("files") or []))
+        if staging_large_files.get(tid):
+            d["largeFiles"] = staging_large_files[tid]
         v02_details[tid] = d
 
     v01_details: dict[str, dict] = {
         tid: {
             "headRepo": REPO,
-            "headSha": "main",
-            "files": main_task_files.get(tid, []),
+            "headSha": main_head_sha,
+            "branch": "main",
+            "files": compact_task_files(main_task_files.get(tid, [])),
+            **({"largeFiles": main_large_files[tid]} if main_large_files.get(tid) else {}),
         }
         for tid in v01_ids
     }
+
+    # Hydrate baseTasks onto Fix PRs (and any PR touching existing tasks) + Open Issues,
+    # AND backfill domain/capability/modality on Fix PRs from the base task's metadata!
+    corpus_meta_by_tid: dict[str, dict[str, str]] = {}
+    for tid in v02_branch_tids:
+        corpus_meta_by_tid[tid] = fetched_corpus_meta.get(f"v02:{tid}") or {}
+    for tid in v01_ids:
+        if tid not in corpus_meta_by_tid:
+            corpus_meta_by_tid[tid] = fetched_corpus_meta.get(f"v01:{tid}") or prev_v01_meta.get(tid) or {}
+
+    for p in prs:
+        pnum_s = str(p["number"])
+        det_p = pr_details.get(pnum_s)
+        if not det_p:
+            continue
+        pl = set(p.get("labels") or [])
+        tl = (p.get("title") or "").lower()
+        is_fix_pr = ("task-fix" in pl) or tl.startswith("[fix]") or tl.startswith("fix(")
+        tids_all = list(p.get("touchedTasks") or [])
+        if is_fix_pr:
+            # Also scan title/body for any mentioned existing task IDs (e.g. if PR fixes multiple tasks)
+            for m in TASK_ID_RE.finditer(f"{p.get('title','')} {(det_p.get('body') or '')[:3000]}"):
+                cand = m.group(0).lower()
+                if (cand in staging_task_files or cand in main_task_files) and cand not in tids_all:
+                    tids_all.append(cand)
+        base_entries = build_base_task_entries(tids_all)
+        if base_entries and (is_fix_pr or not any("/environment/assets/" in fp for fp in (det_p.get("files") or []))):
+            det_p["baseTasks"] = base_entries
+            if not p.get("taskId"):
+                p["taskId"] = base_entries[0]["taskId"]
+            if not p.get("domainKey"):
+                p["domainKey"] = infer_domain_key(base_entries[0]["taskId"], p.get("title") or "")
+            bm = corpus_meta_by_tid.get(base_entries[0]["taskId"]) or {}
+            if bm:
+                if not p.get("capability"):
+                    p["capability"] = normalize_cap_short(bm.get("capability") or "")
+                if not p.get("modality"):
+                    p["modality"] = bm.get("modality") or ""
+                if not p.get("sourcePlatform"):
+                    p["sourcePlatform"] = bm.get("source_platform") or bm.get("sourcePlatform") or ""
+                if not p.get("sourceLicense"):
+                    p["sourceLicense"] = bm.get("source_license") or bm.get("sourceLicense") or ""
+
+    for inum_s, idet in issue_details.items():
+        base_entries = build_base_task_entries(idet.get("mentionedTasks") or [])
+        if base_entries:
+            idet["baseTasks"] = base_entries
 
     v02_branch_tasks = []
     for tid in v02_branch_tids:
@@ -807,7 +983,8 @@ def main() -> int:
         except Exception:
             continue
 
-    # Map open issues & open task-fix PRs to v0.1 tasks
+    # Map ONLY currently OPEN issues & open task-fix PRs to v0.1 tasks (ignore already-closed historical issues!)
+    open_issue_num_set = {str(iss["number"]) for iss in issues}
     live_issues_by_tid: dict[str, set[str]] = {}
     for iss in issues:
         for tid in iss.get("mentionedTasks") or []:
@@ -815,7 +992,9 @@ def main() -> int:
                 live_issues_by_tid.setdefault(tid, set()).add(str(iss["number"]))
     open_fix_prs_by_tid: dict[str, list[int]] = {}
     for p in prs:
-        if "task-fix" in set(p.get("labels") or []):
+        pl = set(p.get("labels") or [])
+        tl = (p.get("title") or "").lower()
+        if "task-fix" in pl or tl.startswith("[fix]") or tl.startswith("fix("):
             for tid in p.get("touchedTasks") or []:
                 if tid in v01_id_set:
                     open_fix_prs_by_tid.setdefault(tid, []).append(p["number"])
@@ -826,11 +1005,23 @@ def main() -> int:
         tm = fetched_corpus_meta.get(f"v01:{tid}") or prev_v01_meta.get(tid) or {}
         dkey = infer_domain_key(tid)
         csv_iss = {s.strip().lstrip("#") for s in (crow.get("linked_issues") or "").split(";") if s.strip()}
-        all_iss = sorted(csv_iss | live_issues_by_tid.get(tid, set()), key=lambda x: int(x) if x.isdigit() else 999999)
+        # Only keep OPEN issues (drop closed issues that were already resolved!)
+        all_open_iss = sorted(
+            (csv_iss & open_issue_num_set) | live_issues_by_tid.get(tid, set()),
+            key=lambda x: int(x) if x.isdigit() else 999999,
+        )
+        targeted_open_iss = [n for n in all_open_iss if n not in UMBRELLA_ISSUES and n not in C1_COSMETIC_ISSUES]
         risk_tier, risk_note = V01_AUDIT_RISKS.get(tid, ("", ""))
         active_in_v02 = tid in set(staging_dirs)
         if not active_in_v02 and not risk_tier:
             risk_tier, risk_note = ("retired", "已在 v0.2-candidates 分支下线")
+        is_high_risk = bool(
+            active_in_v02
+            and (
+                risk_tier in ("tier1_cv", "tier1_shortcut", "static_wrapper", "tier2_watch")
+                or bool(targeted_open_iss)
+            )
+        )
         v01_tasks.append({
             "task_id": tid,
             "domainKey": dkey,
@@ -838,13 +1029,16 @@ def main() -> int:
             "capability": normalize_cap_short(crow.get("capability") or tm.get("capability") or ""),
             "modality": crow.get("modality") or tm.get("modality") or "",
             "sourcePlatform": tm.get("source_platform") or tm.get("sourcePlatform") or "",
-            "linked_issues": all_iss,
-            "open_fix_prs": sorted(open_fix_prs_by_tid.get(tid, [])),
-            "status": "Drop" if not active_in_v02 else (crow.get("status") or ("Flagged" if (all_iss or risk_tier) else "Pending")),
+            "linked_issues": all_open_iss,
+            "targeted_issues": targeted_open_iss,
+            "open_fix_prs": sorted(set(open_fix_prs_by_tid.get(tid, []))),
+            "merged_fix_prs": sorted(set(merged_fixes_by_tid.get(tid, []))),
+            "status": "Drop" if not active_in_v02 else (crow.get("status") or ("Flagged" if is_high_risk else "Pending")),
             "auditor": crow.get("auditor") or "",
             "activeInV02": active_in_v02,
             "riskTier": risk_tier,
             "riskNote": risk_note,
+            "isHighRisk": is_high_risk,
         })
 
     # 4. Queue health & anomaly snapshot
@@ -1003,7 +1197,7 @@ def main() -> int:
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
 
-    details_core = {"prs": pr_details, "v02": v02_details, "v01": v01_details}
+    details_core = {"prs": pr_details, "v02": v02_details, "v01": v01_details, "issues": issue_details}
     details_changed = not prev_details or any(prev_details.get(k) != details_core[k] for k in details_core)
 
     core_new = {

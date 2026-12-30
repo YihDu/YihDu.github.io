@@ -1829,20 +1829,29 @@ function comparePrPriority(a, b) {
 function renderFix() {
   const q = (document.getElementById("fixSearch").value||"").toLowerCase();
   const cCell = (k, ttl, u) => window.VLECollab ? window.VLECollab.collabCellHtml(k, ttl, u, "") : "";
+  const isFix = pr => {
+    const L = lbls(pr), tl = (pr.title || "").toLowerCase();
+    return L.includes("task-fix") || tl.startsWith("[fix]") || tl.startsWith("fix(");
+  };
   const rows = (STATE.prs||[]).filter(pr => {
-    if (classifyPR(pr) !== "fix") return false;
+    if (!isFix(pr)) return false;
     const L = lbls(pr), m = prMeta(pr);
     if (FIX_FILTER === "one" && m.cnt !== 1) return false;
-    if (FIX_FILTER === "ready" && !(L.includes("ready-to-merge") || m.cnt >= 2)) return false;
+    if (FIX_FILTER === "ready" && !(L.includes("ready-to-merge") || m.cnt >= 1)) return false;
     if (REV_FILTER && !m.req.includes(REV_FILTER) && !m.appr.includes(REV_FILTER)) return false;
-    if (q && !(`#${pr.number} ${pr.title}`.toLowerCase().includes(q))) return false;
+    if (q && !(`#${pr.number} ${pr.taskId||""} ${pr.title}`.toLowerCase().includes(q))) return false;
     return true;
-  }).sort(comparePrPriority);
+  }).sort((a, b) => (Number(Boolean(a.draft)) - Number(Boolean(b.draft))) || comparePrPriority(a, b));
   document.getElementById("fixBody").innerHTML = rows.map(pr => {
-    const m = prMeta(pr);
-    const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✅")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "⏳"))].join(" ");
+    const L = lbls(pr), m = prMeta(pr);
+    const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✓")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "·"))].join(" ");
     const url = ghItemUrl(pr, "PR");
-    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td><b>${m.cnt}/2</b>${fmtWaitTag(pr)}</td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
+    const extraTags = [
+      pr.draft ? `<span class="tag tg-gr">Draft</span>` : "",
+      L.includes("design-todo") ? `<span class="tag tg-oc">design-todo</span>` : "",
+      L.includes("waiting-on-author") ? `<span class="tag tg-vm">${t("待作者改","Wait Author")}</span>` : "",
+    ].filter(Boolean).join(" ");
+    return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td><b>${m.cnt}/1</b>${fmtWaitTag(pr)} ${extraTags}</td><td>${revs||"—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a>${pr.taskId ? `<div style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${escHtml(pr.taskId)}</div>` : ""}</td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
   }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前筛选下无待办","No matching items")}</td></tr>`;
 }
 
@@ -2129,7 +2138,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230g"></script>
+<script src="./collab.js?v=20261230h"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>

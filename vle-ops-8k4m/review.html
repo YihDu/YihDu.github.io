@@ -120,7 +120,11 @@
     border-radius: 8px; margin-bottom: 18px;
   }
   .st-bar-left, .st-bar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .st-title-block { margin-bottom: 16px; }
+  .st-title-block { margin-bottom: 14px; }
+  .st-fix-bar {
+    padding: 10px 14px; margin-bottom: 16px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
   .st-meta-line { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .st-h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; letter-spacing: -0.015em; color: var(--ink); }
 
@@ -388,7 +392,7 @@ window.addEventListener("hashchange", () => {
   else if (window.VLECollab) window.VLECollab.openTarget(rawHash, false);
 });
 </script>
-<script src="./collab.js?v=20261230g"></script>
+<script src="./collab.js?v=20261230h"></script>
 <script>bootReviewPage();</script>
 </body>
 </html>
