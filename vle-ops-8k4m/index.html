@@ -246,8 +246,21 @@
   .wl-submeta { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
   .wl-submeta b { color: var(--ink2); font-family: var(--mono); }
   .wl-foot { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  .dom-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .dom-card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px;
+    cursor: pointer; transition: border-color 0.14s, transform 0.12s; display: flex; flex-direction: column; gap: 6px;
+  }
+  .dom-card:hover { border-color: var(--ink); transform: translateY(-1px); }
+  .dom-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .dom-title { font-weight: 700; font-size: 13px; color: var(--ink); }
+  .dom-code { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .dom-revs { font-size: 12px; color: var(--ink2); line-height: 1.45; }
+  .dom-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
+  @media (max-width: 1024px) { .dom-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 720px) {
     .wl-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .wl-row { grid-template-columns: 112px 1fr; }
     .wl-nums { grid-column: 1 / -1; text-align: left; }
     .wl-split { grid-template-columns: 1fr; }
@@ -480,10 +493,10 @@
     <div class="personal-banner" id="personalBanner"></div>
   </section>
 
-  <!-- TEAM PROGRESS OVERVIEW: DONE VS PENDING -->
+  <!-- 12-DOMAIN OVERVIEW (BY DOMAIN, NO PER-PERSON PROGRESS BARS) -->
   <section class="workload-panel" id="workloadPanel">
     <div class="sec-hd" style="margin-bottom:10px">
-      <h2 class="sec-title" id="wlTitle">全员实时进度：每人已做 vs 还没做</h2>
+      <h2 class="sec-title" id="wlTitle">12 学科审题分工与队列（按 Domain）</h2>
       <span id="workloadBrief" class="sec-hint" style="font-family:var(--mono)"></span>
     </div>
     <div id="workloadBody"></div>
@@ -810,6 +823,20 @@ const REVIEWERS = [
   "Qiming-Zhu", "joeyyhu", "YihDu", "bijiaxihh", "hongxing-pan",
   "rosierao", "satsuki2486441738"
 ];
+const DOMAIN_BOARD = [
+  { key: "phys", code: "D01", zh: "物理科学", en: "Physical Sciences", reviewers: ["lijm48", "tongxuluo"] },
+  { key: "med", code: "D02", zh: "临床医学", en: "Clinical Medicine", reviewers: ["WangRongsheng"], needSecond: true },
+  { key: "bio", code: "D03", zh: "生命与农林", en: "Life Sciences", reviewers: ["hxwxss", "haideraltahan"] },
+  { key: "ind", code: "D04", zh: "工业工程", en: "Industrial Eng.", reviewers: ["lijm48", "haideraltahan"] },
+  { key: "geo", code: "D05", zh: "土木与地学", en: "Civil & Earth", reviewers: ["Qiming-Zhu", "joeyyhu"] },
+  { key: "trans", code: "D06", zh: "交通与航宇", en: "Transport & Aero", reviewers: ["YihDu", "Qiming-Zhu"] },
+  { key: "sport", code: "D07", zh: "竞技体育", en: "Competitive Sports", reviewers: ["YihDu", "bijiaxihh"] },
+  { key: "game", code: "D08", zh: "博弈与魔术", en: "Games & Magic", reviewers: ["joeyyhu", "hongxing-pan"] },
+  { key: "music", code: "D09", zh: "音乐与声学", en: "Music & Acoustics", reviewers: ["bijiaxihh", "YihDu"] },
+  { key: "art", code: "D10", zh: "艺术与传媒", en: "Arts & Media", reviewers: ["rosierao", "tongxuluo"] },
+  { key: "comm", code: "D11", zh: "人类交流", en: "Communication", reviewers: ["satsuki2486441738", "hongxing-pan"] },
+  { key: "forensics", code: "D12", zh: "刑侦与鉴伪", en: "Forensics", reviewers: ["satsuki2486441738", "hongxing-pan"] },
+];
 const REVIEWER_DOMAINS = {
   lijm48: { zh: "D01 物理 · D04 工业", en: "D01 phys · D04 ind" },
   tongxuluo: { zh: "D01 物理 · D10 艺术（+原则/Idea）", en: "D01 phys · D10 art (+Design)" },
@@ -881,7 +908,7 @@ function applyLangChrome() {
   document.getElementById("whoLabel").textContent = en ? "Who am I:" : "我是谁：";
   document.getElementById("whoAll").textContent = en ? "All Overview" : "全盘总览";
   document.querySelectorAll("#whoRow .role-mini").forEach(el => { el.textContent = en ? (el.dataset.en || el.textContent) : (el.dataset.zh || el.textContent); });
-  document.getElementById("wlTitle").textContent = en ? "Team Live Progress: Completed vs Pending" : "全员实时进度：每人已做 vs 还没做";
+  document.getElementById("wlTitle").textContent = en ? "12-Domain Review Overview (By Domain)" : "12 学科审题分工与队列（按 Domain）";
   document.getElementById("flowTitle").textContent = en ? "End-to-End Workflow (Left → Right · Click any queue to jump below)" : "全链路工作流（从左到右 · 点击任意队列直达下方明细）";
   document.getElementById("flowHint").textContent = en ? "All guidelines and task files live on GitHub; collaborators with write access can edit directly" : "所有修改与规范均存 GitHub，有写权限的成员可直接编辑";
   document.querySelectorAll("#flowSvg text[data-en]").forEach(el => { el.textContent = en ? el.dataset.en : el.dataset.zh; });
@@ -1519,21 +1546,21 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, 
         <button class="btn" onclick="openQueue('design')">原则争议 (${designCnt})</button>
       </div>`;
   } else {
-    const l = load[CURRENT_USER] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
-    const doneTot = l.appr + l.chg + l.closed;
+    const l = load[CURRENT_USER] || { fix: 0, nw: 0, fixIss: 0 };
+    const domInfo = REVIEWER_DOMAINS[CURRENT_USER];
+    const domTxt = domInfo ? ` (${en ? domInfo.en : domInfo.zh})` : "";
     const pendTot = l.fix + l.nw + (l.fixIss || 0);
-    const pct = (doneTot + pendTot) ? Math.round((doneTot / (doneTot + pendTot)) * 100) : 0;
     const issTxt = l.fixIss ? ` + Fix Issue <b>${l.fixIss}</b>` : "";
     box.style.borderLeftColor = "var(--co)";
     box.innerHTML = en ? `
-      <div><div class="pb-text"><b>Hi ${ghUserLink(CURRENT_USER)}</b> · Done <b style="color:var(--em)">${doneTot}</b> / Pending <b style="color:var(--oc)">${pendTot}</b> (${pct}%: Fixes <b>${l.fix}</b> + New <b>${l.nw}</b>${issTxt})</div>
-      <div class="pb-sub"><b>Priority order (auto-sorted below):</b> ① Real review wait ≥ 2 days first → ② 1/2 Approved → ③ Longest real review wait (since latest <code>waiting-on-reviewer</code>, excluding author revision time). Click Approve or Request changes (do not merge).</div></div>
+      <div><div class="pb-text"><b>Hi ${ghUserLink(CURRENT_USER)}</b>${domTxt} · To Review <b style="color:var(--oc)">${pendTot}</b> (New <b>${l.nw}</b>${l.fix ? ` · Fixes <b>${l.fix}</b>` : ""}${issTxt})</div>
+      <div class="pb-sub"><b>Priority:</b> Finish your in-flight discussions first, then your domain queue (auto-sorted below by ≥ 2d wait → 1/2 Approved → oldest). Click Approve or Request changes.</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}+sort%3Aupdated-asc">My GitHub Review Queue ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">Task Design Rubric</a>
       </div>` : `
-      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b> · 已做 <b style="color:var(--em)">${doneTot}</b> / 还没做 <b style="color:var(--oc)">${pendTot}</b>（进度 ${pct}%：修 Bug <b>${l.fix}</b> + 新题 <b>${l.nw}</b>${issTxt}）</div>
-      <div class="pb-sub"><b>建议审题顺序（下表已自动排好）：</b>① 真实待审 ≥ 2 天置顶 → ② 只差 1 票（1/2）先清尾 → ③ 按最新进入 <code>waiting-on-reviewer</code> 时长从久到近（已剔除作者修改时间）。只需点 Approve / Request changes，无需点合并。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink(CURRENT_USER)}</b>${domTxt} · 当前待审 <b style="color:var(--oc)">${pendTot}</b>（新题 <b>${l.nw}</b>${l.fix ? ` · 修 Bug <b>${l.fix}</b>` : ""}${issTxt}）</div>
+      <div class="pb-sub"><b>审题顺序：</b>优先把手里已介入的讨论/二审走完，再清本域新题（下表已按待审 ≥ 2 天 → 1/2 待二审 → 排队最久排好）。只需点 Approve / Request changes。</div></div>
       <div class="pb-actions">
         <a class="btn btn-dark" target="_blank" rel="noopener" href="https://github.com/${REPO}/pulls?q=is%3Apr+is%3Aopen+review-requested%3A${CURRENT_USER}+sort%3Aupdated-asc">去 GitHub 审我的题 ↗</a>
         <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">看新题标准</a>
@@ -1545,23 +1572,47 @@ function renderRevCards(elId, load, kind) {
   const en = isEn();
   const list = kind === "fix" ? ["bijiaxihh"] : REVIEWERS;
   document.getElementById(elId).innerHTML = list.map(u => {
-    const l = load[u] || { fix:0, nw:0, fixIss:0, appr:0, chg:0, closed:0 };
+    const l = load[u] || { fix:0, nw:0, fixIss:0 };
     const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
     const status = kind === "fix" ? `<span class="tag tg-em">${t("Fix 专责 (1票即过)","Fix Owner (1 Appr)")}</span>` : "";
-    const reviewed = l.appr + l.chg;
-    const tip = en ? `Open reviewed ${reviewed} (Appr ${l.appr} / Chg ${l.chg}) · Closed ${l.closed}` : `本轮已审 ${reviewed}（通过 ${l.appr} / 退改 ${l.chg}）· 历史已结 ${l.closed}`;
-    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${tip}">
+    const domInfo = REVIEWER_DOMAINS[u];
+    const domSub = kind === "fix"
+      ? (en ? "Pending legacy fixes" : "待审老题修复")
+      : (domInfo ? (en ? domInfo.en : domInfo.zh) : (en ? "Domain reviewer" : "学科审题"));
+    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${en ? `Filter queue to @${u}` : `点击只看 @${u} 要审的题`}">
       <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
       <div class="rc-n">${n}${kind === "fix" && l.fixIss ? ` <span style="font-size:13px;color:var(--muted)">+ ${l.fixIss} Iss</span>` : ""}</div>
-      <div class="rc-s">${en ? (kind==="fix" ? "Pending legacy fixes" : "Pending new tasks") : `待审${kind==="fix"?"老题修复":"社区新题"}`}</div>
-      <div class="rc-meta">${en ? `Reviewed ${reviewed} · Closed ${l.closed}` : `已审 ${reviewed} · 已结 ${l.closed}`}</div>
+      <div class="rc-s">${en ? (kind==="fix" ? "To review" : "To review") : "当前待审"}</div>
+      <div class="rc-meta">${escHtml(domSub)}</div>
     </div>`;
   }).join("");
 }
 
+function openDomainQueue(domKey) {
+  REV_FILTER = "";
+  NEW_FILTER = "in_review";
+  document.querySelectorAll("#pane-new .fchip").forEach(x => x.classList.toggle("active", x.dataset.qn === "in_review"));
+  const domSel = document.getElementById("newDomFilter");
+  if (domSel) {
+    if (domSel.options.length <= 1 && window.VLECollab) {
+      const en = isEn();
+      window.VLECollab.DOMAINS.forEach(d => {
+        const o = document.createElement("option");
+        o.value = d.key;
+        o.textContent = `${d.code} ${en ? d.en : d.zh}`;
+        domSel.appendChild(o);
+      });
+    }
+    domSel.value = domKey;
+  }
+  openQueue("new");
+  renderAll();
+}
+
 function renderWorkload(load, designItems, v01) {
   const en = isEn();
+  const C = window.VLECollab;
   const wl = STATE.workload || {};
   const dMeta = wl.design || {};
   const discussed = designItems.filter(it => (Array.isArray(it.comments) ? it.comments.length : (it.comments||0)) > 0).length;
@@ -1570,7 +1621,6 @@ function renderWorkload(load, designItems, v01) {
   const designIssCnt = designItems.filter(x => x._kind === "Issue").length;
   const designPrCnt = designItems.filter(x => x._kind === "PR").length;
   const designTot = closedDesign + designItems.length;
-  const designPct = designTot ? Math.round((closedDesign / designTot) * 100) : 0;
   const adminNote = ["tongxuluo", "bijiaxihh"].map(a => en ? `${ghUserLink(a, true)} active on <b>${Number(byAdmin[a]||0)}</b>` : `${ghUserLink(a, true)} 参与 <b>${Number(byAdmin[a]||0)}</b> 项`).join(" · ");
   document.getElementById("designMeta").innerHTML = en
     ? `<span>Open <b>${designItems.length}</b></span><span>Discussed <b>${discussed}</b></span><span>Closed <b>${closedDesign}</b></span><span>${adminNote}</span>`
@@ -1588,58 +1638,55 @@ function renderWorkload(load, designItems, v01) {
     ? `<span>Audit progress <b>${doneAudit.length} / ${v01.length}</b></span>${audParts ? `<span>Auditors: ${audParts}</span>` : "<span>No tasks marked yet (auto-aggregates once auditor column is filled in CSV)</span>"}`
     : `<span>体检进度 <b>${doneAudit.length} / ${v01.length}</b></span>${audParts ? `<span>已填排查人：${audParts}</span>` : "<span>尚未有成员填完首题（在表格里填入排查人后自动汇总）</span>"}`;
 
-  const items = REVIEWERS.map(u => {
-    const l = load[u] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
-    const done = l.appr + l.chg + l.closed;
-    const pend = l.fix + l.nw + (l.fixIss || 0);
-    const tot = done + pend;
-    const pct = tot ? Math.round((done / tot) * 100) : 0;
-    return { u, l, done, pend, tot, pct };
+  // Aggregate open new-task PRs strictly by Domain (D01-D12)
+  const domStats = {};
+  DOMAIN_BOARD.forEach(d => { domStats[d.key] = { review: 0, one: 0, author: 0, pool: 0, strong: 0 }; });
+  let totReview = 0, totOne = 0, totAuthor = 0, totPool = 0, totStrong = 0;
+  (STATE.prs || []).forEach(pr => {
+    if (pr.draft || classifyPR(pr) !== "new") return;
+    const L = lbls(pr), m = prMeta(pr);
+    const dk = pr.domainKey || (C ? C.inferDomKey(pr.taskId, pr.title) : "");
+    const st = domStats[dk];
+    const isStrongReady = L.includes("ready-to-merge") && !L.includes("v0.2-candidate");
+    const isPool = L.includes("v0.2-candidate") || isStrongReady || m.cnt >= 2;
+    if (isStrongReady) {
+      totStrong++;
+      if (st) st.strong++;
+    } else if (isPool) {
+      totPool++;
+      if (st) st.pool++;
+    } else if (L.includes("waiting-on-author")) {
+      totAuthor++;
+      if (st) st.author++;
+    } else if (L.includes("waiting-on-reviewer") || m.req.length > 0 || m.cnt > 0) {
+      totReview++;
+      if (st) st.review++;
+      if (m.cnt === 1) {
+        totOne++;
+        if (st) st.one++;
+      }
+    }
   });
-  const totDone = items.reduce((s, x) => s + x.done, 0);
-  const totOpenDone = items.reduce((s, x) => s + x.l.appr + x.l.chg, 0);
-  const totClosed = items.reduce((s, x) => s + x.l.closed, 0);
-  const totPend = items.reduce((s, x) => s + x.pend, 0);
-  const totFix = items.reduce((s, x) => s + x.l.fix, 0);
-  const totNew = items.reduce((s, x) => s + x.l.nw, 0);
-  const totIss = items.reduce((s, x) => s + (x.l.fixIss || 0), 0);
-  const maxTot = Math.max(1, ...items.map(x => x.tot));
 
   document.getElementById("workloadBrief").textContent = en
-    ? `${REVIEWERS.length} Core Reviewers: ${totDone} done / ${totPend} pending | Design: ${closedDesign} closed / ${designItems.length} open | Audit ${doneAudit.length}/${v01.length}`
-    : `审题 ${REVIEWERS.length} 人：已做 ${totDone} / 还没做 ${totPend} ｜ 原则裁定：已结 ${closedDesign} / 剩 ${designItems.length} ｜ 体检 ${doneAudit.length}/${v01.length}`;
+    ? `12 Domains · In Review ${totReview} (1/2: ${totOne}) · Waiting Author ${totAuthor} · Ready/Pool ${totStrong + totPool}`
+    : `12 学科 · 在审 ${totReview}（1/2 待二审 ${totOne}）· 待作者改 ${totAuthor} · 过审/候选池 ${totStrong + totPool}`;
 
-  const rowsHtml = items.map(({ u, l, done, pend, tot, pct }) => {
-    const capMap = (STATE.workload && STATE.workload.caps) || {};
-    const capTxt = capMap[u] ? (en ? ` · Cap ${capMap[u]}` : ` · 上限 ${capMap[u]}`) : "";
-    const domInfo = REVIEWER_DOMAINS[u];
-    const role = (domInfo ? (en ? domInfo.en : domInfo.zh) : (en ? "Domain Reviewer" : "学科审题")) + capTxt;
-    const scale = (tot / maxTot) * 100;
-    const wDone = tot ? (done / tot) * 100 : 0;
-    const wFix  = tot ? (l.fix / tot) * 100 : 0;
-    const wNew  = tot ? (l.nw  / tot) * 100 : 0;
-    const wIss  = tot ? ((l.fixIss || 0) / tot) * 100 : 0;
-    const doneDetail = en
-      ? (done ? `Appr ${l.appr} / Chg ${l.chg} / Closed ${l.closed}` : "Not started yet")
-      : (done ? `通 ${l.appr} / 退 ${l.chg} / 结 ${l.closed}` : "尚未开始");
-    const pendDetail = en
-      ? `Fixes ${l.fix} · New ${l.nw}${l.fixIss ? ` · Fix Issue ${l.fixIss}` : ""}`
-      : `修Bug ${l.fix} · 新题 ${l.nw}${l.fixIss ? ` · Fix Issue ${l.fixIss}` : ""}`;
-    return `<div class="wl-row" onclick="selectUser('${u}')" title="${en ? `Switch to @${u}'s personal view` : `点击切换为 @${u} 专属视图`}">
-      <div class="wl-who">${ghUserLink(u, true)}<span class="wl-role">${role}</span></div>
-      <div class="wl-bar-wrap">
-        <div class="wl-track" style="width:${scale.toFixed(1)}%">
-          ${done ? `<div class="wl-seg wl-done" style="width:${wDone.toFixed(1)}%">${done >= 4 ? done : ""}</div>` : ""}
-          ${l.fix ? `<div class="wl-seg wl-fix" style="width:${wFix.toFixed(1)}%">${l.fix >= 4 ? l.fix : ""}</div>` : ""}
-          ${l.nw ? `<div class="wl-seg wl-new" style="width:${wNew.toFixed(1)}%">${l.nw >= 4 ? l.nw : ""}</div>` : ""}
-          ${l.fixIss ? `<div class="wl-seg wl-iss" style="width:${wIss.toFixed(1)}%">${l.fixIss >= 4 ? l.fixIss : ""}</div>` : ""}
-        </div>
-        <div class="wl-detail">${en ? `Done: ${doneDetail} | Pending: ${pendDetail}` : `已做：${doneDetail} ｜ 还没做：${pendDetail}`}</div>
-      </div>
-      <div class="wl-nums">
-        <span class="d">${en ? `Done ${done}` : `已做 ${done}`}</span> / <span class="p">${en ? `Left ${pend}` : `剩 ${pend}`}</span>
-        <span class="pct">${en ? `Total ${tot} · ${pct}%` : `总 ${tot} · 进度 ${pct}%`}</span>
-      </div>
+  const domCardsHtml = DOMAIN_BOARD.map(d => {
+    const s = domStats[d.key];
+    const revHtml = d.reviewers.map(u => ghUserLink(u, true)).join(" · ")
+      + (d.needSecond ? ` · <span style="color:var(--muted)">${t("二审待补","2nd TBD")}</span>` : "");
+    const tags = [
+      `<span class="tag ${s.review ? "tg-co" : "tg-gr"}">${t("在审","Review")} <b>${s.review}</b></span>`,
+      s.one ? `<span class="tag tg-oc">1/2 <b>${s.one}</b></span>` : "",
+      s.strong ? `<span class="tag tg-em">${t("2/2待定","2/2 Ready")} <b>${s.strong}</b></span>` : "",
+      s.pool ? `<span class="tag tg-em">${t("候选池","Pool")} <b>${s.pool}</b></span>` : "",
+      s.author ? `<span class="tag tg-gr">${t("待改","Author")} <b>${s.author}</b></span>` : "",
+    ].filter(Boolean).join("");
+    return `<div class="dom-card" onclick="openDomainQueue('${d.key}')" title="${en ? `Filter Queue 2 to ${d.code} ${d.en}` : `点击查看 ${d.code} ${d.zh} 在审新题`}">
+      <div class="dom-hd"><span class="dom-title">${d.code} ${en ? d.en : d.zh}</span><span class="dom-code">${d.key}</span></div>
+      <div class="dom-revs">${revHtml}</div>
+      <div class="dom-tags">${tags}</div>
     </div>`;
   }).join("");
 
@@ -1676,37 +1723,13 @@ function renderWorkload(load, designItems, v01) {
 
   document.getElementById("workloadBody").innerHTML = `
     <div class="wl-kpi-row">
-      <div class="wl-kpi"><div class="wl-kpi-k">${en ? `${REVIEWERS.length} Core Reviewers · Completed` : `审题 ${REVIEWERS.length} 人 · 累计已做`}</div><div class="wl-kpi-v" style="color:var(--em)">${totDone}</div><div class="wl-kpi-s">${en ? `Open ${totOpenDone} + Closed ${totClosed}` : `本轮 Open ${totOpenDone} + 已结 ${totClosed}`}</div></div>
-      <div class="wl-kpi"><div class="wl-kpi-k">${en ? `${REVIEWERS.length} Core Reviewers · Pending` : `审题 ${REVIEWERS.length} 人 · 当前还没做`}</div><div class="wl-kpi-v" style="color:var(--oc)">${totPend}</div><div class="wl-kpi-s">${en ? `Fixes ${totFix} + New ${totNew} + Issues ${totIss}` : `修 Bug ${totFix} + 新题 ${totNew} + Fix Issue ${totIss}`}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">${en ? "New Tasks · In Review" : "社区新题 · 在审"}</div><div class="wl-kpi-v" style="color:var(--co)">${totReview}</div><div class="wl-kpi-s">${en ? `1/2 Approved ${totOne} · Waiting Author ${totAuthor}` : `1/2 待二审 ${totOne} · 待作者改 ${totAuthor}`}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">${en ? "2/2 Ready & Candidate Pool" : "过审待定 & 候选池"}</div><div class="wl-kpi-v" style="color:var(--em)">${totStrong + totPool}</div><div class="wl-kpi-s">${en ? `2/2 Strong ${totStrong} · v0.2 Pool ${totPool}` : `2/2 Strong ${totStrong} · 候选池 ${totPool}`}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "AI Pre-Screen · Cost & Tokens" : "AI 预筛 · 费用与 Token"}</div><div class="wl-kpi-v" style="color:var(--pu)">${psKpiVal}</div><div class="wl-kpi-s">${psKpiSub}</div></div>
-      <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 3 · Design Decisions" : "队列 3 · 原则裁定"}</div><div class="wl-kpi-v">${closedDesign} / ${designTot}</div><div class="wl-kpi-s">${en ? `Closed ${closedDesign} · Open ${designItems.length} (${designIssCnt} Iss + ${designPrCnt} PR)` : `已结 ${closedDesign} · 剩 ${designItems.length}（${designIssCnt} Issue + ${designPrCnt} PR）`}</div></div>
+      <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 3 · Design Decisions" : "队列 3 · 原则裁定"}</div><div class="wl-kpi-v">${designItems.length}</div><div class="wl-kpi-s">${en ? `Open (${designIssCnt} Iss + ${designPrCnt} PR) · Closed ${closedDesign}` : `待裁定（${designIssCnt} Issue + ${designPrCnt} PR）· 已结 ${closedDesign}`}</div></div>
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 4 · v0.1 122 Audit" : "队列 4 · 122 题体检"}</div><div class="wl-kpi-v">${doneAudit.length} / ${v01.length}</div><div class="wl-kpi-s">${doneAudit.length ? (en ? `${auditPct}% complete` : `已完成 ${auditPct}%`) : (en ? "Awaiting team sign-up" : "待团队认领填写")}</div></div>
     </div>
-    <div class="wl-legend" style="margin-bottom:8px">
-      <span class="wl-lg"><span class="wl-dot wl-done"></span>${en ? "Completed (Open reviewed + Closed)" : "已做（Open 已审 + 已结）"}</span>
-      <span class="wl-lg"><span class="wl-dot wl-fix"></span>${en ? "Pending Legacy Fix PR" : "待审老题修 Bug PR"}</span>
-      <span class="wl-lg"><span class="wl-dot wl-new"></span>${en ? "Pending New Task PR" : "待审社区新题 PR"}</span>
-      <span class="wl-lg"><span class="wl-dot wl-iss"></span>${en ? "Pending Fix Issue" : "待办 Fix Issue"}</span>
-    </div>
-    <div class="wl-rows">${rowsHtml}</div>
-    <div class="wl-split">
-      <div class="wl-subcard" onclick="openQueue('design')">
-        <div class="wl-subhd"><span>${en ? "Queue 3 · Design Decisions (@tongxuluo & @bijiaxihh)" : "队列 3 · 原则裁定（@tongxuluo & @bijiaxihh）"}</span><span style="color:var(--oc);font-family:var(--mono)">${designPct}%</span></div>
-        <div class="wl-track">
-          ${closedDesign ? `<div class="wl-seg wl-done" style="width:${designPct}%">${closedDesign}</div>` : ""}
-          ${designItems.length ? `<div class="wl-seg wl-fix" style="width:${100 - designPct}%">${en ? `Open ${designItems.length}` : `待裁定 ${designItems.length}`}</div>` : ""}
-        </div>
-        <div class="wl-submeta">${en ? `Closed <b>${closedDesign}</b> · Open <b>${designItems.length}</b> (${designIssCnt} Issue + ${designPrCnt} PR)<br/>Activity: ${adminNote}` : `已结案 <b>${closedDesign}</b> 项 · 还没做 <b>${designItems.length}</b> 项（${designIssCnt} Issue + ${designPrCnt} PR）<br/>讨论参与：${adminNote}`}</div>
-      </div>
-      <div class="wl-subcard" onclick="openQueue('audit')">
-        <div class="wl-subhd"><span>${en ? "Queue 4 · v0.1 122-Task Audit" : "队列 4 · v0.1 122 题全量体检"}</span><span style="color:var(--muted);font-family:var(--mono)">${auditPct}%</span></div>
-        <div class="wl-track">
-          ${doneAudit.length ? `<div class="wl-seg wl-done" style="width:${auditPct}%">${doneAudit.length}</div>` : ""}
-          <div class="wl-seg wl-iss" style="width:${100 - auditPct}%;opacity:${doneAudit.length ? 0.55 : 0.4}">${en ? `Pending ${v01.length - doneAudit.length}` : `待认领 ${v01.length - doneAudit.length} 题`}</div>
-        </div>
-        <div class="wl-submeta">${en ? `Completed <b>${doneAudit.length}</b> · Remaining <b>${v01.length - doneAudit.length}</b><br/>${audParts ? `Auditors: ${audParts}` : "Auto-aggregates once audit/v01_audit.csv on v0.2 is updated"}` : `已完成 <b>${doneAudit.length}</b> 题 · 还没做 <b>${v01.length - doneAudit.length}</b> 题<br/>${audParts ? `排查人：${audParts}` : "在 v0.2 分支 audit/v01_audit.csv 填写排查人后自动汇总"}`}</div>
-      </div>
-    </div>
+    <div class="dom-grid">${domCardsHtml}</div>
     <div class="wl-foot">${psLine}</div>`;
 }
 
@@ -1987,6 +2010,8 @@ function selectUser(u) {
   CURRENT_USER = u;
   localStorage.setItem("vle_whoami", CURRENT_USER);
   REV_FILTER = REVIEWERS.includes(CURRENT_USER) ? CURRENT_USER : "";
+  const domSel = document.getElementById("newDomFilter");
+  if (domSel) domSel.value = "";
   const nr = document.getElementById("navReview");
   if (nr) nr.href = (CURRENT_USER && CURRENT_USER !== "all") ? `./review.html?reviewer=${encodeURIComponent(CURRENT_USER)}` : "./review.html";
   if (CURRENT_USER === "YihDu") openQueue("new");
