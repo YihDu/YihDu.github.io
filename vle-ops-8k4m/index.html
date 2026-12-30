@@ -1028,12 +1028,16 @@ function classifyPR(pr) {
 }
 function prMeta(pr) {
   const head = pr.headRefOid || (pr.head && pr.head.sha) || "";
+  const authorLow = String(pr.author || (pr.user && pr.user.login) || "").toLowerCase();
   const req = [...new Set((pr.reviewRequests||pr.requested_reviewers||[]).map(r=>r.login).filter(Boolean))];
   const latest = {};
+  const reviewedSet = new Set();
   (pr.reviews||[]).forEach(r => {
     const u = (r.author&&r.author.login)||(r.user&&r.user.login)||"";
     const st = r.state||"";
-    if (!u) return;
+    const low = u.toLowerCase();
+    if (!u || low === authorLow || low.endsWith("[bot]") || low === "github-actions" || low === "copilot-pull-request-reviewer") return;
+    reviewedSet.add(low);
     if (st==="APPROVED" || st==="CHANGES_REQUESTED") latest[u] = { st, oid: (r.commit&&r.commit.oid)||r.commit_id||"" };
     else if (st==="DISMISSED") delete latest[u];
   });
@@ -1041,7 +1045,9 @@ function prMeta(pr) {
   const openApprAny = Object.entries(latest).filter(([_,v]) => v.st==="APPROVED").map(([u])=>u);
   const openChgAny = Object.entries(latest).filter(([_,v]) => v.st==="CHANGES_REQUESTED").map(([u])=>u);
   const cnt = appr.length > 0 ? appr.length : ((lbls(pr).includes("ready-to-merge") || lbls(pr).includes("v0.2-candidate")) ? 2 : (APPROVED_SET.has(pr.number) ? 1 : 0));
-  return { req, appr, openApprAny, openChgAny, cnt };
+  const reviewedUsers = [...reviewedSet];
+  const hasPriorActivity = reviewedUsers.length > 0;
+  return { req, appr, openApprAny, openChgAny, cnt, reviewedUsers, hasPriorActivity };
 }
 
 function computeOpsHealth(prs) {
@@ -1853,19 +1859,27 @@ function fmtWaitTag(pr) {
   return ` <span class="tag ${cls}" title="${t("自最新进入 waiting-on-reviewer 至今（已剔除作者修改时间）","Time since latest waiting-on-reviewer (excl. author revision time)")}">${txt}</span>`;
 }
 
-function prPriorityRank(pr) {
-  const L = lbls(pr), m = prMeta(pr), wh = prWaitHours(pr);
-  if (L.includes("waiting-on-reviewer") && wh >= 48) return 0; // 真实待审 >= 2 天最优先置顶
-  if (m.cnt === 1 && !L.includes("ready-to-merge")) return 1;  // 1/2 只差 1 票
-  if (m.cnt === 0) return 2;                                   // 0/2 按真实待审越久越靠前
-  return 3;                                                    // 2/2 已满待合
+function prPriorityRank(pr, activeUser) {
+  const L = lbls(pr), m = prMeta(pr);
+  const uLow = String(activeUser || REV_FILTER || (CURRENT_USER && CURRENT_USER !== "all" ? CURRENT_USER : "")).toLowerCase();
+  const inPool = L.includes("ready-to-merge") || L.includes("v0.2-candidate") || m.cnt >= 2;
+  if (inPool) return 5;
+  if (L.includes("waiting-on-author")) return 4;
+  // 0. Highest priority: PRs where THIS reviewer previously engaged (follow-up / re-review after revision)
+  if (uLow && m.reviewedUsers.includes(uLow) && m.req.some(r => r.toLowerCase() === uLow)) return 0;
+  // 1. Next: 1/2 Approved (only needs 2nd review to finish)
+  if (m.cnt === 1) return 1;
+  // 2. Next: 0/2 PRs that already have prior human review/discussion activity
+  if (m.hasPriorActivity) return 2;
+  // 3. Fresh 0/2 domain PRs (ordered by wait time desc)
+  return 3;
 }
 
 function comparePrPriority(a, b) {
   const r = prPriorityRank(a) - prPriorityRank(b);
   if (r !== 0) return r;
   const wa = prWaitHours(a), wb = prWaitHours(b);
-  if (wa !== wb) return wb - wa; // 真实待审越久越靠前
+  if (wa !== wb) return wb - wa; // 同优先级内，等待越久越靠前
   return a.number - b.number;
 }
 
@@ -1931,7 +1945,18 @@ function renderNew() {
     const aiT = pr.aiTier || (L.includes("ai:strong-accept") ? "strong-accept" : (L.includes("ai:borderline") ? "borderline" : (L.includes("ai:needs-fix") ? "needs-fix" : "")));
     if (af && aiT !== af) return false;
     if (tf && C && !C.matchesTalkFilter(`PR#${pr.number}`, tf)) return false;
-    if (REV_FILTER && !m.req.includes(REV_FILTER) && !m.appr.includes(REV_FILTER)) return false;
+    if (REV_FILTER) {
+      const rfLow = REV_FILTER.toLowerCase();
+      const inReq = m.req.some(u => u.toLowerCase() === rfLow);
+      const inAppr = m.appr.some(u => u.toLowerCase() === rfLow);
+      const inRev = m.reviewedUsers.includes(rfLow);
+      // In default "in_review" (my to-do queue), show ONLY PRs currently waiting on THIS reviewer.
+      if (NEW_FILTER === "in_review") {
+        if (!inReq) return false;
+      } else {
+        if (!inReq && !inAppr && !inRev) return false;
+      }
+    }
     if (q && !(`#${pr.number} ${pr.taskId||""} ${pr.author||""} ${pr.title}`.toLowerCase().includes(q))) return false;
     return true;
   }).sort(comparePrPriority);
@@ -1940,15 +1965,22 @@ function renderNew() {
     const inPool = L.includes("v0.2-candidate") || L.includes("ready-to-merge") || m.cnt >= 2;
     const dk = pr.domainKey || (C ? C.inferDomKey(pr.taskId, pr.title) : "");
     const aiT = pr.aiTier || (L.includes("ai:strong-accept") ? "strong-accept" : (L.includes("ai:borderline") ? "borderline" : (L.includes("ai:needs-fix") ? "needs-fix" : "")));
+    const activeLow = String(REV_FILTER || (CURRENT_USER && CURRENT_USER !== "all" ? CURRENT_USER : "")).toLowerCase();
+    const isFollowUp = !inPool && !L.includes("waiting-on-author") && (
+      (activeLow && m.reviewedUsers.includes(activeLow) && m.req.some(u => u.toLowerCase() === activeLow))
+      || (!activeLow && m.cnt === 0 && m.hasPriorActivity)
+    );
     const st = inPool
       ? (L.includes("ready-to-merge") && !L.includes("v0.2-candidate")
         ? `<span class="tag tg-em">${t("2/2 Strong·待管理","2/2 Strong·Admin")}</span>`
         : `<span class="tag tg-em">${L.includes("v0.2-borderline") ? t("v0.2候选池·BL","Pool·BL") : t("v0.2候选池·Strong","Pool·Strong")}</span>`)
       : (L.includes("waiting-on-author")
         ? `<span class="tag tg-vm">${t("待作者改","Wait Author")}</span>${C ? C.authorStaleTag(pr) : ""}`
-        : (m.req.length || m.cnt > 0
-          ? `<span class="tag ${L.includes("v0.2-borderline") ? "tg-oc" : "tg-co"}">${en ? `Review ${m.cnt}/2` : `在审 ${m.cnt}/2`}${L.includes("v0.2-borderline") ? "·BL" : ""}</span>`
-          : `<span class="tag tg-gr">${t("待派审","Queued")}</span>`));
+        : (isFollowUp
+          ? `<span class="tag tg-vm">${t("已介入·跟进","Follow-up")} ${m.cnt}/2</span>`
+          : (m.req.length || m.cnt > 0
+            ? `<span class="tag ${m.cnt === 1 ? "tg-oc" : (L.includes("v0.2-borderline") ? "tg-oc" : "tg-co")}">${m.cnt === 1 ? t("1/2·待二审","1/2·2nd Rev") : (en ? `New ${m.cnt}/2` : `新题 ${m.cnt}/2`)}${L.includes("v0.2-borderline") ? "·BL" : ""}</span>`
+            : `<span class="tag tg-gr">${t("待派审","Queued")}</span>`)));
     const revs = [...m.appr.map(u=>ghTagLink(u, "tg-em", "✓")), ...m.req.map(u=>ghTagLink(u, "tg-gr", "·"))].join(" ") || "—";
     const url = ghItemUrl(pr, "PR");
     const domMod = C ? `${C.domBadge(dk)}<div style="margin-top:3px">${C.modBadge(pr.modality)}</div>` : escHtml(dk);

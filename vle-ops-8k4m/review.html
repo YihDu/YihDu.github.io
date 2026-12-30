@@ -309,31 +309,44 @@ function classifyPR(pr) {
 }
 function prMeta(pr) {
   const head = pr.headRefOid || "";
+  const authorLow = String(pr.author || (pr.user && pr.user.login) || "").toLowerCase();
   const req = [...new Set((pr.reviewRequests || pr.requested_reviewers || []).map(r => r.login).filter(Boolean))];
   const latest = {};
+  const reviewedSet = new Set();
   (pr.reviews || []).forEach(r => {
     const u = (r.author && r.author.login) || (r.user && r.user.login) || "";
     const st = r.state || "";
-    if (!u) return;
+    const low = u.toLowerCase();
+    if (!u || low === authorLow || low.endsWith("[bot]") || low === "github-actions" || low === "copilot-pull-request-reviewer") return;
+    reviewedSet.add(low);
     if (st === "APPROVED" || st === "CHANGES_REQUESTED") latest[u] = { st, oid: (r.commit && r.commit.oid) || r.commit_id || "" };
     else if (st === "DISMISSED") delete latest[u];
   });
   const appr = Object.entries(latest).filter(([_, v]) => v.st === "APPROVED" && (!head || !v.oid || v.oid === head)).map(([u]) => u);
   const cnt = appr.length > 0 ? appr.length : ((lbls(pr).includes("ready-to-merge") || lbls(pr).includes("v0.2-candidate")) ? 2 : (APPROVED_SET.has(pr.number) ? 1 : 0));
-  return { req, appr, cnt };
+  const reviewedUsers = [...reviewedSet];
+  return { req, appr, cnt, reviewedUsers, hasPriorActivity: reviewedUsers.length > 0 };
 }
 function prWaitHours(pr) {
   const ts = pr.waitingSince || pr.createdAt || pr.updatedAt;
   if (!ts) return 0;
   return Math.max(0, (Date.now() - Date.parse(ts)) / 3600000);
 }
+function prPriorityRank(pr) {
+  const L = lbls(pr), m = prMeta(pr);
+  const uLow = String(URL_PARAMS.get("reviewer") || (CURRENT_USER && CURRENT_USER !== "all" ? CURRENT_USER : "")).toLowerCase();
+  const inPool = L.includes("ready-to-merge") || L.includes("v0.2-candidate") || m.cnt >= 2;
+  if (inPool) return 5;
+  if (L.includes("waiting-on-author")) return 4;
+  if (uLow && m.reviewedUsers.includes(uLow) && m.req.some(r => r.toLowerCase() === uLow)) return 0;
+  if (m.cnt === 1) return 1;
+  if (m.hasPriorActivity) return 2;
+  return 3;
+}
 function comparePrPriority(a, b) {
+  const r = prPriorityRank(a) - prPriorityRank(b);
+  if (r !== 0) return r;
   const wa = prWaitHours(a), wb = prWaitHours(b);
-  const ba = wa >= 48 ? 0 : 1, bb = wb >= 48 ? 0 : 1;
-  if (ba !== bb) return ba - bb;
-  const ma = prMeta(a), mb = prMeta(b);
-  const oa = ma.cnt === 1 ? 0 : 1, ob = mb.cnt === 1 ? 0 : 1;
-  if (oa !== ob) return oa - ob;
   return (wb - wa) || (a.number - b.number);
 }
 function scrollSec(id) {
