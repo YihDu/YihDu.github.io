@@ -825,7 +825,7 @@ const REVIEWERS = [
 ];
 const DOMAIN_BOARD = [
   { key: "phys", code: "D01", zh: "物理科学", en: "Physical Sciences", reviewers: ["lijm48", "tongxuluo"] },
-  { key: "med", code: "D02", zh: "临床医学", en: "Clinical Medicine", reviewers: ["WangRongsheng"], needSecond: true },
+  { key: "med", code: "D02", zh: "临床医学", en: "Clinical Medicine", reviewers: ["WangRongsheng"], secondReviewers: ["YihDu", "bijiaxihh", "rosierao"] },
   { key: "bio", code: "D03", zh: "生命与农林", en: "Life Sciences", reviewers: ["hxwxss", "haideraltahan"] },
   { key: "ind", code: "D04", zh: "工业工程", en: "Industrial Eng.", reviewers: ["lijm48", "haideraltahan"] },
   { key: "geo", code: "D05", zh: "土木与地学", en: "Civil & Earth", reviewers: ["Qiming-Zhu", "joeyyhu"] },
@@ -840,15 +840,15 @@ const DOMAIN_BOARD = [
 const REVIEWER_DOMAINS = {
   lijm48: { zh: "D01 物理 · D04 工业", en: "D01 phys · D04 ind" },
   tongxuluo: { zh: "D01 物理 · D10 艺术（+原则/Idea）", en: "D01 phys · D10 art (+Design)" },
-  WangRongsheng: { zh: "D02 医学（单人待二审）", en: "D02 med (2nd TBD)" },
+  WangRongsheng: { zh: "D02 医学（一审）", en: "D02 med (1st)" },
   hxwxss: { zh: "D03 生命", en: "D03 bio" },
   haideraltahan: { zh: "D03 生命 · D04 工业", en: "D03 bio · D04 ind" },
   "Qiming-Zhu": { zh: "D05 地学 · D06 交通", en: "D05 geo · D06 trans" },
   joeyyhu: { zh: "D05 地学 · D08 博弈", en: "D05 geo · D08 game" },
-  YihDu: { zh: "D06 交通 · D07 体育 · D09 音乐（+合入）", en: "D06/D07/D09 (+Merge)" },
-  bijiaxihh: { zh: "D07 体育 · D09 音乐（+修Bug/体检/原则）", en: "D07/D09 (+Fixes/Audit)" },
+  YihDu: { zh: "D06/07/09 · D02二审（+合入）", en: "D06/07/09 · D02 2nd (+Merge)" },
+  bijiaxihh: { zh: "D07/09 · D02二审（+修Bug/原则）", en: "D07/09 · D02 2nd (+Fixes)" },
   "hongxing-pan": { zh: "D08 博弈 · D11 交流 · D12 刑侦", en: "D08/D11/D12" },
-  rosierao: { zh: "D10 艺术", en: "D10 art" },
+  rosierao: { zh: "D10 艺术 · D02二审", en: "D10 art · D02 2nd" },
   satsuki2486441738: { zh: "D11 交流 · D12 刑侦", en: "D11 comm · D12 forensics" },
 };
 const URL_PARAMS = new URLSearchParams(window.location.search);
@@ -932,10 +932,10 @@ function applyLangChrome() {
     <div><div class="gs-k">规范与文档（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docContrib}">查看流程</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/main/${docContrib}">✏️ 编辑规范</a></div></div>`;
 
   document.getElementById("guideNew").innerHTML = en ? `
-    <div><div class="gs-k">Who Reviews (12-Domain Pairs)</div><div class="gs-v">All 12 domains are paired in <code>.github/reviewers.toml</code>: the 2 domain reviewers balance 1st review by live pending load, and the other auto-takes 2nd review after 1/2 Approve (<code>D02 med</code> holds at 1/2 until 2nd slot is filled). Existing in-flight discussions stay with their original reviewer until resolved.</div></div>
+    <div><div class="gs-k">Who Reviews (12-Domain Pairs)</div><div class="gs-v">All 12 domains are scoped in <code>.github/reviewers.toml</code>: 2-reviewer domains balance 1st review by live pending load and auto-assign the other for 2nd review (<code>D02 med</code>: ${ghUserLink("WangRongsheng")} for 1st review, ${ghUserLink("YihDu")} / ${ghUserLink("bijiaxihh")} / ${ghUserLink("rosierao")} balanced for 2nd review). Existing in-flight discussions stay with their original reviewer until resolved.</div></div>
     <div><div class="gs-k">Priority &amp; 2/2 Split</div><div class="gs-v"><b>Priority:</b> Finish your in-flight discussions first, then domain queue (≥2d wait → 1/2 Approved → oldest). <b>2/2 Split:</b> unanimous <b>[Strong Accept]</b> / <b>[Accept]</b> → <code>ready-to-merge</code> assigned to ${ghUserLink("YihDu")} (admins merge or tag <code>v0.2-candidate</code>); any <b>[Borderline]</b> → open <code>v0.2-candidate</code> pool; defects → <b>Request changes</b> / <b>[Reject]</b>.</div></div>
     <div><div class="gs-k">AI Anti-Slop Pre-Screen &amp; Rubric</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">4-Criteria Rubric (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/SKILL.md">Review Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5-Dim Pre-Screen</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/reviewers.toml">reviewers.toml</a></div></div>` : `
-    <div><div class="gs-k">谁来审（12 学科双人分域）</div><div class="gs-v">按 <code>.github/reviewers.toml</code> 12 学科严格域内闭环：域内 2 人按当前在手待审数均衡分担一审，获 1/2 Approve 后自动补派域内另一位二审（<code>D02 med</code> 审完留待二审）。已介入讨论的旧题继续由原审稿人走完，再切本域新题。</div></div>
+    <div><div class="gs-k">谁来审（12 学科分域）</div><div class="gs-v">按 <code>.github/reviewers.toml</code> 12 学科严格域内闭环：双人域按当前在手待审数均衡分担一审，获 1/2 Approve 后自动补派域内另一位二审（<code>D02 med</code> 由 ${ghUserLink("WangRongsheng")} 负责一审，二审由 ${ghUserLink("YihDu")} / ${ghUserLink("bijiaxihh")} / ${ghUserLink("rosierao")} 均分）。已介入讨论的旧题继续由原审稿人走完，再切本域新题。</div></div>
     <div><div class="gs-k">审题顺序与 2/2 双轨分流</div><div class="gs-v"><b>优先顺序：</b>先清自己已介入的讨论/二审，再清本域新题（待审 ≥ 2 天 → 1/2 待二审 → 排队最久）。<b>2/2 分流：</b>全票 <b>[Strong Accept]</b> / <b>[Accept]</b> → 进 <code>ready-to-merge</code> 通知 ${ghUserLink("YihDu")}（管理员统一合入或改打 <code>v0.2-candidate</code>）；任一标 <b>[Borderline]</b> → 自动进 <code>v0.2-candidate</code> 池；硬伤点 Request changes / <b>[Reject]</b>。</div></div>
     <div><div class="gs-k">AI 防 Slop 预筛系统 &amp; 审题规范</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.github/reviewers.toml">12学科分派表</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/references/prescreen_rubric.md">5 维防 Slop 规则</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/.agents/skills/vle-review-pr/SKILL.md">审题 Skill</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docDesign}">4 维度标准</a></div></div>`;
 
@@ -1681,7 +1681,7 @@ function renderWorkload(load, designItems, v01) {
   const domCardsHtml = DOMAIN_BOARD.map(d => {
     const s = domStats[d.key];
     const revHtml = d.reviewers.map(u => ghUserLink(u, true)).join(" · ")
-      + (d.needSecond ? ` · <span style="color:var(--muted)">${t("二审待补","2nd TBD")}</span>` : "");
+      + (d.secondReviewers ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${t("二审：","2nd: ")}${d.secondReviewers.map(u => ghUserLink(u, true)).join(" · ")}</div>` : "");
     const tags = [
       `<span class="tag ${s.review ? "tg-co" : "tg-gr"}">${t("在审","Review")} <b>${s.review}</b></span>`,
       s.one ? `<span class="tag tg-oc">1/2 <b>${s.one}</b></span>` : "",

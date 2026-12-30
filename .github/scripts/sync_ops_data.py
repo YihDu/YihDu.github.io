@@ -46,6 +46,9 @@ DOMAIN_REVIEWERS = {
     "comm": ["satsuki2486441738", "hongxing-pan"],
     "forensics": ["satsuki2486441738", "hongxing-pan"],
 }
+DOMAIN_SECOND_REVIEWERS = {
+    "med": ["YihDu", "bijiaxihh", "rosierao"],
+}
 DESIGN_ADMINS = ["tongxuluo", "bijiaxihh"]
 MERGE_MAINTAINERS = ["YihDu", "tongxuluo", "bijiaxihh", "WangRongsheng"]
 REVERTED_PRS = {7, 9, 11, 45, 105, 140, 146, 196, 209}
