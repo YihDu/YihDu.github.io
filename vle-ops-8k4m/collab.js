@@ -19,19 +19,19 @@
   const DOM_MAP = Object.fromEntries(DOMAINS.map(d => [d.key, d]));
 
   const VOTE_META = {
-    keep:       { icon: "✅", zh: "保留/强推", en: "Keep / Strong", cls: "tg-em" },
-    borderline: { icon: "⚠️", zh: "Borderline", en: "Borderline", cls: "tg-oc" },
-    revise:     { icon: "🔧", zh: "需整改", en: "Needs Fix", cls: "tg-co" },
-    drop:       { icon: "❌", zh: "建议淘汰", en: "Drop / Reject", cls: "tg-vm" },
-    note:       { icon: "💬", zh: "纯讨论", en: "Comment", cls: "tg-gr" },
+    keep:       { icon: "", zh: "保留", en: "Keep", cls: "tg-em" },
+    borderline: { icon: "", zh: "Borderline", en: "Borderline", cls: "tg-oc" },
+    revise:     { icon: "", zh: "需整改", en: "Needs Fix", cls: "tg-co" },
+    drop:       { icon: "", zh: "淘汰", en: "Drop", cls: "tg-vm" },
+    note:       { icon: "", zh: "讨论", en: "Note", cls: "tg-gr" },
   };
 
   const RISK_LABELS = {
-    tier1_cv:       { cls: "tg-vm", zh: "🔴 Tier1 经典CV满分", en: "🔴 Tier1 Classical CV=1.0" },
-    tier1_shortcut: { cls: "tg-vm", zh: "🔴 Tier1 非视觉/音频捷径", en: "🔴 Tier1 Non-Visual Shortcut" },
-    static_wrapper: { cls: "tg-oc", zh: "🟠 独立静图分类套壳", en: "🟠 Static Wrapper (§2.1#5)" },
-    tier2_watch:    { cls: "tg-co", zh: "🔵 Tier2 边界观察", en: "🔵 Tier2 Watch" },
-    retired:        { cls: "tg-gr", zh: "⚫ 已下线", en: "⚫ Retired in v0.2" },
+    tier1_cv:       { cls: "tg-vm", zh: "Tier1 经典CV满分", en: "Tier1 Classical CV=1.0" },
+    tier1_shortcut: { cls: "tg-vm", zh: "Tier1 非视觉/音频捷径", en: "Tier1 Non-Visual Shortcut" },
+    static_wrapper: { cls: "tg-oc", zh: "独立静图分类套壳", en: "Static Wrapper (§2.1#5)" },
+    tier2_watch:    { cls: "tg-gr", zh: "Tier2 边界观察", en: "Tier2 Watch" },
+    retired:        { cls: "tg-gr", zh: "已下线", en: "Retired in v0.2" },
   };
 
   const VIDEO_RE = /\.(mp4|webm|mov|m4v|mkv)$/i;
@@ -121,21 +121,20 @@
 
   function domBadge(dkey) {
     const d = DOM_MAP[dkey];
-    if (!d) return `<span class="tag tg-gr">—</span>`;
-    return `<span class="tag tg-gr" style="font-family:var(--mono)" title="${escHtml(d.code + ' ' + (isEn() ? d.en : d.zh))}">${d.code}·${isEn() ? d.key : d.zh}</span>`;
+    if (!d) return `<span style="color:var(--muted)">—</span>`;
+    return `<span style="font-size:12.5px;color:var(--ink)" title="${escHtml(d.code + ' ' + (isEn() ? d.en : d.zh))}"><span style="font-family:var(--mono);color:var(--muted);margin-right:3px">${d.code}</span>${isEn() ? d.key : d.zh}</span>`;
   }
 
   function modBadge(mod) {
     const m = String(mod || "").trim();
     if (!m) return `<span style="color:var(--muted)">—</span>`;
     const map = {
-      silent_video: ["tg-co", isEn() ? "Silent Video" : "静音视频"],
-      audio_visual: ["tg-pu", isEn() ? "Audio-Visual" : "音视频"],
-      multi_image:  ["tg-oc", isEn() ? "Multi-Image" : "多图"],
-      single_image: ["tg-gr", isEn() ? "Single-Image" : "单图"],
+      silent_video: isEn() ? "Video" : "静音视频",
+      audio_visual: isEn() ? "Audio-Visual" : "音视频",
+      multi_image:  isEn() ? "Multi-Image" : "多图",
+      single_image: isEn() ? "Single-Image" : "单图",
     };
-    const [cls, txt] = map[m] || ["tg-gr", m];
-    return `<span class="tag ${cls}">${escHtml(txt)}</span>`;
+    return `<span style="font-size:12px;color:var(--muted)">${escHtml(map[m] || m)}</span>`;
   }
 
   function capShort(cap) {
@@ -599,21 +598,21 @@
     return true;
   }
 
-  // Inline table cell button -> opens the item inside the BIG STAGE PLAYER ("一页大的那种播放")
+  // Clean minimalist table cell trigger (no rainbow badge stack or emojis)
   function collabCellHtml(targetKey, title, url, sub) {
     regTarget(targetKey, { title, url, sub });
     const cmts = COLLAB.byTarget.get(targetKey) || [];
     const v = COLLAB.votesByTarget.get(targetKey) || { keep: [], borderline: [], revise: [], drop: [] };
-    const badges = [];
-    if (v.keep.length) badges.push(`<span class="tag tg-em" title="Keep: ${escHtml(v.keep.join(', '))}">✅${v.keep.length}</span>`);
-    if (v.borderline.length) badges.push(`<span class="tag tg-oc" title="Borderline: ${escHtml(v.borderline.join(', '))}">⚠️${v.borderline.length}</span>`);
-    if (v.revise.length) badges.push(`<span class="tag tg-co" title="Needs Fix: ${escHtml(v.revise.join(', '))}">🔧${v.revise.length}</span>`);
-    if (v.drop.length) badges.push(`<span class="tag tg-vm" title="Drop: ${escHtml(v.drop.join(', '))}">❌${v.drop.length}</span>`);
+    const summary = [];
+    if (v.keep.length) summary.push(`<span class="tag tg-em">${t("留", "K")}${v.keep.length}</span>`);
+    if (v.borderline.length) summary.push(`<span class="tag tg-oc">BL${v.borderline.length}</span>`);
+    if (v.revise.length) summary.push(`<span class="tag tg-co">${t("改", "F")}${v.revise.length}</span>`);
+    if (v.drop.length) summary.push(`<span class="tag tg-vm">${t("删", "D")}${v.drop.length}</span>`);
     const safeKey = escHtml(targetKey).replace(/'/g, "\\'");
     const isCurrent = STAGE.activeKey === targetKey;
-    const btnTxt = cmts.length ? `▶ ${t("播放", "Play")} · 💬${cmts.length}` : `▶ ${t("大屏/批注", "Play / Note")}`;
+    const btnTxt = cmts.length ? `${t("批注", "Notes")} (${cmts.length})` : t("查看", "Open");
     return `<div class="collab-cell" onclick="event.stopPropagation();window.VLECollab.openTarget('${safeKey}')">
-      ${badges.join("")}
+      ${summary.join("")}
       <button type="button" class="cbtn ${cmts.length || isCurrent ? "has" : ""}">${btnTxt}</button>
     </div>`;
   }
@@ -623,9 +622,9 @@
     if (!btn) return;
     const en = isEn();
     if (!COLLAB.unlocked) {
-      btn.innerHTML = `🔒 ${en ? "Internal Notes" : "内部批注"}`;
+      btn.textContent = en ? "Internal Notes" : "内部批注";
     } else {
-      btn.innerHTML = `💬 ${en ? `Team Notes (${COLLAB.comments.length})` : `团队批注 (${COLLAB.comments.length})`}`;
+      btn.textContent = en ? `Team Notes (${COLLAB.comments.length})` : `团队批注 (${COLLAB.comments.length})`;
     }
   }
 
@@ -999,12 +998,12 @@
     const docs = (ld && ld.docs) || { instruction: null, gt: [], solve: [], eval: [], toml: null, provenance: null, custom: null };
 
     const tabBtns = [
-      ["instruction", en ? "📝 Prompt" : "📝 题目 (instruction.md)", Boolean(docs.instruction)],
-      ["gt",          en ? `🎯 Ground Truth (${docs.gt.length})` : `🎯 标准答案 (${docs.gt.length})`, docs.gt.length > 0],
-      ["solve",       en ? `🛠️ Solution (${docs.solve.length})` : `🛠️ 参考解法 (${docs.solve.length})`, docs.solve.length > 0],
-      ["eval",        en ? `⚖️ Evaluator (${docs.eval.length})` : `⚖️ 评测脚本 (${docs.eval.length})`, docs.eval.length > 0],
-      ["meta",        en ? "⚙️ Config & Files" : "⚙️ task.toml & 全部文件", Boolean(docs.toml || (ld && ld.files.length))],
-      ["prbody",      en ? "📄 PR Description" : "📄 PR 原文描述", Boolean(det.body)],
+      ["instruction", en ? "Prompt" : "题目", Boolean(docs.instruction)],
+      ["gt",          en ? `Ground Truth (${docs.gt.length})` : `标准答案 (${docs.gt.length})`, docs.gt.length > 0],
+      ["solve",       en ? `Solution (${docs.solve.length})` : `参考解法 (${docs.solve.length})`, docs.solve.length > 0],
+      ["eval",        en ? `Evaluator (${docs.eval.length})` : `评测脚本 (${docs.eval.length})`, docs.eval.length > 0],
+      ["meta",        en ? "Config & Files" : "配置与文件", Boolean(docs.toml || (ld && ld.files.length))],
+      ["prbody",      en ? "PR Description" : "PR 描述", Boolean(det.body)],
     ];
 
     let contentHtml = "";
@@ -1018,7 +1017,7 @@
       contentHtml = docs.gt.length
         ? docs.gt.map(f => `
             <div class="st-file-hd">
-              <span>🎯 ${escHtml(f.path)}</span>
+              <span>${escHtml(f.path)}</span>
               <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
             </div>
             <pre class="st-code">${escHtml(prettyFormatCode(f.path, f.text).slice(0, 24000))}</pre>`).join("")
@@ -1027,7 +1026,7 @@
       contentHtml = docs.solve.length
         ? docs.solve.map(f => `
             <div class="st-file-hd">
-              <span>🛠️ ${escHtml(f.path)}</span>
+              <span>${escHtml(f.path)}</span>
               <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
             </div>
             <pre class="st-code">${escHtml(f.text.slice(0, 24000))}</pre>`).join("")
@@ -1036,7 +1035,7 @@
       contentHtml = docs.eval.length
         ? docs.eval.map(f => `
             <div class="st-file-hd">
-              <span>⚖️ ${escHtml(f.path)}</span>
+              <span>${escHtml(f.path)}</span>
               <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, f.path)}">GitHub ↗</a>
             </div>
             <pre class="st-code">${escHtml(f.text.slice(0, 28000))}</pre>`).join("")
@@ -1048,7 +1047,7 @@
     } else if (STAGE.docTab === "file" && docs.custom) {
       contentHtml = `
         <div class="st-file-hd">
-          <span>📄 ${escHtml(docs.custom.path)}</span>
+          <span>${escHtml(docs.custom.path)}</span>
           <a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.custom.path)}">GitHub ↗</a>
         </div>
         <pre class="st-code">${escHtml(prettyFormatCode(docs.custom.path, docs.custom.text).slice(0, 28000))}</pre>`;
@@ -1056,21 +1055,21 @@
       // meta & all files
       const parts = [];
       if (docs.toml) {
-        parts.push(`<div class="st-file-hd"><span>⚙️ ${escHtml(docs.toml.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.toml.path)}">GitHub ↗</a></div><pre class="st-code">${escHtml(docs.toml.text)}</pre>`);
+        parts.push(`<div class="st-file-hd"><span>${escHtml(docs.toml.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.toml.path)}">GitHub ↗</a></div><pre class="st-code">${escHtml(docs.toml.text)}</pre>`);
       }
       if (docs.provenance) {
-        parts.push(`<div class="st-file-hd"><span>📜 ${escHtml(docs.provenance.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.provenance.path)}">GitHub ↗</a></div><div class="st-md">${renderSimpleMd(docs.provenance.text)}</div>`);
+        parts.push(`<div class="st-file-hd"><span>${escHtml(docs.provenance.path)}</span><a class="tlink" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, docs.provenance.path)}">GitHub ↗</a></div><div class="st-md">${renderSimpleMd(docs.provenance.text)}</div>`);
       }
       if (ld && ld.files.length) {
-        parts.push(`<div class="st-file-hd"><span>📁 ${en ? `All Files (${ld.files.length})` : `全部文件清单 (${ld.files.length})`} — ${en ? "click any text/code file to preview" : "点击任意文本/代码文件可就地预览"}</span></div>
+        parts.push(`<div class="st-file-hd"><span>${en ? `All Files (${ld.files.length})` : `全部文件 (${ld.files.length})`} — ${en ? "click any text/code file to preview" : "点击文本/代码文件可就地预览"}</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 0">
             ${ld.files.map(fp => {
               const short = fp.replace(/^tasks\/[^/]+\//, "");
               const isMedia = VIDEO_RE.test(fp) || AUDIO_RE.test(fp) || IMAGE_RE.test(fp);
               const safeP = escHtml(fp).replace(/'/g, "\\'");
               return isMedia
-                ? `<a class="pr-chip" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, fp)}">🎬 ${escHtml(short)}</a>`
-                : `<button type="button" class="pr-chip" style="cursor:pointer" onclick="window.VLECollab.previewFile('${safeP}')">📄 ${escHtml(short)}</button>`;
+                ? `<a class="pr-chip" target="_blank" rel="noopener" href="${ghBlobUrl(ld.repo, ld.ref, fp)}">${escHtml(short)} ↗</a>`
+                : `<button type="button" class="pr-chip" style="cursor:pointer" onclick="window.VLECollab.previewFile('${safeP}')">${escHtml(short)}</button>`;
             }).join("")}
           </div>`);
       }
@@ -1114,14 +1113,14 @@
       return `
         <div class="st-card">
           <div class="st-card-hd">
-            <span>🔒 ${en ? "Internal Team Votes & Comments (Private)" : "团队内部实时投票与批注（外部不可见）"}</span>
+            <span>${en ? "Internal Team Votes & Notes (Private)" : "内部投票与批注（外部不可见）"}</span>
           </div>
           <div style="font-size:13px;color:var(--ink2);margin-bottom:9px">
-            ${en ? "Enter the team passcode once to view and post private comments directly alongside the video & ground truth." : "输入一次团队内部口令即可解锁查看/发送全员私密批注（不发到外部 PR，无需个人 Token）。"}
+            ${en ? "Enter the team passcode once to view and post private comments." : "输入一次团队口令即可查看与发送内部批注（不发到外部 PR）。"}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <input id="stPassInput" type="password" placeholder="${en ? "Team passcode..." : "输入团队内部口令..."}" style="flex:1;min-width:160px;padding:7px 10px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('stPassInput')" />
-            <button type="button" class="btn btn-dark" onclick="window.VLECollab.submitPasscode('stPassInput')">${en ? "Unlock" : "解锁批注"}</button>
+            <input id="stPassInput" type="password" placeholder="${en ? "Team passcode..." : "输入团队口令..."}" style="flex:1;min-width:160px;padding:7px 10px" onkeydown="if(event.key==='Enter')window.VLECollab.submitPasscode('stPassInput')" />
+            <button type="button" class="btn btn-dark" onclick="window.VLECollab.submitPasscode('stPassInput')">${en ? "Unlock" : "解锁"}</button>
           </div>
           ${COLLAB.unlockErr ? `<div style="color:var(--vm);font-weight:600;margin-top:6px;font-size:12.5px">${escHtml(COLLAB.unlockErr)}</div>` : ""}
         </div>`;
@@ -1130,8 +1129,8 @@
     return `
       <div class="st-card">
         <div class="st-card-hd">
-          <span>💬 ${en ? `Team Votes & Notes (${list.length})` : `全员内部投票与批注 (${list.length})`}</span>
-          <span style="font-size:11.5px;color:var(--muted);font-weight:500">🔒 ${en ? "Private" : "仅内部"} ${COLLAB.lastSyncAt ? `· ${COLLAB.lastSyncAt}` : ""} <button type="button" class="link-del" style="color:var(--co);margin-left:5px" onclick="window.VLECollab.refreshNow()">↻</button></span>
+          <span>${en ? `Team Votes & Notes (${list.length})` : `内部投票与批注 (${list.length})`}</span>
+          <span style="font-size:11.5px;color:var(--muted);font-weight:500">${en ? "Private" : "仅内部"} ${COLLAB.lastSyncAt ? `· ${COLLAB.lastSyncAt}` : ""} <button type="button" class="link-del" style="color:var(--ink2);margin-left:5px" onclick="window.VLECollab.refreshNow()">刷新</button></span>
         </div>
         ${votePills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${votePills}</div>` : ""}
 
@@ -1205,13 +1204,13 @@
     };
 
     const playlistChips = [
-      ["v02",       en ? `🎯 v0.2 Pool (${plCounts.v02})` : `🎯 v0.2 候选池 (${plCounts.v02})`],
-      ["in_review", en ? `🔍 In Review (${plCounts.in_review})` : `🔍 在审新题 (${plCounts.in_review})`],
-      ["all_new",   en ? `🆕 All New PRs (${plCounts.all_new})` : `🆕 全部社区新题 (${plCounts.all_new})`],
-      ["v01_risk",  en ? `🔴 v0.1 Flagged (${plCounts.v01_risk})` : `🔴 v0.1 高危/争议 (${plCounts.v01_risk})`],
-      ["v01_all",   en ? `🧪 v0.1 All (${plCounts.v01_all})` : `🧪 v0.1 全部 (${plCounts.v01_all})`],
-      ["fix",       en ? `🛠️ Fixes (${plCounts.fix})` : `🛠️ 老题修 Bug (${plCounts.fix})`],
-      ["commented", en ? `💬 Discussed (${plCounts.commented})` : `💬 已有批注 (${plCounts.commented})`],
+      ["v02",       en ? `v0.2 Pool (${plCounts.v02})` : `v0.2 候选池 (${plCounts.v02})`],
+      ["in_review", en ? `In Review (${plCounts.in_review})` : `在审新题 (${plCounts.in_review})`],
+      ["all_new",   en ? `All New PRs (${plCounts.all_new})` : `全部新题 (${plCounts.all_new})`],
+      ["v01_risk",  en ? `v0.1 Flagged (${plCounts.v01_risk})` : `v0.1 高危 (${plCounts.v01_risk})`],
+      ["v01_all",   en ? `v0.1 All (${plCounts.v01_all})` : `v0.1 全部 (${plCounts.v01_all})`],
+      ["fix",       en ? `Fixes (${plCounts.fix})` : `老题修 Bug (${plCounts.fix})`],
+      ["commented", en ? `Discussed (${plCounts.commented})` : `已有批注 (${plCounts.commented})`],
     ];
 
     let stageMainHtml = "";
@@ -1252,17 +1251,14 @@
 
         const assetTabs = media.length > 1 ? `
           <div class="st-assets">
-            ${media.map((a, idx) => {
-              const icon = a.type === "video" ? "🎬" : (a.type === "audio" ? "🔊" : "🖼️");
-              return `<button type="button" class="fchip ${idx === safeAssetIdx ? "active" : ""}" style="font-size:11.5px;padding:3px 9px" onclick="window.VLECollab.setStageAsset(${idx})">${icon} ${escHtml(a.name)}</button>`;
-            }).join("")}
+            ${media.map((a, idx) => `<button type="button" class="fchip ${idx === safeAssetIdx ? "active" : ""}" style="font-size:11.5px;padding:3px 9px" onclick="window.VLECollab.setStageAsset(${idx})">${escHtml(a.name)}</button>`).join("")}
           </div>` : "";
 
         mediaHtml = `
           <div class="st-media-wrap">
             <div class="st-media-bar">
               <span style="font-family:var(--mono);font-size:12px;color:#e5e2dc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-                ${activeAsset.type === "video" ? "🎬" : (activeAsset.type === "audio" ? "🔊" : "🖼️")} ${escHtml(activeAsset.path)}
+                ${escHtml(activeAsset.path)}
               </span>
               <span style="display:inline-flex;gap:8px;flex-shrink:0">
                 <a class="st-mlink" target="_blank" rel="noopener" href="${escHtml(rUrl)}">${en ? "Raw ↗" : "原文件 ↗"}</a>
@@ -1312,10 +1308,10 @@
       } else {
         const revBlocks = hRevs.map(r => {
           const stCls = r.state === "APPROVED" ? "tg-em" : (r.state === "CHANGES_REQUESTED" ? "tg-vm" : "tg-gr");
-          const stLbl = r.state === "APPROVED" ? "✅ Approve" : (r.state === "CHANGES_REQUESTED" ? "🔧 Changes" : "💬 Comment");
+          const stLbl = r.state === "APPROVED" ? "Approve" : (r.state === "CHANGES_REQUESTED" ? "Changes" : "Comment");
           return `<div class="drw-cmt">
             <div class="drw-cmt-hd">
-              <span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-co">[${escHtml(r.tier)}]</span>` : ""}</span>
+              <span>${ghUserLink(r.author, true)} <span class="tag ${stCls}">${stLbl}</span> ${r.tier ? `<span class="tag tg-gr">[${escHtml(r.tier)}]</span>` : ""}</span>
               <span style="color:var(--muted);font-size:11.5px">${fmtTimeShort(r.submittedAt)}</span>
             </div>
             ${r.body ? `<div class="st-md" style="font-size:12.5px">${renderSimpleMd(r.body)}</div>` : ""}
@@ -1334,37 +1330,36 @@
           : `<div style="font-size:12.5px;color:var(--muted)">${t("暂无人类审稿意见或 PR 讨论", "No human reviews or PR comments yet.")}</div>`;
       }
 
-      // Meta badges row
+      // Meta badges row (quiet & restrained)
       const badges = [
-        `<span class="tag tg-co" style="font-family:var(--mono)">${escHtml(item.key)}</span>`,
+        `<span class="tag tg-gr" style="font-family:var(--mono)">${escHtml(item.key)}</span>`,
         item.pool === "v02_strong" ? `<span class="tag tg-em">v0.2 Strong</span>` : "",
         item.pool === "v02_bl" ? `<span class="tag tg-oc">v0.2 Borderline</span>` : "",
-        item.kind === "v01_task" ? `<span class="tag tg-pu">v0.1 冻结题</span>` : "",
+        item.kind === "v01_task" ? `<span class="tag tg-pu">v0.1</span>` : "",
         item.domainKey ? domBadge(item.domainKey) : "",
         item.modality ? modBadge(item.modality) : "",
-        item.capability ? `<span class="tag tg-gr">${escHtml(capShort(item.capability))}</span>` : "",
+        item.capability ? `<span style="font-size:12px;color:var(--muted)">${escHtml(capShort(item.capability))}</span>` : "",
         aiBadge(item.aiTier),
-        item.sourcePlatform ? `<span class="tag tg-gr">📦 ${escHtml(item.sourcePlatform)}</span>` : "",
-        item.sourceLicense ? `<span class="tag tg-gr">⚖️ ${escHtml(item.sourceLicense)}</span>` : "",
-        item.watchNote ? `<span class="tag tg-oc">⚠️ ${escHtml(item.watchNote)}</span>` : "",
-      ].filter(Boolean).join(" ");
+        item.sourcePlatform ? `<span style="font-size:12px;color:var(--muted)">${escHtml(item.sourcePlatform)}</span>` : "",
+        item.watchNote ? `<span class="tag tg-oc">${escHtml(item.watchNote)}</span>` : "",
+      ].filter(Boolean).join(" · ");
 
       stageMainHtml = `
         <div class="st-header">
           <div style="flex:1;min-width:260px">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px">${badges}</div>
-            <div style="font-size:17px;font-weight:800;line-height:1.35;color:var(--ink)">
+            <div style="font-size:16.5px;font-weight:700;line-height:1.35;color:var(--ink)">
               ${escHtml(item.title)}
               ${item.author ? `<span style="font-weight:500;font-size:13px;color:var(--muted);margin-left:8px">by ${ghUserLink(item.author)}</span>` : ""}
             </div>
             ${item.taskId && item.title !== item.taskId ? `<div style="font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:2px">${escHtml(item.taskId)}</div>` : ""}
           </div>
           <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
-            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(-1)">◀ ${en ? "Prev" : "上一题"}</button>
-            <span style="font-family:var(--mono);font-size:13px;font-weight:700;min-width:54px;text-align:center">${curIdx >= 0 ? `${curIdx + 1} / ${list.length}` : `— / ${list.length}`}</span>
-            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(1)">${en ? "Next" : "下一题"} ▶</button>
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(-1)">← ${en ? "Prev" : "上一题"}</button>
+            <span style="font-family:var(--mono);font-size:12.5px;font-weight:600;min-width:48px;text-align:center;color:var(--ink2)">${curIdx >= 0 ? `${curIdx + 1}/${list.length}` : `—/${list.length}`}</span>
+            <button type="button" class="btn" ${list.length < 2 ? "disabled" : ""} onclick="window.VLECollab.stepStage(1)">${en ? "Next" : "下一题"} →</button>
             ${item.url ? `<a class="btn" target="_blank" rel="noopener" href="${escHtml(item.url)}">GitHub ↗</a>` : ""}
-            <button type="button" class="btn btn-dark" onclick="window.VLECollab.toggleFullscreen()">${STAGE.fullscreen ? (en ? "✕ Exit Fullscreen" : "✕ 退出全屏") : (en ? "⛶ Fullscreen" : "⛶ 全屏大播放")}</button>
+            <button type="button" class="btn btn-dark" onclick="window.VLECollab.toggleFullscreen()">${STAGE.fullscreen ? (en ? "Exit Fullscreen" : "退出全屏") : (en ? "Fullscreen" : "全屏")}</button>
           </div>
         </div>
 
@@ -1381,7 +1376,7 @@
 
             <div class="st-card">
               <div class="st-card-hd">
-                <span>🤖 ${en ? "AI Pre-Screen Opinion" : "AI 预筛完整意见"}</span>
+                <span>${en ? "AI Pre-Screen Opinion" : "AI 预筛意见"}</span>
                 ${aiBadge(item.aiTier)}
               </div>
               ${aiBodyHtml}
@@ -1389,7 +1384,7 @@
 
             <div class="st-card">
               <div class="st-card-hd">
-                <span>${item.kind === "v01_task" ? (en ? "🧪 v0.1 Audit Risk & Issues" : "🧪 v0.1 体检风险与质疑") : (en ? `🧑‍⚖️ Human Reviews (${hRevs.length}) & PR Discussion (${hCmts.length})` : `🧑‍⚖️ 审稿人意见 (${hRevs.length}) 与 PR 讨论 (${hCmts.length})`)}</span>
+                <span>${item.kind === "v01_task" ? (en ? "v0.1 Audit Risk & Issues" : "v0.1 体检风险与质疑") : (en ? `Human Reviews (${hRevs.length}) & Discussion (${hCmts.length})` : `审稿意见 (${hRevs.length}) 与讨论 (${hCmts.length})`)}</span>
               </div>
               ${revHtml}
             </div>
@@ -1433,7 +1428,7 @@
     if (!COLLAB.unlocked) {
       bodyHtml = `
         <div class="drw-box">
-          <div style="font-weight:700;font-size:15px;margin-bottom:6px">🔒 ${en ? "Unlock Private Team Notes" : "输入群内口令解锁内部私密批注"}</div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px">${en ? "Unlock Private Team Notes" : "输入口令解锁内部私密批注"}</div>
           <div style="color:var(--ink2);font-size:13px;margin-bottom:12px">
             ${en ? "All comments & votes live in a private repo (invisible to external PR authors)." : "所有讨论与去留表决均加密存入内部私有库（外部投稿作者不可见）。输入一次团队口令即可解锁。"}
           </div>
@@ -1453,14 +1448,14 @@
       bodyHtml = `
         <div class="toolbar" style="margin-bottom:12px">
           ${[
-            ["all", en ? "All" : "全部动态"],
-            ["conflict", en ? "⚡ Split Votes" : "⚡ 团队有分歧"],
-            ["keep", "✅ Keep"],
-            ["borderline", "⚠️ BL"],
-            ["revise", "🔧 Fix"],
-            ["drop", "❌ Drop"],
+            ["all", en ? "All" : "全部"],
+            ["conflict", en ? "Split Votes" : "有分歧"],
+            ["keep", en ? "Keep" : "保留"],
+            ["borderline", "Borderline"],
+            ["revise", en ? "Needs Fix" : "需整改"],
+            ["drop", en ? "Drop" : "淘汰"],
           ].map(([k, lbl]) => `<button class="fchip ${VF.feedFilter === k ? "active" : ""}" onclick="window.VLECollab.setFeedFilter('${k}')">${lbl}</button>`).join("")}
-          <button class="btn" style="margin-left:auto" onclick="window.VLECollab.refreshNow()">↻</button>
+          <button class="btn" style="margin-left:auto" onclick="window.VLECollab.refreshNow()">${en ? "Sync" : "刷新"}</button>
         </div>
         <div class="drw-list">
           ${filtered.map(c => {
@@ -1470,21 +1465,21 @@
             const safeKey = escHtml(c.target).replace(/'/g, "\\'");
             return `<div class="drw-cmt" style="cursor:pointer" onclick="window.VLECollab.closeFeed();window.VLECollab.openTarget('${safeKey}')">
               <div class="drw-cmt-hd">
-                <span><b>@${escHtml(c.author)}</b> <span class="tag ${vm.cls}">${vm.icon} ${en ? vm.en : vm.zh}</span></span>
+                <span><b>@${escHtml(c.author)}</b> <span class="tag ${vm.cls}">${en ? vm.en : vm.zh}</span></span>
                 <span style="color:var(--muted);font-size:12px">${fmtTimeShort(c.ts)}</span>
               </div>
-              <div style="font-size:12.5px;font-weight:600;color:var(--co);margin:3px 0">▶ ${escHtml(c.target)} · ${escHtml(title)}</div>
+              <div style="font-size:12.5px;font-weight:600;color:var(--ink);margin:3px 0">${escHtml(c.target)} · ${escHtml(title)}</div>
               ${c.text ? `<div class="drw-cmt-txt">${escHtml(c.text)}</div>` : ""}
             </div>`;
-          }).join("") || `<div style="text-align:center;color:var(--muted);padding:28px">${en ? "No team notes yet." : "暂无内部批注 —— 在大屏播放台右侧可直接投票与留言"}</div>`}
+          }).join("") || `<div style="text-align:center;color:var(--muted);padding:28px">${en ? "No team notes yet." : "暂无内部批注 —— 在逐题审阅右侧可直接投票与留言"}</div>`}
         </div>`;
     }
     root.innerHTML = `
       <div class="drw-backdrop" onclick="window.VLECollab.closeFeed()"></div>
       <aside class="drw-panel" onclick="event.stopPropagation()">
         <div class="drw-top">
-          <b style="font-size:14.5px">💬 ${en ? `Recent Team Notes (${COLLAB.comments.length})` : `全队最新批注动态 (${COLLAB.comments.length})`}</b>
-          <button type="button" class="btn" onclick="window.VLECollab.closeFeed()">✕</button>
+          <b style="font-size:14.5px">${en ? `Recent Team Notes (${COLLAB.comments.length})` : `全队最新批注 (${COLLAB.comments.length})`}</b>
+          <button type="button" class="btn" onclick="window.VLECollab.closeFeed()">关闭</button>
         </div>
         <div class="drw-scroll">${bodyHtml}</div>
       </aside>`;
@@ -1531,24 +1526,24 @@
       const act = VF.domSelected === d.key ? "active" : "";
       return `<div class="dom-card ${act}" onclick="window.VLECollab.toggleDom('${d.key}')">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-          <div><span style="font-family:var(--mono);font-weight:700;color:var(--muted)">${d.code}</span> <b>${en ? d.en : d.zh}</b></div>
-          <button type="button" class="cbtn" onclick="event.stopPropagation();window.VLECollab.playDomain('${d.key}')" title="${en ? "Play this domain in Big Stage" : "在大屏播放台逐题看该学科"}">▶ ${en ? "Play" : "播放"}</button>
+          <div><span style="font-family:var(--mono);font-weight:600;color:var(--muted)">${d.code}</span> <b>${en ? d.en : d.zh}</b></div>
+          <button type="button" class="cbtn" onclick="event.stopPropagation();window.VLECollab.playDomain('${d.key}')" title="${en ? "Inspect this domain" : "逐题查看该学科"}">${en ? "Inspect" : "查看"}</button>
         </div>
-        <div style="display:flex;gap:10px;margin:7px 0 6px;font-size:12.5px;flex-wrap:wrap">
-          <span>v0.1: <b>${s.v01}</b></span>
-          <span style="color:var(--em)">v0.2池: <b>${v02Tot}</b> <span style="font-size:11.5px">(${s.v02_strong}S+${s.v02_bl}B)</span></span>
-          <span style="color:var(--co)">${en ? "InRev" : "在审"}: <b>${revTot}</b>${s.open_1_2 ? ` <span style="color:var(--oc)">(1/2:${s.open_1_2})</span>` : ""}</span>
+        <div style="display:flex;gap:10px;margin:7px 0 6px;font-size:12.5px;flex-wrap:wrap;color:var(--ink2)">
+          <span>v0.1 <b>${s.v01}</b></span>
+          <span>v0.2 <b>${v02Tot}</b> <span style="font-size:11.5px;color:var(--muted)">(${s.v02_strong}S+${s.v02_bl}B)</span></span>
+          <span>${en ? "Rev" : "在审"} <b>${revTot}</b>${s.open_1_2 ? ` <span style="color:var(--muted)">(1/2:${s.open_1_2})</span>` : ""}</span>
         </div>
-        <div class="wl-track" style="height:10px;margin-bottom:6px">
-          ${s.v01 ? `<div class="wl-seg" style="width:${(s.v01/mx*100).toFixed(1)}%;background:#6d28d9"></div>` : ""}
-          ${s.v02_strong ? `<div class="wl-seg" style="width:${(s.v02_strong/mx*100).toFixed(1)}%;background:#0f765a"></div>` : ""}
-          ${s.v02_bl ? `<div class="wl-seg" style="width:${(s.v02_bl/mx*100).toFixed(1)}%;background:#d97706"></div>` : ""}
-          ${revTot ? `<div class="wl-seg" style="width:${(revTot/mx*100).toFixed(1)}%;background:#1d4ed8"></div>` : ""}
-          ${s.waiting_author ? `<div class="wl-seg" style="width:${(s.waiting_author/mx*100).toFixed(1)}%;background:#cbd5e1"></div>` : ""}
+        <div class="wl-track" style="height:6px;margin-bottom:6px">
+          ${s.v01 ? `<div class="wl-seg" style="width:${(s.v01/mx*100).toFixed(1)}%;background:#8b8698"></div>` : ""}
+          ${s.v02_strong ? `<div class="wl-seg" style="width:${(s.v02_strong/mx*100).toFixed(1)}%;background:#4a8a6f"></div>` : ""}
+          ${s.v02_bl ? `<div class="wl-seg" style="width:${(s.v02_bl/mx*100).toFixed(1)}%;background:#c79c52"></div>` : ""}
+          ${revTot ? `<div class="wl-seg" style="width:${(revTot/mx*100).toFixed(1)}%;background:#5b7aa3"></div>` : ""}
+          ${s.waiting_author ? `<div class="wl-seg" style="width:${(s.waiting_author/mx*100).toFixed(1)}%;background:#d8d5ce"></div>` : ""}
         </div>
         <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between">
           <span>I:${s.cap1} · II:${s.cap2} · III:${s.cap3}</span>
-          <span>🎬${s.vid} · 🔊${s.av} · 🖼️${s.img}</span>
+          <span>${en ? "Vid" : "视"}:${s.vid} · AV:${s.av} · ${en ? "Img" : "图"}:${s.img}</span>
         </div>
       </div>`;
     }).join("");
@@ -1582,19 +1577,181 @@
       return `<span class="tag tg-gr">${t("v0.1已淘汰", "v0.1 Retired")}</span>`;
     };
 
+    // Aggregate statistical chart datasets across all dimensions (12 Domains, Capability, Modality, AI Tier, v0.1 Audit)
+    const capAgg = {
+      "I.":   { lbl: en ? "I. Micro-Perception" : "I. 微观感知", v01: 0, v02: 0, rev: 0 },
+      "II.":  { lbl: en ? "II. Hyper-Capacity"  : "II. 超大容量", v01: 0, v02: 0, rev: 0 },
+      "III.": { lbl: en ? "III. Super-Decoding" : "III. 超级解码", v01: 0, v02: 0, rev: 0 },
+      "other":{ lbl: en ? "Unspecified"         : "未标注",        v01: 0, v02: 0, rev: 0 },
+    };
+    const modAgg = {
+      silent_video: { lbl: en ? "Silent Video" : "静音视频", v01: 0, v02: 0, rev: 0 },
+      audio_visual: { lbl: en ? "Audio-Visual" : "音视频",   v01: 0, v02: 0, rev: 0 },
+      multi_image:  { lbl: en ? "Multi-Image"  : "多图",     v01: 0, v02: 0, rev: 0 },
+      single_image: { lbl: en ? "Single-Image" : "单图",     v01: 0, v02: 0, rev: 0 },
+      other:        { lbl: en ? "Unspecified"  : "未标注",   v01: 0, v02: 0, rev: 0 },
+    };
+    const aiAgg = {
+      "strong-accept": { lbl: "ai:strong-accept", v: 0, c: "#4a8a6f" },
+      "borderline":    { lbl: "ai:borderline",    v: 0, c: "#c79c52" },
+      "needs-fix":     { lbl: "ai:needs-fix",     v: 0, c: "#b5695d" },
+      "none":          { lbl: en ? "Not Screened" : "未预筛/队列中", v: 0, c: "#cbd0d6" },
+    };
+    const v01RiskAgg = {
+      clean:          { lbl: en ? "Baseline Clean"    : "基线未触红线", v: 0, c: "#4a8a6f" },
+      tier1:          { lbl: en ? "Tier1 CV/Shortcut" : "Tier1 经典CV/捷径", v: 0, c: "#a84a3e" },
+      static_wrapper: { lbl: en ? "Static Wrapper"    : "静图分类套壳", v: 0, c: "#c79c52" },
+      tier2_watch:    { lbl: en ? "Tier2 Watch"       : "Tier2 边界观察", v: 0, c: "#5b7aa3" },
+      retired:        { lbl: en ? "Retired in v0.2"   : "已在 v0.2 下线", v: 0, c: "#9c9890" },
+    };
+
+    allItems.forEach(it => {
+      if (it.pool === "draft") return;
+      const bucket = it.pool === "v01" ? "v01"
+        : ((it.pool === "v02_strong" || it.pool === "v02_bl") ? "v02"
+        : ((it.pool === "open_1_2" || it.pool === "open_0_2") ? "rev" : ""));
+      if (bucket) {
+        const ck = /^I\./i.test(it.capability) ? "I." : (/^II\./i.test(it.capability) ? "II." : (/^III\./i.test(it.capability) ? "III." : "other"));
+        capAgg[ck][bucket]++;
+        const mk = modAgg[it.modality] ? it.modality : "other";
+        modAgg[mk][bucket]++;
+      }
+      if (it.kind === "open_pr" && it.prClass === "new") {
+        if (aiAgg[it.aiTier]) aiAgg[it.aiTier].v++;
+        else aiAgg.none.v++;
+      }
+      if (it.kind === "v01_task") {
+        if (it.riskTier === "tier1_cv" || it.riskTier === "tier1_shortcut") v01RiskAgg.tier1.v++;
+        else if (it.riskTier === "static_wrapper") v01RiskAgg.static_wrapper.v++;
+        else if (it.riskTier === "tier2_watch") v01RiskAgg.tier2_watch.v++;
+        else if (it.riskTier === "retired" || it.pool === "v01_retired") v01RiskAgg.retired.v++;
+        else v01RiskAgg.clean.v++;
+      }
+    });
+
+    // Helper: clean minimalist horizontal stacked bar chart
+    const renderStackedBars = (rows, series, onClickExpr) => {
+      const mx = Math.max(1, ...rows.map(r => series.reduce((acc, s) => acc + (r[s.k] || 0), 0)));
+      return `<div class="ch-list">${rows.map(r => {
+        const tot = series.reduce((acc, s) => acc + (r[s.k] || 0), 0);
+        const segs = series.map(s => {
+          const val = r[s.k] || 0;
+          if (!val) return "";
+          const w = (val / mx) * 100;
+          return `<div class="ch-seg" style="width:${w.toFixed(1)}%;background:${s.c}" title="${escHtml(s.lbl + ': ' + val)}">${w >= 11 ? val : ""}</div>`;
+        }).join("");
+        const clk = onClickExpr && r._key ? ` onclick="${onClickExpr}('${r._key}')"` : "";
+        const actCls = r._active ? " active" : "";
+        return `<div class="ch-row${actCls}"${clk}>
+          <div class="ch-lbl" title="${escHtml(r.lbl)}">${r.code ? `<span class="ch-code">${r.code}</span> ` : ""}${escHtml(r.lbl)}</div>
+          <div class="ch-track">${segs}</div>
+          <div class="ch-val">${tot}${r.sub ? `<span class="ch-sub">${escHtml(r.sub)}</span>` : ""}</div>
+        </div>`;
+      }).join("")}</div>`;
+    };
+
+    const domRows = DOMAINS.map(d => {
+      const s = byDom[d.key];
+      const v02 = s.v02_strong + s.v02_bl;
+      const rev = s.open_1_2 + s.open_0_2;
+      return {
+        _key: d.key,
+        _active: VF.domSelected === d.key,
+        code: d.code,
+        lbl: en ? d.en : d.zh,
+        v01: s.v01,
+        v02_s: s.v02_strong,
+        v02_b: s.v02_bl,
+        rev,
+        aut: s.waiting_author,
+        sub: v02 ? ` (v0.2:${v02})` : "",
+      };
+    });
+
+    const domChartHtml = renderStackedBars(domRows, [
+      { k: "v01",   lbl: "v0.1",           c: "#8b8698" },
+      { k: "v02_s", lbl: "v0.2 Strong",    c: "#4a8a6f" },
+      { k: "v02_b", lbl: "v0.2 Borderline",c: "#c79c52" },
+      { k: "rev",   lbl: en ? "In Review" : "在审", c: "#5b7aa3" },
+      { k: "aut",   lbl: en ? "Wait Author" : "待改", c: "#d9d6cf" },
+    ], "window.VLECollab.toggleDom");
+
+    const capChartHtml = renderStackedBars(
+      Object.values(capAgg).filter(x => x.v01 + x.v02 + x.rev > 0),
+      [
+        { k: "v01", lbl: "v0.1", c: "#8b8698" },
+        { k: "v02", lbl: "v0.2 池", c: "#4a8a6f" },
+        { k: "rev", lbl: en ? "In Review" : "在审", c: "#5b7aa3" },
+      ]
+    );
+
+    const modChartHtml = renderStackedBars(
+      Object.values(modAgg).filter(x => x.v01 + x.v02 + x.rev > 0),
+      [
+        { k: "v01", lbl: "v0.1", c: "#8b8698" },
+        { k: "v02", lbl: "v0.2 池", c: "#4a8a6f" },
+        { k: "rev", lbl: en ? "In Review" : "在审", c: "#5b7aa3" },
+      ]
+    );
+
+    const renderSingleBars = (objList) => {
+      const mx = Math.max(1, ...objList.map(x => x.v));
+      const sum = Math.max(1, objList.reduce((a, x) => a + x.v, 0));
+      return `<div class="ch-list">${objList.map(x => {
+        const w = x.v ? Math.max(3, (x.v / mx) * 100) : 0;
+        const pct = Math.round((x.v / sum) * 100);
+        return `<div class="ch-row">
+          <div class="ch-lbl">${escHtml(x.lbl)}</div>
+          <div class="ch-track"><div class="ch-seg" style="width:${w.toFixed(1)}%;background:${x.c}">${w >= 14 ? x.v : ""}</div></div>
+          <div class="ch-val">${x.v}<span class="ch-sub"> ${pct}%</span></div>
+        </div>`;
+      }).join("")}</div>`;
+    };
+
     el.innerHTML = `
       <section class="section">
         <div class="sec-hd">
-          <h2 class="sec-title">${en ? "12-Domain Panorama (v0.1 + v0.2 Candidate Pool + Live Review Queue)" : "12 学科全景矩阵（v0.1 存量 + v0.2 候选池 + 实时在审队列）"}</h2>
+          <h2 class="sec-title">${en ? "12-Domain & Multi-Dimension Statistical Charts" : "12 学科与多维度统计分布图"}</h2>
           <div class="wl-legend">
-            <span class="wl-lg"><span class="wl-dot" style="background:#6d28d9"></span>v0.1</span>
-            <span class="wl-lg"><span class="wl-dot" style="background:#0f765a"></span>v0.2 Strong</span>
-            <span class="wl-lg"><span class="wl-dot" style="background:#d97706"></span>v0.2 Borderline</span>
-            <span class="wl-lg"><span class="wl-dot" style="background:#1d4ed8"></span>${en ? "In Review" : "在审"}</span>
-            <span class="wl-lg"><span class="wl-dot" style="background:#cbd5e1"></span>${en ? "Wait Author" : "待作者改"}</span>
+            <span class="wl-lg"><span class="wl-dot" style="background:#8b8698"></span>v0.1</span>
+            <span class="wl-lg"><span class="wl-dot" style="background:#4a8a6f"></span>v0.2 Strong</span>
+            <span class="wl-lg"><span class="wl-dot" style="background:#c79c52"></span>v0.2 Borderline</span>
+            <span class="wl-lg"><span class="wl-dot" style="background:#5b7aa3"></span>${en ? "In Review" : "在审"}</span>
+            <span class="wl-lg"><span class="wl-dot" style="background:#d9d6cf"></span>${en ? "Wait Author" : "待作者改"}</span>
           </div>
         </div>
-        <div class="dom-grid">${cardsHtml}</div>
+
+        <div class="ch-grid-main">
+          <div class="ch-card">
+            <div class="ch-hd">
+              <span>${en ? "12 Domains Breakdown (Click any bar to filter)" : "12 学科题量与状态分布（点击任意学科条可筛选明细）"}</span>
+              ${VF.domSelected ? `<button type="button" class="link-del" style="color:var(--ink)" onclick="window.VLECollab.toggleDom('')">${en ? "Clear filter" : "清除学科筛选"}</button>` : ""}
+            </div>
+            ${domChartHtml}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="ch-card">
+              <div class="ch-hd"><span>${en ? "Capability Dimension (v0.1 / v0.2 / In Review)" : "能力维度分布（v0.1 / v0.2 池 / 在审）"}</span></div>
+              ${capChartHtml}
+            </div>
+            <div class="ch-card">
+              <div class="ch-hd"><span>${en ? "Modality Distribution (v0.1 / v0.2 / In Review)" : "模态结构分布（v0.1 / v0.2 池 / 在审）"}</span></div>
+              ${modChartHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="ch-grid-two" style="margin-top:12px">
+          <div class="ch-card">
+            <div class="ch-hd"><span>${en ? "Open New-Task AI Pre-Screen Tiers" : "在审/待改新题 AI 预筛分层统计"}</span></div>
+            ${renderSingleBars(Object.values(aiAgg))}
+          </div>
+          <div class="ch-card">
+            <div class="ch-hd"><span>${en ? "v0.1 122-Task New-Principle Audit Breakdown" : "v0.1 122 题新原则体检分布"}</span></div>
+            ${renderSingleBars(Object.values(v01RiskAgg))}
+          </div>
+        </div>
       </section>
 
       <section class="section">
@@ -1633,9 +1790,9 @@
           <select onchange="window.VLECollab.setVF('domTalk',this.value)">
             <option value="">${en ? "Team Notes/Votes" : "团队批注/表决"}</option>
             <option value="commented" ${VF.domTalk === "commented" ? "selected" : ""}>${en ? "Has Team Notes" : "已有内部批注"}</option>
-            <option value="conflict" ${VF.domTalk === "conflict" ? "selected" : ""}>${en ? "⚡ Split Votes" : "⚡ 团队有分歧"}</option>
-            <option value="keep" ${VF.domTalk === "keep" ? "selected" : ""}>✅ Keep</option>
-            <option value="drop" ${VF.domTalk === "drop" ? "selected" : ""}>❌ Drop</option>
+            <option value="conflict" ${VF.domTalk === "conflict" ? "selected" : ""}>${en ? "Split Votes" : "团队有分歧"}</option>
+            <option value="keep" ${VF.domTalk === "keep" ? "selected" : ""}>${en ? "Keep" : "保留"}</option>
+            <option value="drop" ${VF.domTalk === "drop" ? "selected" : ""}>${en ? "Drop" : "淘汰"}</option>
           </select>
           <input type="text" value="${escHtml(VF.domQ)}" placeholder="${en ? "Search task ID / title / author / source..." : "搜 task_id / 标题 / 作者 / 数据源..."}" oninput="window.VLECollab.setVFSearch('domQ',this.value)" style="min-width:200px" />
         </div>
@@ -1648,7 +1805,7 @@
                 <th>${en ? "Cap / Modality" : "能力与模态"}</th>
                 <th>${en ? "Task / PR" : "题目 / PR"}</th>
                 <th>${en ? "Author / Source" : "作者 / 来源"}</th>
-                <th>${en ? "Play & Notes" : "大屏播放与批注"}</th>
+                <th>${en ? "Inspect" : "审阅"}</th>
               </tr>
             </thead>
             <tbody>
@@ -1656,7 +1813,7 @@
                 const subInfo = `${domBadge(it.domainKey)} ${modBadge(it.modality)}`;
                 const extraWarn = it.riskTier && RISK_LABELS[it.riskTier]
                   ? ` <span class="tag ${RISK_LABELS[it.riskTier].cls}" title="${escHtml(it.riskNote)}">${en ? RISK_LABELS[it.riskTier].en : RISK_LABELS[it.riskTier].zh}</span>`
-                  : (it.watchNote ? ` <span class="tag tg-oc" title="${escHtml(it.watchNote)}">⚠️ ${t("终选观察", "Watch")}</span>` : "");
+                  : (it.watchNote ? ` <span class="tag tg-oc" title="${escHtml(it.watchNote)}">${t("终选观察", "Watch")}</span>` : "");
                 return `<tr>
                   <td>${poolTag(it)} ${aiBadge(it.aiTier)}</td>
                   <td>${domBadge(it.domainKey)}</td>
@@ -1713,13 +1870,13 @@
       <section class="section">
         <div class="sec-hd">
           <h2 class="sec-title">${en ? `v0.2 Unified Candidate Pool (${list.length})` : `v0.2 候选总池（共 ${list.length} 道 · Open 池 ${openCnt} + 暂存分支 ${branchCnt}）`}</h2>
-          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v02', true)">▶ ${en ? "Play All v0.2 in Big Stage" : "在大屏逐题播放全部 v0.2 候选"}</button>
+          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v02', true)">${en ? "Inspect All v0.2" : "逐题查看全部 v0.2 候选"}</button>
         </div>
         <div class="stats-kpi-row" style="margin-bottom:12px">
           <div class="stats-kpi"><div class="sk-k">${en ? "Total v0.2 Candidates" : "v0.2 候选总池"}</div><div class="sk-v">${list.length}</div><div class="sk-s">${en ? `${openCnt} Open Pool + ${branchCnt} Branch` : `Open 池 ${openCnt} + 暂存分支 ${branchCnt}`}</div></div>
           <div class="stats-kpi"><div class="sk-k">Strong Accept</div><div class="sk-v" style="color:var(--em)">${strongCnt}</div><div class="sk-s">${en ? "Primary release candidates" : "优先收录候选"}</div></div>
           <div class="stats-kpi"><div class="sk-k">Borderline</div><div class="sk-v" style="color:var(--oc)">${blCnt}</div><div class="sk-s">${en ? "Comparative selection pool" : "发版前横向择优备选"}</div></div>
-          <div class="stats-kpi"><div class="sk-k">${en ? "Team Discussed / Voted" : "已有内部表决/批注"}</div><div class="sk-v" style="color:var(--co)">${votedCnt} / ${list.length}</div><div class="sk-s">${en ? "Click ▶ to watch & vote" : "点右侧 ▶ 边看原视频边投票"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Team Discussed / Voted" : "已有内部表决/批注"}</div><div class="sk-v" style="color:var(--co)">${votedCnt} / ${list.length}</div><div class="sk-s">${en ? "Click Open to review & vote" : "点右侧查看即可边看边投票"}</div></div>
         </div>
         <div class="toolbar">
           ${[
@@ -1739,8 +1896,8 @@
           <select onchange="window.VLECollab.setVF('v02Talk',this.value)">
             <option value="">${en ? "All Votes" : "全部内部表决"}</option>
             <option value="commented" ${VF.v02Talk === "commented" ? "selected" : ""}>${en ? "Discussed" : "有讨论"}</option>
-            <option value="conflict" ${VF.v02Talk === "conflict" ? "selected" : ""}>${en ? "⚡ Split Votes" : "⚡ 有分歧"}</option>
-            <option value="drop" ${VF.v02Talk === "drop" ? "selected" : ""}>❌ Drop</option>
+            <option value="conflict" ${VF.v02Talk === "conflict" ? "selected" : ""}>${en ? "Split Votes" : "有分歧"}</option>
+            <option value="drop" ${VF.v02Talk === "drop" ? "selected" : ""}>${en ? "Drop" : "淘汰"}</option>
           </select>
           <input type="text" value="${escHtml(VF.v02Q)}" placeholder="${en ? "Search candidate task / author..." : "搜候选题目 / 作者..."}" oninput="window.VLECollab.setVFSearch('v02Q',this.value)" />
         </div>
@@ -1753,7 +1910,7 @@
                 <th>${en ? "Domain & Modality" : "学科与模态"}</th>
                 <th>${en ? "Task & Watch Notes" : "题目与终选提示"}</th>
                 <th>${en ? "Author" : "作者"}</th>
-                <th>${en ? "Play & Team Vote" : "大屏播放与投票"}</th>
+                <th>${en ? "Inspect" : "审阅"}</th>
               </tr>
             </thead>
             <tbody>
@@ -1771,7 +1928,7 @@
                     <a class="tlink" target="_blank" rel="noopener" href="${escHtml(x.treeUrl || x.url)}">${escHtml(x.taskId || x.title)}</a>
                     ${x.title && x.title !== x.taskId ? `<div style="font-size:12px;color:var(--ink2)">${escHtml(x.title)}</div>` : ""}
                     <div style="font-size:11.5px;color:var(--muted)">${escHtml(capShort(x.capability))}${x.sourcePlatform ? ` · ${escHtml(x.sourcePlatform)}` : ""}</div>
-                    ${x.watchNote ? `<div style="margin-top:4px"><span class="tag tg-oc">⚠️ ${escHtml(x.watchNote)}</span></div>` : ""}
+                    ${x.watchNote ? `<div style="margin-top:4px"><span class="tag tg-oc">${escHtml(x.watchNote)}</span></div>` : ""}
                   </td>
                   <td>${x.author ? ghUserLink(x.author) : "—"}</td>
                   <td>${collabCellHtml(x.key, x.taskId || x.title, x.url, `${domBadge(x.domainKey)} ${tierTag}`)}</td>
@@ -1818,22 +1975,22 @@
       <section class="section">
         <div class="sec-hd">
           <h2 class="sec-title">${en ? `v0.1 122-Task Audit & Retirement Board` : `v0.1 122 题存量体检与去留表决`}</h2>
-          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v01_risk', true)">▶ ${en ? "Play Flagged v0.1 in Big Stage" : "在大屏逐题核查 v0.1 高危/争议题"}</button>
+          <button type="button" class="btn btn-dark" onclick="window.VLECollab.setPlaylist('v01_risk', true)">${en ? "Inspect Flagged v0.1" : "逐题核查 v0.1 高危题"}</button>
         </div>
         <div class="stats-kpi-row" style="margin-bottom:12px">
           <div class="stats-kpi"><div class="sk-k">${en ? "Frozen v0.1 Corpus" : "v0.1 冻结总题数"}</div><div class="sk-v">${tasks.length}</div><div class="sk-s">${en ? "main stays frozen; changes ship in v0.2" : "main 冻结，淘汰/整改在 v0.2 生效"}</div></div>
           <div class="stats-kpi"><div class="sk-k">${en ? "Tier 1 CV / Shortcut Hits" : "Tier 1 经典CV/捷径"}</div><div class="sk-v" style="color:var(--vm)">${t1Cnt}</div><div class="sk-s">${en ? "Verified reward=1 via template/audio" : "已实证通用CV或音频/包大小满分"}</div></div>
           <div class="stats-kpi"><div class="sk-k">${en ? "Static Classification Wrappers" : "独立静图分类套壳"}</div><div class="sk-v" style="color:var(--oc)">${wrapCnt}</div><div class="sk-s">${en ? "Flagged under §2.1 #5 rule" : "撞本轮 §2.1 #5 独立静图套壳原则"}</div></div>
-          <div class="stats-kpi"><div class="sk-k">${en ? "Community Flagged / Voted" : "社区点名 / 已内部表决"}</div><div class="sk-v" style="color:var(--co)">${issCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Click ▶ to watch video & vote" : "点右侧 ▶ 边看原视频答案边投票"}</div></div>
+          <div class="stats-kpi"><div class="sk-k">${en ? "Community Flagged / Voted" : "社区点名 / 已内部表决"}</div><div class="sk-v" style="color:var(--co)">${issCnt} / ${discussedCnt}</div><div class="sk-s">${en ? "Click Open to inspect & vote" : "点右侧查看即可边看边投票"}</div></div>
         </div>
         <div class="toolbar">
           ${[
             ["all", en ? `All (${tasks.length})` : `全部 (${tasks.length})`],
-            ["tier1", en ? `🔴 Tier 1 (${t1Cnt})` : `🔴 Tier1 硬伤 (${t1Cnt})`],
-            ["wrapper", en ? `🟠 Static Wrapper (${wrapCnt})` : `🟠 静图套壳 (${wrapCnt})`],
+            ["tier1", en ? `Tier 1 (${t1Cnt})` : `Tier1 硬伤 (${t1Cnt})`],
+            ["wrapper", en ? `Static Wrapper (${wrapCnt})` : `静图套壳 (${wrapCnt})`],
             ["issues", en ? `Community Issues (${issCnt})` : `有社区 Issue (${issCnt})`],
-            ["tier2", en ? "🔵 Tier 2 Watch" : "🔵 Tier2 观察"],
-            ["retired", en ? "⚫ Retired" : "⚫ 已下线"],
+            ["tier2", en ? "Tier 2 Watch" : "Tier2 观察"],
+            ["retired", en ? "Retired" : "已下线"],
           ].map(([k, lbl]) => `<button class="fchip ${VF.v01Risk === k ? "active" : ""}" onclick="window.VLECollab.setVF('v01Risk','${k}')">${lbl}</button>`).join("")}
           <select onchange="window.VLECollab.setVF('v01Dom',this.value)">
             <option value="">${en ? "All 12 Domains" : "全部 12 学科"}</option>
@@ -1848,10 +2005,10 @@
           <select onchange="window.VLECollab.setVF('v01Vote',this.value)">
             <option value="">${en ? "Team Votes" : "内部表决筛选"}</option>
             <option value="commented" ${VF.v01Vote === "commented" ? "selected" : ""}>${en ? "Has Notes/Votes" : "已有内部讨论"}</option>
-            <option value="conflict" ${VF.v01Vote === "conflict" ? "selected" : ""}>${en ? "⚡ Split Votes" : "⚡ 意见有分歧"}</option>
-            <option value="keep" ${VF.v01Vote === "keep" ? "selected" : ""}>✅ Keep</option>
-            <option value="revise" ${VF.v01Vote === "revise" ? "selected" : ""}>🔧 Revise</option>
-            <option value="drop" ${VF.v01Vote === "drop" ? "selected" : ""}>❌ Drop</option>
+            <option value="conflict" ${VF.v01Vote === "conflict" ? "selected" : ""}>${en ? "Split Votes" : "意见有分歧"}</option>
+            <option value="keep" ${VF.v01Vote === "keep" ? "selected" : ""}>${en ? "Keep" : "保留"}</option>
+            <option value="revise" ${VF.v01Vote === "revise" ? "selected" : ""}>${en ? "Revise" : "需整改"}</option>
+            <option value="drop" ${VF.v01Vote === "drop" ? "selected" : ""}>${en ? "Drop" : "淘汰"}</option>
           </select>
           <input type="text" value="${escHtml(VF.v01Q)}" placeholder="${en ? "Search task_id / risk / source..." : "搜题目 ID / 风险原因 / 数据源..."}" oninput="window.VLECollab.setVFSearch('v01Q',this.value)" />
         </div>
@@ -1863,7 +2020,7 @@
                 <th>${en ? "Domain & Modality" : "学科与模态"}</th>
                 <th>${en ? "Audit Risk & Principle Check" : "本轮新原则体检扫描结论"}</th>
                 <th>${en ? "Issues / Fix PRs" : "关联 Issue / 修复 PR"}</th>
-                <th>${en ? "Play & Team Vote" : "大屏播放与表决"}</th>
+                <th>${en ? "Inspect" : "审阅"}</th>
               </tr>
             </thead>
             <tbody>

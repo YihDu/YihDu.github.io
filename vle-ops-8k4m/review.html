@@ -7,19 +7,19 @@
 <title>VLE · 逐题大屏审阅与全员批注</title>
 <style>
   :root {
-    --bg: #f6f4ef;
+    --bg: #f8f7f4;
     --card: #ffffff;
-    --paper: #faf8f3;
-    --ink: #181715;
-    --ink2: #4b4740;
-    --muted: #7d766b;
-    --line: rgba(24,23,21,0.10);
-    --line-strong: rgba(24,23,21,0.20);
-    --em: #0f765a; --em-bg: #e7f4ef;
-    --co: #1d4ed8; --co-bg: #e8effe;
-    --oc: #b45309; --oc-bg: #fef3dc;
-    --vm: #c2410c; --vm-bg: #fdece5;
-    --pu: #6d28d9; --pu-bg: #f1ebfe;
+    --paper: #faf9f6;
+    --ink: #1c1b19;
+    --ink2: #524f49;
+    --muted: #847f76;
+    --line: rgba(28, 27, 25, 0.09);
+    --line-strong: rgba(28, 27, 25, 0.16);
+    --em: #2e6b52; --em-bg: #eef5f1;
+    --co: #39577e; --co-bg: #eef2f7;
+    --oc: #8a6226; --oc-bg: #f8f3ea;
+    --vm: #9b3e33; --vm-bg: #f9efee;
+    --pu: #5b556b; --pu-bg: #f3f2f6;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
   }
@@ -31,7 +31,7 @@
   .wrap { max-width: 1320px; margin: 0 auto; padding: 18px 20px 64px; }
   .top {
     display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid var(--ink);
+    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line-strong);
   }
   .top h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
   .top-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
@@ -72,13 +72,13 @@
   a.tlink:hover { color: var(--co); text-decoration: underline; }
   a.gh-user { color: inherit; text-decoration: none; font-weight: 600; }
   a.gh-user:hover { color: var(--co); text-decoration: underline; }
-  .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 5px; display: inline-block; white-space: nowrap; }
+  .tag { font-size: 11.5px; font-weight: 500; padding: 2px 7px; border-radius: 4px; display: inline-block; white-space: nowrap; }
   .tg-em { background: var(--em-bg); color: var(--em); }
   .tg-co { background: var(--co-bg); color: var(--co); }
   .tg-oc { background: var(--oc-bg); color: var(--oc); }
   .tg-vm { background: var(--vm-bg); color: var(--vm); }
   .tg-pu { background: var(--pu-bg); color: var(--pu); }
-  .tg-gr { background: #ece9e1; color: var(--ink2); }
+  .tg-gr { background: #f2f0eb; color: var(--ink2); }
   .pr-chip {
     font-family: var(--mono); font-size: 12px; font-weight: 600; padding: 2px 7px; border-radius: 5px;
     background: var(--paper); border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none;
@@ -106,21 +106,39 @@
   .dom-card.active { border-color: var(--co); background: #fff; box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.18); }
   .collab-cell { display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; cursor: pointer; }
   .cbtn {
-    border: 1px solid var(--line-strong); background: var(--paper); color: var(--ink2);
-    border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--line-strong); background: #fff; color: var(--ink2);
+    border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 500;
     cursor: pointer; white-space: nowrap; transition: all 0.13s;
   }
-  .cbtn:hover { border-color: var(--ink); color: var(--ink); background: #fff; }
-  .cbtn.has { background: var(--co-bg); border-color: var(--co); color: var(--co); }
+  .cbtn:hover { border-color: var(--ink); color: var(--ink); }
+  .cbtn.has { background: #f3f2ee; border-color: var(--ink2); color: var(--ink); font-weight: 600; }
 
   /* Simple 4-anchor sub-jump bar inside review page */
   .r-nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
   .r-sec { scroll-margin-top: 14px; }
 
-  /* Full-Width Big-Stage Cinema Player */
+  /* Minimalist Editorial Statistical Charts */
+  .ch-grid-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .ch-grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 900px) { .ch-grid-main, .ch-grid-two { grid-template-columns: 1fr; } }
+  .ch-card { background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; }
+  .ch-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
+  .ch-list { display: flex; flex-direction: column; gap: 7px; }
+  .ch-row { display: grid; grid-template-columns: 132px 1fr 78px; align-items: center; gap: 10px; padding: 3px 5px; border-radius: 6px; transition: background 0.12s; }
+  .ch-row[onclick] { cursor: pointer; }
+  .ch-row[onclick]:hover { background: rgba(28,27,25,0.04); }
+  .ch-row.active { background: #eef2f7; }
+  .ch-lbl { font-size: 12.5px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-code { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .ch-track { height: 18px; background: #edeae3; border-radius: 4px; overflow: hidden; display: flex; width: 100%; }
+  .ch-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: #fff; overflow: hidden; }
+  .ch-val { font-family: var(--mono); font-size: 12px; font-weight: 600; text-align: right; color: var(--ink); white-space: nowrap; }
+  .ch-sub { font-weight: 400; font-size: 11px; color: var(--muted); }
+
+  /* Full-Width Big-Stage Cinema Player (clean editorial framing) */
   .st-shell {
-    background: var(--card); border: 2px solid var(--ink); border-radius: 14px;
-    padding: 16px 18px 18px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(24,23,21,0.06);
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px;
+    padding: 16px 18px 18px; margin-bottom: 20px;
   }
   .st-fullscreen {
     position: fixed; inset: 12px; z-index: 95; margin: 0; overflow-y: auto;
@@ -220,14 +238,14 @@
     </div>
     <div class="sync-bar">
       <a class="btn" href="./index.html" id="backHomeBtn">← 返回运维看板</a>
-      <button class="btn" id="customUserBtn" onclick="window.VLECollab && window.VLECollab.promptCustomUser()">+ 署名</button>
-      <button class="btn" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">💬 团队批注</button>
+      <button class="btn" id="customUserBtn" onclick="window.VLECollab && window.VLECollab.promptCustomUser()">署名</button>
+      <button class="btn" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">团队批注</button>
       <button class="btn" id="langBtn" onclick="toggleLang()">EN</button>
     </div>
   </header>
 
   <div class="r-nav">
-    <button class="fchip active" onclick="scrollSec('sec-stage')">🎬 大屏逐题播放</button>
+    <button class="fchip active" onclick="scrollSec('sec-stage')">逐题播放</button>
     <button class="fchip" onclick="scrollSec('sec-domains')">12 学科全景</button>
     <button class="fchip" onclick="scrollSec('sec-v02')">v0.2 候选总池 (<span id="navV02Cnt">-</span>)</button>
     <button class="fchip" onclick="scrollSec('sec-v01')">v0.1 122 题体检 (<span id="navV01Cnt">122</span>)</button>
@@ -361,7 +379,7 @@ window.addEventListener("hashchange", () => {
   else if (window.VLECollab) window.VLECollab.openTarget(rawHash, false);
 });
 </script>
-<script src="./collab.js?v=20261230c"></script>
+<script src="./collab.js?v=20261230d"></script>
 <script>bootReviewPage();</script>
 </body>
 </html>
