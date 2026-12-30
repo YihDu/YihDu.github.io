@@ -463,7 +463,7 @@
     <div class="who-row" id="whoRow">
       <span class="who-label" id="whoLabel">我是谁：</span>
       <div class="person active" role="button" tabindex="0" data-user="all" id="whoAll">全盘总览</div>
-      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini" data-zh="修Bug+原则" data-en="Fixes+Design">修Bug+原则</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @bijiaxihh on GitHub">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini" data-zh="修Bug+体检+原则" data-en="Fixes+Audit+Design">修Bug+体检+原则</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @bijiaxihh on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="joeyyhu">@joeyyhu <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/joeyyhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @joeyyhu on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="Qiming-Zhu">@Qiming-Zhu <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/Qiming-Zhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @Qiming-Zhu on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @hongxing-pan on GitHub">↗</a></div>
@@ -584,9 +584,9 @@
         </g>
         <path d="M 370 300 L 404 300" fill="none" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arr)"/>
         <rect x="408" y="268" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#6d28d9" stroke-width="1.3"/>
-        <text x="420" y="289" fill="#181715" font-size="12" font-weight="700" data-zh="团队按学科分片复核" data-en="Domain-by-Domain Audit">团队按学科分片复核</text>
+        <text x="420" y="289" fill="#181715" font-size="12" font-weight="700" data-zh="@bijiaxihh 牵头全量复核" data-en="Led by @bijiaxihh">@bijiaxihh 牵头全量复核</text>
         <text x="420" y="306" fill="#4b4740" font-size="10.8" data-zh="每题给出：保留 / 整改 / 淘汰" data-en="Mark: Keep / Revise / Drop">每题给出：保留 / 整改 / 淘汰</text>
-        <text x="420" y="322" fill="#7d766b" font-size="10" data-zh="直接在线更新 v0.2 体检表" data-en="Edit audit/v01_audit.csv on v0.2">直接在线更新 v0.2 体检表</text>
+        <text x="420" y="322" fill="#7d766b" font-size="10" data-zh="看板直投或改 v0.2-candidates CSV" data-en="Vote in reader or edit audit CSV">看板直投或改 v0.2-candidates CSV</text>
 
         <!-- CONVERGE INTO V0.2 STAGING -->
         <path d="M 574 128 L 596 128 L 596 205 L 614 205" fill="none" stroke="#1d4ed8" stroke-width="1.7" marker-end="url(#arrCo)"/>
@@ -904,12 +904,12 @@ function applyLangChrome() {
     <div><div class="gs-k">快捷操作</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">在 GitHub 1 页打开全部 ↗</a></div></div>`;
 
   document.getElementById("guideAudit").innerHTML = en ? `
-    <div><div class="gs-k">Goal</div><div class="gs-v">Audit all 122 frozen v0.1 tasks for objective solvability and audio/text/metadata shortcuts</div></div>
-    <div><div class="gs-k">How to Record</div><div class="gs-v">Click <b>💬 Note</b> on any row to cast your Keep / Revise / Drop vote directly in the dashboard</div></div>
-    <div><div class="gs-k">Guide &amp; CSV (Editable on v0.2-candidates)</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/v0.2-candidates/${docAudit}">Audit Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">✏️ Edit 122-Task CSV</a></div></div>` : `
-    <div><div class="gs-k">做什么</div><div class="gs-v">逐题排查 122 道老题：是否物理可解（去玄学）、有无音频/文本捷径</div></div>
-    <div><div class="gs-k">怎么填结果</div><div class="gs-v">直接点每行右侧 <b>💬 批注</b> 即可在看板内实时投 <b>Keep / Revise / Drop</b> 并写明理由</div></div>
-    <div><div class="gs-k">文档与表格（直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/${docAudit}">✏️ 编辑体检规范</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">✏️ 在线填 122 题表</a></div></div>`;
+    <div><div class="gs-k">Owner &amp; Goal</div><div class="gs-v">${ghUserLink("bijiaxihh")} leads the 122 frozen v0.1 task audit (solvability, classical-CV shortcuts, static wrappers)</div></div>
+    <div><div class="gs-k">How to Record</div><div class="gs-v">Open any row in the Task Reader to inspect media/answers and cast Keep / Revise / Drop votes</div></div>
+    <div><div class="gs-k">Guide &amp; CSV (Editable on v0.2-candidates)</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/v0.2-candidates/${docAudit}">Audit Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">Edit 122-Task CSV</a></div></div>` : `
+    <div><div class="gs-k">负责人与目标</div><div class="gs-v">由 ${ghUserLink("bijiaxihh")} 牵头排查 122 道 v0.1 老题：物理可解性、经典 CV / 音频捷径与静图套壳</div></div>
+    <div><div class="gs-k">怎么记录结果</div><div class="gs-v">点击每行右侧「查看」在逐题审阅页边看视频/答案边投 <b>保留 / 需整改 / 淘汰</b> 并留评语</div></div>
+    <div><div class="gs-k">文档与表格（直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/${docAudit}">编辑体检规范</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/v0.2-candidates/audit/v01_audit.csv">在线填 122 题表</a></div></div>`;
 
   document.querySelectorAll(".fchip[data-en], #audSt option[data-en]").forEach(el => {
     el.textContent = en ? el.dataset.en : el.dataset.zh;
@@ -1482,21 +1482,24 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, 
       </div>`;
   } else if (CURRENT_USER === "bijiaxihh") {
     const l = load["bijiaxihh"] || { fix: 0, fixIss: 0 };
+    const flaggedAudit = (STATE.v01_tasks || []).filter(t => t.riskTier || (t.linked_issues || []).length > 0).length;
     box.style.borderLeftColor = "var(--vm)";
     box.innerHTML = en ? `
-      <div><div class="pb-text"><b>Hi ${ghUserLink("bijiaxihh")} (Queue 1 Fixes + Queue 3 Design Lead)</b></div>
-      <div class="pb-sub">Legacy Fixes: <b>${l.fix} PR(s)</b> + <b>${l.fixIss} Issue(s)</b> (1 Approve → staging) · Design Disputes: <b>${designCnt} items</b> with ${ghUserLink("tongxuluo")} (exempt from new-task pool).</div></div>
+      <div><div class="pb-text"><b>Hi ${ghUserLink("bijiaxihh")} (Fixes + v0.1 Audit + Design Lead)</b></div>
+      <div class="pb-sub">Legacy Fixes: <b>${l.fix} PR(s)</b> + <b>${l.fixIss} Issue(s)</b> (1 Approve → staging) · v0.1 Audit: <b>${flaggedAudit} flagged</b> · Design: <b>${designCnt} items</b> (exempt from new-task pool).</div></div>
       <div class="pb-actions">
         <button class="btn btn-dark" onclick="openQueue('fix')">Fix Queue (${l.fix})</button>
+        <a class="btn" href="./review.html#sec-v01">v0.1 Audit (${flaggedAudit}) ↗</a>
         <button class="btn" onclick="openQueue('design')">Design (${designCnt})</button>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">My Fix Issues (${l.fixIss}) ↗</a>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">Fix Issues (${l.fixIss}) ↗</a>
       </div>` : `
-      <div><div class="pb-text"><b>你好 ${ghUserLink("bijiaxihh")}（队列 1 老题修 Bug 专责 + 队列 3 原则裁定）</b></div>
-      <div class="pb-sub">老题修 Bug：待审 PR <b>${l.fix}</b> + 待处理 Issue <b>${l.fixIss}</b>（1 票即过）· 原则争议 <b>${designCnt} 项</b>（与 ${ghUserLink("tongxuluo")} 联合裁定；不派社区新题）。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("bijiaxihh")}（老题修 Bug + v0.1 旧题体检 + 原则裁定）</b></div>
+      <div class="pb-sub">老题修 Bug：待审 PR <b>${l.fix}</b> + Issue <b>${l.fixIss}</b>（1 票即过）· v0.1 旧题体检高危 <b>${flaggedAudit}</b> 题 · 原则争议 <b>${designCnt} 项</b>（不派社区新题）。</div></div>
       <div class="pb-actions">
-        <button class="btn btn-dark" onclick="openQueue('fix')">看老题修 Bug (${l.fix})</button>
-        <button class="btn" onclick="openQueue('design')">看原则争议 (${designCnt})</button>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">我的 Fix Issue (${l.fixIss}) ↗</a>
+        <button class="btn btn-dark" onclick="openQueue('fix')">老题修 Bug (${l.fix})</button>
+        <a class="btn" href="./review.html#sec-v01">v0.1 旧题体检 (${flaggedAudit}) ↗</a>
+        <button class="btn" onclick="openQueue('design')">原则争议 (${designCnt})</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">Fix Issue (${l.fixIss}) ↗</a>
       </div>`;
   } else {
     const l = load[CURRENT_USER] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
@@ -2126,7 +2129,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230f"></script>
+<script src="./collab.js?v=20261230g"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>

@@ -34,9 +34,9 @@
     retired:        { cls: "tg-gr", zh: "已下线", en: "Retired in v0.2" },
   };
 
-  const VIDEO_RE = /\.(mp4|webm|mov|m4v|mkv)$/i;
+  const VIDEO_RE = /\.(mp4|webm|mov|m4v|mkv|avi|ogv)$/i;
   const AUDIO_RE = /\.(wav|mp3|flac|ogg|m4a|aac)$/i;
-  const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp)$/i;
+  const IMAGE_RE = /\.(png|jpe?g|webp|gif|bmp|tiff?|svg)$/i;
 
   // Realtime encrypted collab state
   const COLLAB = {
@@ -739,6 +739,7 @@
       const key = `TASK:${t.task_id}`;
       if (seenKeys.has(key)) return;
       seenKeys.add(key);
+      const isFlagged = Boolean(t.riskTier || (t.linked_issues && t.linked_issues.length));
       items.push({
         key,
         kind: "v01_task",
@@ -752,6 +753,7 @@
         modality: t.modality || "",
         sourcePlatform: t.sourcePlatform || "",
         author: t.auditor || "",
+        assignedTo: isFlagged ? ["bijiaxihh"] : (t.auditor ? [t.auditor] : []),
         url: `https://github.com/${REPO}/tree/main/tasks/${t.task_id}`,
         headRepo: REPO,
         headSha: "main",
@@ -967,6 +969,16 @@
     // Put videos first, then audio, then images
     const typeOrd = { video: 0, audio: 1, image: 2 };
     media.sort((a, b) => (typeOrd[a.type] - typeOrd[b.type]) || a.path.localeCompare(b.path));
+
+    // Guarantee canonical spec/answer paths are always probed when item.taskId is known
+    if (item.taskId) {
+      const baseP = `tasks/${item.taskId}/`;
+      if (!instrPath) instrPath = `${baseP}instruction.md`;
+      if (!tomlPath) tomlPath = `${baseP}task.toml`;
+      if (!solvePaths.length) solvePaths.push(`${baseP}solution/solve.sh`);
+      if (!evalPaths.length) evalPaths.push(`${baseP}tests/evaluate.py`, `${baseP}tests/test.sh`);
+      if (!gtPaths.length) gtPaths.push(`${baseP}tests/gt.json`, `${baseP}tests/expected.json`);
+    }
 
     if (!forceReload && STAGE.loadedData && STAGE.loadedData.key === item.key && STAGE.loadedData.ref === ref && STAGE.loadedData.files.length === files.length) {
       return;
@@ -1350,7 +1362,9 @@
       const aiC = det.aiComment;
       const aiBodyHtml = aiC && aiC.body
         ? `<div class="st-md">${renderSimpleMd(aiC.body)}</div><div style="margin-top:8px;font-size:11.5px;color:var(--muted)">${fmtTimeShort(aiC.updatedAt)}</div>`
-        : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`;
+        : (item.aiTier
+          ? `<div class="st-empty">${t(`该 PR 已标注 ai:${item.aiTier}（早期离线批跑仅贴标签，未发布公开评论正文）`, `Labeled ai:${item.aiTier} via offline batch run (no public comment body posted).`)}</div>`
+          : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`);
 
       const hRevs = det.reviews || [];
       const hCmts = det.comments || [];
@@ -2345,7 +2359,9 @@
         const aiC = det.aiComment;
         pane.innerHTML = aiC && aiC.body
           ? `<div class="st-md">${renderSimpleMd(aiC.body)}</div><div style="margin-top:8px;font-size:11.5px;color:var(--muted)">${fmtTimeShort(aiC.updatedAt)}</div>`
-          : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`;
+          : (item.aiTier
+            ? `<div class="st-empty">${t(`该 PR 已标注 ai:${item.aiTier}（早期离线批跑仅贴标签，未发布公开评论正文）`, `Labeled ai:${item.aiTier} via offline batch run (no public comment body posted).`)}</div>`
+            : `<div class="st-empty">${t("该条目暂无 AI 预筛报告", "No AI pre-screen comment on this item.")}</div>`);
       } else {
         if (item.kind === "v01_task") {
           const rl = item.riskTier && RISK_LABELS[item.riskTier];

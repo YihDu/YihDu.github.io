@@ -313,7 +313,8 @@ def main() -> int:
                 commit { oid }
               }
             }
-            files(first: 40) {
+            files(first: 100) {
+              pageInfo { hasNextPage }
               nodes { path }
             }
             timelineItems(itemTypes: [LABELED_EVENT], last: 25) {
@@ -407,25 +408,102 @@ def main() -> int:
             "comments": human_cmts[-8:],
         }
 
-    # Collect missing task.toml blobs for open PRs
+    # Load previous details.json early so complete file lists per (pr_num, headSha) are cached
+    prev_details: dict = {}
+    if details_path.exists():
+        try:
+            prev_details = json.loads(details_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev_details = {}
+    prev_pr_details = prev_details.get("prs") or {}
+
+    MEDIA_EXT_RE = re.compile(r"\.(mp4|webm|mov|m4v|mkv|avi|ogv|wav|mp3|flac|ogg|m4a|aac|png|jpe?g|webp|gif|bmp|tiff?|svg)$", re.I)
+
+    def compact_task_files(all_paths: list[str], max_images: int = 80) -> list[str]:
+        """Always preserve 100% of non-media files (instruction, gt, solve, eval, toml, authoring) and all videos/audio; cap huge frame bursts."""
+        non_media: list[str] = []
+        vids_auds: list[str] = []
+        imgs: list[str] = []
+        for p in sorted(set(all_paths)):
+            if not p:
+                continue
+            low = p.lower()
+            if re.search(r"\.(mp4|webm|mov|m4v|mkv|avi|ogv|wav|mp3|flac|ogg|m4a|aac)$", low):
+                vids_auds.append(p)
+            elif re.search(r"\.(png|jpe?g|webp|gif|bmp|tiff?|svg)$", low):
+                imgs.append(p)
+            else:
+                non_media.append(p)
+        if len(imgs) > max_images:
+            # Keep evenly sampled frames including first and last
+            step = (len(imgs) - 1) / max(1, max_images - 1)
+            imgs = [imgs[round(i * step)] for i in range(max_images)]
+        return sorted(set(non_media + vids_auds + imgs))
+
+    def fetch_full_pr_files(pr_num: int, head_repo: str, head_sha: str, tids: list[str]) -> list[str]:
+        """Fetch complete PR file list when GraphQL files(first: 100) was truncated."""
+        out_paths: list[str] = []
+        try:
+            rest_files = get_all(f"https://api.github.com/repos/{REPO}/pulls/{pr_num}/files", hdrs, max_pages=4)
+            out_paths = [str(f.get("filename") or "") for f in rest_files if isinstance(f, dict) and f.get("filename")]
+        except Exception:
+            pass
+        # If PR has >300 files or still missing core task specs, read the fork's git tree directly (1 call!)
+        bases = {p.split("/")[-1].lower() for p in out_paths}
+        if (len(out_paths) >= 300 or "instruction.md" not in bases) and head_repo and head_sha and tids:
+            try:
+                tree_obj = get_json(f"https://api.github.com/repos/{head_repo}/git/trees/{head_sha}?recursive=1", hdrs)
+                if isinstance(tree_obj, dict) and isinstance(tree_obj.get("tree"), list):
+                    prefixes = tuple(f"tasks/{t}/" for t in tids)
+                    tree_paths = [
+                        str(it.get("path") or "")
+                        for it in tree_obj["tree"]
+                        if it.get("type") == "blob" and str(it.get("path") or "").startswith(prefixes)
+                    ]
+                    if tree_paths:
+                        out_paths = sorted(set(out_paths) | set(tree_paths))
+            except Exception:
+                pass
+        return out_paths
+
+    # Collect missing task.toml blobs for open PRs & guarantee 100% untruncated file lists
     to_fetch_blobs: list[tuple[str, str, str]] = []
     pr_touched_map: dict[int, list[str]] = {}
     pr_details: dict[str, dict] = {}
+    full_fetch_cnt = 0
     for node in gql_nodes:
         num = node["number"]
-        paths = [f.get("path") or "" for f in ((node.get("files") or {}).get("nodes") or []) if f.get("path")]
-        pr_details[str(num)] = extract_pr_detail_blob(node, paths)
+        sha = node.get("headRefOid") or ""
+        head_repo = ((node.get("headRepository") or {}).get("nameWithOwner")) or REPO
+        files_conn = node.get("files") or {}
+        paths = [f.get("path") or "" for f in (files_conn.get("nodes") or []) if f.get("path")]
+        has_more_files = bool(((files_conn.get("pageInfo") or {}).get("hasNextPage")))
         tids = sorted({p.split("/")[1] for p in paths if p.startswith("tasks/") and len(p.split("/")) >= 3 and p.split("/")[1] != "README.md"})
         if not tids:
             m = TASK_ID_RE.search(node.get("title") or "")
             if m:
                 tids = [m.group(0).lower()]
+        if has_more_files:
+            old_det = prev_pr_details.get(str(num)) or {}
+            if old_det.get("headSha") == sha and old_det.get("fullFilesFetched") and old_det.get("files"):
+                paths = list(old_det["files"])
+            else:
+                full_paths = fetch_full_pr_files(num, head_repo, sha, tids)
+                if full_paths:
+                    paths = compact_task_files(full_paths)
+                    full_fetch_cnt += 1
+        else:
+            paths = compact_task_files(paths)
+        det_blob = extract_pr_detail_blob(node, paths)
+        det_blob["fullFilesFetched"] = True
+        pr_details[str(num)] = det_blob
         pr_touched_map[num] = tids
-        sha = node.get("headRefOid") or ""
         if len(tids) == 1 and sha:
             ck = f"{tids[0]}@{sha}"
             if ck not in toml_cache:
                 to_fetch_blobs.append((ck, sha, tids[0]))
+    if full_fetch_cnt:
+        print(f"Hydrated complete untruncated file lists for {full_fetch_cnt} large PR(s).")
 
     if to_fetch_blobs:
         toml_cache.update(fetch_task_toml_batch_gql(to_fetch_blobs, hdrs))
@@ -925,12 +1003,6 @@ def main() -> int:
         "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
     }
 
-    prev_details: dict = {}
-    if details_path.exists():
-        try:
-            prev_details = json.loads(details_path.read_text(encoding="utf-8"))
-        except Exception:
-            prev_details = {}
     details_core = {"prs": pr_details, "v02": v02_details, "v01": v01_details}
     details_changed = not prev_details or any(prev_details.get(k) != details_core[k] for k in details_core)
 
