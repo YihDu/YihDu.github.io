@@ -18,6 +18,7 @@ from pathlib import Path
 REPO = "vision-last-exam/vision-last-exam"
 STAGING_BRANCH = "v0.2-candidates"
 REVIEWERS = [
+    "bijiaxihh",
     "joeyyhu",
     "Qiming-Zhu",
     "hongxing-pan",

@@ -1933,6 +1933,11 @@
 
   function openTarget(targetKey, noScroll) {
     if (!targetKey) return;
+    // If we are on the lightweight homepage (no #stageRoot), jump cleanly to dedicated review.html#<targetKey>
+    if (!document.getElementById("stageRoot")) {
+      window.open(`./review.html#${encodeURIComponent(targetKey)}`, "_blank", "noopener");
+      return;
+    }
     STAGE.activeKey = targetKey;
     STAGE.assetIdx = 0;
     STAGE.docTab = "instruction";
@@ -1953,6 +1958,7 @@
         else if (it.pool === "design" || it.kind === "issue") STAGE.playlist = "design";
       }
     }
+    try { window.history.replaceState({}, "", `#${encodeURIComponent(targetKey)}`); } catch (_) {}
     renderStage();
     loadStageContent(true);
     if (!noScroll && !STAGE.fullscreen) {
@@ -1971,23 +1977,29 @@
 
   function refreshAllCollabUI() {
     updateFeedHeaderBtn();
-    // Update comments pane in-place without rebuilding <video> if active item is already rendered
-    if (document.getElementById("stCommentsRoot") && STAGE.activeKey) {
-      renderStageCommentsOnly();
-    } else {
-      renderStage();
+    const hasStage = Boolean(document.getElementById("stageRoot"));
+    if (hasStage) {
+      if (document.getElementById("stCommentsRoot") && STAGE.activeKey) {
+        renderStageCommentsOnly();
+      } else {
+        renderStage();
+      }
+      renderDomainsView();
+      renderV02View();
+      renderV01View();
     }
-    renderDomainsView();
-    renderV02View();
-    renderV01View();
     renderFeedDrawer();
     if (typeof renderFix === "function") renderFix();
     if (typeof renderNew === "function") renderNew();
     if (typeof renderAudit === "function") renderAudit();
   }
 
-  // Keyboard shortcuts: Left / Right arrow to step through Big Stage, Esc to exit fullscreen/feed
+  // Keyboard shortcuts only active on the dedicated Big-Stage review page
   document.addEventListener("keydown", e => {
+    if (!document.getElementById("stageRoot")) {
+      if (e.key === "Escape" && COLLAB.feedOpen) { COLLAB.feedOpen = false; renderFeedDrawer(); }
+      return;
+    }
     const tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key === "Escape") {
@@ -2143,6 +2155,7 @@
     onRenderAll: () => {
       syncCustomChip();
       updateFeedHeaderBtn();
+      if (!document.getElementById("stageRoot")) return;
       const prevKey = STAGE.activeKey;
       ensureActiveStageItem();
       if (!STAGE.loadedData || STAGE.loadedData.key !== STAGE.activeKey) {
@@ -2160,7 +2173,10 @@
     init: async () => {
       syncCustomChip();
       updateFeedHeaderBtn();
-      await Promise.all([loadDetailsJson(), tryAutoUnlock()]);
+      const tasks = [tryAutoUnlock()];
+      // Only download details.json on the dedicated review page — keep homepage ultra-light!
+      if (document.getElementById("stageRoot")) tasks.push(loadDetailsJson());
+      await Promise.all(tasks);
       refreshAllCollabUI();
     },
   };

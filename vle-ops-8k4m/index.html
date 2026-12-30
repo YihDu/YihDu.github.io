@@ -303,94 +303,20 @@
   .hb-pill.hi { background: var(--em-bg); border-color: var(--em); color: var(--em); }
   .hb-pill.warn { background: var(--vm-bg); border-color: var(--vm); color: var(--vm); }
 
-  /* Sticky Single-Page Quick-Jump Bar */
+  /* Clean 3-button Top Page Navigation */
   .page-nav {
-    position: sticky; top: 0; z-index: 40;
-    display: flex; gap: 7px; align-items: center; flex-wrap: wrap;
-    padding: 9px 12px; margin: 0 -12px 16px;
-    background: rgba(246, 244, 239, 0.94); backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--line-strong); border-radius: 0 0 10px 10px;
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    margin-bottom: 16px;
   }
   .pnav-btn {
-    padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 700;
-    border: 1px solid var(--line-strong); background: var(--card); color: var(--ink2);
-    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.14s;
+    padding: 7px 15px; border-radius: 9px; font-size: 13.5px; font-weight: 700;
+    border: 1.5px solid var(--line-strong); background: var(--card); color: var(--ink2);
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: all 0.14s;
   }
   .pnav-btn:hover { border-color: var(--ink); color: var(--ink); background: #fff; }
   .pnav-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .anchor-sec { scroll-margin-top: 66px; }
-
-  /* Full-Width Big-Stage Cinema Player ("一页大的那种播放") */
-  .st-shell {
-    background: var(--card); border: 2px solid var(--ink); border-radius: 14px;
-    padding: 16px 18px 18px; margin-bottom: 20px; box-shadow: 0 4px 18px rgba(24,23,21,0.06);
-  }
-  .st-fullscreen {
-    position: fixed; inset: 14px; z-index: 95; margin: 0; overflow-y: auto;
-    max-height: calc(100vh - 28px); box-shadow: 0 16px 48px rgba(0,0,0,0.34);
-  }
-  .st-topbar {
-    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--line-strong);
-  }
-  .st-header {
-    display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;
-    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px dashed var(--line-strong);
-  }
-  .st-grid {
-    display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start;
-  }
-  @media (max-width: 980px) { .st-grid { grid-template-columns: 1fr; } }
-  .st-left, .st-right { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-  .st-media-wrap {
-    background: #141312; border-radius: 11px; overflow: hidden; border: 1px solid var(--ink);
-  }
-  .st-media-bar {
-    display: flex; justify-content: space-between; align-items: center; gap: 10px;
-    padding: 8px 12px; background: #1e1d1b; border-bottom: 1px solid rgba(255,255,255,0.1);
-  }
-  .st-mlink { color: #93c5fd; font-size: 12px; font-weight: 600; text-decoration: none; }
-  .st-mlink:hover { text-decoration: underline; color: #fff; }
-  .st-media-canvas {
-    display: flex; align-items: center; justify-content: center;
-    background: #0d0d0c; min-height: 280px; max-height: 520px; width: 100%;
-  }
-  .st-fullscreen .st-media-canvas { max-height: 62vh; }
-  .st-video { width: 100%; max-height: 520px; background: #000; display: block; }
-  .st-fullscreen .st-video { max-height: 62vh; }
-  .st-img { max-width: 100%; max-height: 500px; object-fit: contain; display: block; }
-  .st-assets {
-    display: flex; gap: 6px; flex-wrap: wrap; padding: 9px 12px; background: #1d1c1a;
-    border-top: 1px solid rgba(255,255,255,0.08);
-  }
-  .st-card {
-    background: var(--paper); border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px;
-  }
-  .st-card-hd {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    font-weight: 700; font-size: 13.5px; color: var(--ink); margin-bottom: 9px;
-  }
-  .st-doctabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-  .st-docbox {
-    background: #fff; border: 1px solid var(--line); border-radius: 8px;
-    padding: 12px 14px; max-height: 440px; overflow-y: auto; font-size: 13.5px; line-height: 1.55;
-  }
-  .st-file-hd {
-    display: flex; justify-content: space-between; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--ink2);
-    margin: 8px 0 5px;
-  }
-  .st-file-hd:first-child { margin-top: 0; }
-  .st-code {
-    margin: 0 0 10px; padding: 10px 12px; border-radius: 7px; background: #f6f4ef;
-    border: 1px solid var(--line); font-family: var(--mono); font-size: 12px;
-    line-height: 1.48; overflow-x: auto; white-space: pre-wrap; word-break: break-word; color: #181715;
-  }
-  .st-md { font-size: 13px; line-height: 1.58; color: var(--ink); word-break: break-word; }
-  .st-scroll-box { max-height: 220px; overflow-y: auto; padding-right: 4px; }
-  .st-scroll-box.exp { max-height: 540px; }
-  .st-cmt-list { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
-  .st-empty { color: var(--muted); font-size: 13px; padding: 16px 8px; text-align: center; }
+  .pnav-btn.ext { border-color: var(--co); color: var(--co); background: var(--co-bg); }
+  .pnav-btn.ext:hover { background: var(--co); color: #fff; }
   .stats-meta-bar {
     display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px;
@@ -524,25 +450,20 @@
     </div>
   </header>
 
-  <!-- STICKY SINGLE-PAGE QUICK JUMP BAR (ONE UNIFIED PAGE, SCROLL DOWN FOR EVERYTHING) -->
+  <!-- SIMPLE 3-BUTTON NAV BAR -->
   <nav class="page-nav" id="pageNav">
-    <button class="pnav-btn active" data-sec="sec-top" id="navOps" onclick="scrollToSec('sec-top')">总览与进度</button>
-    <button class="pnav-btn" data-sec="sec-stage" id="navStage" onclick="scrollToSec('sec-stage')">🎬 大屏逐题播放台</button>
-    <button class="pnav-btn" data-sec="queuesSection" id="navQueues" onclick="scrollToSec('queuesSection')">实时审题队列</button>
-    <button class="pnav-btn" data-sec="sec-domains" id="navDomains" onclick="scrollToSec('sec-domains')"><span id="navDomainsLbl">12 学科全景</span> <span class="cnt" id="navDomCnt">12</span></button>
-    <button class="pnav-btn" data-sec="sec-v02" id="navV02" onclick="scrollToSec('sec-v02')"><span id="navV02Lbl">v0.2 候选总池</span> <span class="cnt" id="navV02Cnt">-</span></button>
-    <button class="pnav-btn" data-sec="sec-v01" id="navV01" onclick="scrollToSec('sec-v01')"><span id="navV01Lbl">v0.1 122 题体检</span> <span class="cnt" id="navV01Cnt">122</span></button>
-    <button class="pnav-btn" data-sec="sec-stats" id="navStats" onclick="scrollToSec('sec-stats')">数据与贡献榜</button>
+    <button class="pnav-btn active" data-view="ops" id="navOps" onclick="switchView('ops')">审题与运维</button>
+    <button class="pnav-btn" data-view="stats" id="navStats" onclick="switchView('stats')">数据与贡献榜</button>
+    <a class="pnav-btn ext" id="navReview" href="./review.html">🎬 逐题大屏审阅（视频·答案·12学科·批注）↗</a>
   </nav>
 
-  <div id="sec-top" class="anchor-sec">
   <div id="view-ops">
   <!-- WHO AM I -->
   <section class="whoami">
     <div class="who-row" id="whoRow">
       <span class="who-label" id="whoLabel">我是谁：</span>
       <div class="person active" role="button" tabindex="0" data-user="all" id="whoAll">全盘总览</div>
-      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini" data-zh="原则裁定" data-en="Design Lead">原则裁定</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @bijiaxihh on GitHub">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="bijiaxihh">@bijiaxihh <span class="role-mini" data-zh="修Bug+原则" data-en="Fixes+Design">修Bug+原则</span><a class="gh-ext" href="https://github.com/bijiaxihh" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @bijiaxihh on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="joeyyhu">@joeyyhu <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/joeyyhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @joeyyhu on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="Qiming-Zhu">@Qiming-Zhu <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/Qiming-Zhu" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @Qiming-Zhu on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini" data-zh="审题" data-en="Reviewer">审题</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @hongxing-pan on GitHub">↗</a></div>
@@ -613,9 +534,9 @@
         </g>
         <path d="M 370 44 L 404 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="408" y="12" width="166" height="64" rx="8" fill="#fdfcf9" stroke="#0f765a" stroke-width="1.3"/>
-        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700" data-zh="5 人池分阶段双审" data-en="Staged 2-Reviewer Pool">5 人池分阶段双审</text>
-        <text x="420" y="50" fill="#4b4740" font-size="10.5" data-zh="先 1 主审 → 1/2 扩第 2 审" data-en="1st reviewer → 2nd after 1/2">先 1 主审 → 1/2 扩第 2 审</text>
-        <text x="420" y="65" fill="#7d766b" font-size="10" data-zh="不点合并，交由 4 位合入维护者" data-en="Approve only; 4 maintainers merge">不点合并，交由 4 位合入维护者</text>
+        <text x="420" y="33" fill="#181715" font-size="11.8" font-weight="700" data-zh="@bijiaxihh 专责单审" data-en="Owned by @bijiaxihh">@bijiaxihh 专责单审</text>
+        <text x="420" y="50" fill="#4b4740" font-size="10.5" data-zh="全部老题修 Bug PR + Issue" data-en="All task-fix PRs &amp; Issues">全部老题修 Bug PR + Issue</text>
+        <text x="420" y="65" fill="#7d766b" font-size="10" data-zh="1 票 Approve 即达标待合入" data-en="1 Approve → ready-to-merge">1 票 Approve 即达标待合入</text>
         <path d="M 574 44 L 614 44" fill="none" stroke="#0f765a" stroke-width="1.6" marker-end="url(#arrEm)"/>
         <rect x="618" y="12" width="154" height="64" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.4"/>
         <text x="630" y="33" fill="#181715" font-size="11.5" font-weight="700" data-zh="4 位维护者合入暂存分支" data-en="4 Maintainers → Staging">4 位维护者合入暂存分支</text>
@@ -672,7 +593,7 @@
         <path d="M 574 218 L 614 218" fill="none" stroke="#c2410c" stroke-width="1.6" marker-end="url(#arr)"/>
         <path d="M 574 300 L 596 300 L 596 231 L 614 231" fill="none" stroke="#6d28d9" stroke-width="1.6" marker-end="url(#arr)"/>
 
-        <g class="node-click" onclick="switchView('v02')">
+        <g class="node-click" onclick="window.location.href='./review.html#sec-v02'">
         <rect x="618" y="150" width="154" height="136" rx="8" fill="#fdfcf9" stroke="#181715" stroke-width="1.6"/>
         <text x="695" y="176" text-anchor="middle" fill="#181715" font-size="13" font-weight="700" data-zh="v0.2 候选总池（点此看）" data-en="v0.2 Candidate Pool">v0.2 候选总池（点此看）</text>
         <text x="695" y="198" text-anchor="middle" fill="#1d4ed8" font-size="10.3" font-weight="600" data-zh="过审保持 Open 不提前合" data-en="Held Open (No Early Merge)">过审保持 Open 不提前合</text>
@@ -777,7 +698,7 @@
           <option value="Drop" data-zh="v0.2 淘汰 (Drop)" data-en="Drop in v0.2">v0.2 淘汰 (Drop)</option>
         </select>
         <input id="audSearch" type="text" placeholder="搜题目名 / 风险..." oninput="renderAudit()" />
-        <button class="btn btn-dark" onclick="scrollToSec('sec-v01')">向下看完整 122 题体检 ↓</button>
+        <a class="btn btn-dark" href="./review.html#sec-v01">去大屏审阅页看 122 题体检 ↗</a>
       </div>
       <div class="quiet-meta" id="auditMeta"></div>
       <div class="tbl-wrap"><table><thead><tr id="auditHead"><th>题目 ID</th><th>学科</th><th>风险与关联质疑</th><th>体检结论</th><th>内部表决与批注</th></tr></thead><tbody id="auditBody"></tbody></table></div>
@@ -796,25 +717,9 @@
     </div>
   </section>
   </div><!-- /#view-ops -->
-  </div><!-- /#sec-top -->
 
-  <!-- BIG-STAGE FULL-WIDTH MEDIA, DOSSIER & INLINE TEAM COMMENTS PLAYER -->
-  <div id="sec-stage" class="anchor-sec">
-    <div id="stageRoot"></div>
-  </div>
-
-  <!-- 12-DOMAIN PANORAMA & CROSS-POOL EXPLORER (VISIBLE DIRECTLY BELOW) -->
-  <div id="sec-domains" class="anchor-sec"><div id="view-domains"></div></div>
-
-  <!-- UNIFIED v0.2 CANDIDATE POOL (VISIBLE DIRECTLY BELOW) -->
-  <div id="sec-v02" class="anchor-sec"><div id="view-v02"></div></div>
-
-  <!-- FULL v0.1 122-TASK AUDIT (VISIBLE DIRECTLY BELOW) -->
-  <div id="sec-v01" class="anchor-sec"><div id="view-v01"></div></div>
-
-  <!-- HISTORICAL STATS & CONTRIBUTORS (VISIBLE DIRECTLY BELOW) -->
-  <div id="sec-stats" class="anchor-sec">
-  <div id="view-stats">
+  <!-- PAGE 2: HISTORICAL STATS & CONTRIBUTORS (6h snapshot, zero live API calls) -->
+  <div id="view-stats" class="hidden">
     <div class="stats-meta-bar">
       <span id="statsSnapText">正在加载 6 小时统计快照...</span>
       <span id="statsRuleHint" style="font-weight:600;color:var(--vm)">合入 v0.2 仅代表进入开发版候选池；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准</span>
@@ -883,7 +788,6 @@
       </div>
     </section>
   </div>
-  </div><!-- /#sec-stats -->
 
   <!-- QUIET FOOTER -->
   <footer class="footer">
@@ -910,7 +814,7 @@ let STATE = { prs: [], issues: [], v01_tasks: [], v02_branch_tasks: [], workload
 let APPROVED_SET = new Set();
 let CURRENT_USER = URL_PARAMS.get("user") || localStorage.getItem("vle_whoami") || "all";
 if (URL_PARAMS.get("user")) localStorage.setItem("vle_whoami", CURRENT_USER);
-const VALID_VIEWS = new Set(["ops", "domains", "v02", "v01", "stats"]);
+const VALID_VIEWS = new Set(["ops", "stats"]);
 let CURRENT_VIEW = VALID_VIEWS.has(URL_PARAMS.get("view")) ? URL_PARAMS.get("view") : "ops";
 let FIX_FILTER = "all";
 let NEW_FILTER = "in_review";
@@ -940,13 +844,9 @@ function applyLangChrome() {
   document.getElementById("topSub").textContent = en ? "Select your handle for personal tasks, or browse the live workflow and queues below" : "先选你的名字看个人待办，再看下方横向流程与实时队列";
   document.getElementById("refreshBtn").textContent = en ? "↻ Refresh" : "↻ 刷新";
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
-  document.getElementById("navOps").textContent = en ? "Overview" : "总览与进度";
-  const ns = document.getElementById("navStage"); if (ns) ns.textContent = en ? "🎬 Big Stage Player" : "🎬 大屏逐题播放台";
-  const nq = document.getElementById("navQueues"); if (nq) nq.textContent = en ? "Live Queues" : "实时审题队列";
-  const nd = document.getElementById("navDomainsLbl"); if (nd) nd.textContent = en ? "12 Domains" : "12 学科全景";
-  const nv2 = document.getElementById("navV02Lbl"); if (nv2) nv2.textContent = en ? "v0.2 Pool" : "v0.2 候选总池";
-  const nv1 = document.getElementById("navV01Lbl"); if (nv1) nv1.textContent = en ? "v0.1 Audit" : "v0.1 122 题体检";
+  document.getElementById("navOps").textContent = en ? "Review & Queues" : "审题与运维";
   document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
+  const nr = document.getElementById("navReview"); if (nr) nr.textContent = en ? "🎬 Full-Page Task Player (Video · GT · 12 Domains · Notes) ↗" : "🎬 逐题大屏审阅（视频·答案·12学科·批注）↗";
   document.getElementById("statsRuleHint").textContent = en ? "v0.2-candidate / v0.2-candidates = pre-release evaluation pool only; points & co-authorship require final Official Release (v0.2.0 on main)" : "进入 v0.2-candidate 候选池仅代表预发布待终选；积分与 Co-author 仅以正式发布版（v0.2.0 on main）收录为准";
   document.getElementById("statsDailyTitle").textContent = en ? "Daily PR Throughput (Beijing Time UTC+8 · Created vs Merged vs Closed)" : "每日 PR 吞吐趋势（北京时间 UTC+8 · 新建 vs 已合入 vs 未合关闭）";
   document.getElementById("statsFunnelTitle").textContent = en ? "Overall PR Status Breakdown" : "全盘 PR 状态分布";
@@ -980,11 +880,11 @@ function applyLangChrome() {
   const docAudit = en ? "audit/AUDIT_GUIDE_en.md" : "audit/AUDIT_GUIDE.md";
 
   document.getElementById("guideFix").innerHTML = en ? `
-    <div><div class="gs-k">Who Reviews</div><div class="gs-v">5-reviewer staged 2-pass pool (1 primary reviewer first → 2nd added after 1/2 Approve; click a card below to filter)</div></div>
-    <div><div class="gs-k">How to Review</div><div class="gs-v"><b>Priority:</b> ① Waiting ≥ 2 days first → ② 1/2 Approved → ③ Longest real review wait (since latest <code>waiting-on-reviewer</code>, excluding author revision time; default table sort). Verify the bug fix without changing ground truth or raw media; click <b>Approve</b></div></div>
+    <div><div class="gs-k">Who Reviews</div><div class="gs-v">${ghUserLink("bijiaxihh")} owns all legacy <code>task-fix</code> PRs &amp; Issues (1 Approve promotes directly to <code>ready-to-merge</code> on <code>v0.2-candidates</code>).</div></div>
+    <div><div class="gs-k">How to Review</div><div class="gs-v">Verify mechanical bug fixes without mutating frozen ground truth or raw media; click <b>Approve</b> (1 approval required).</div></div>
     <div><div class="gs-k">Guidelines &amp; Docs</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docContrib}">Workflow Guide (EN)</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/main/${docContrib}">✏️ Edit Doc</a></div></div>` : `
-    <div><div class="gs-k">谁来审</div><div class="gs-v">5 位审题人分阶段双审（先派 1 位主审，1/2 Approve 后自动扩第 2 位；点击下方人名卡片只看自己的）</div></div>
-    <div><div class="gs-k">怎么审</div><div class="gs-v"><b>审题顺序（下表已自动排好）：</b>① 真实待审 ≥ 2 天优先 → ② 只差 1 票（1/2）→ ③ 按最新进入 <code>waiting-on-reviewer</code> 时间从久到近（已剔除作者修改时长）。只看是否修对 Bug 且没改真值/素材，点 <b>Approve</b> 即可</div></div>
+    <div><div class="gs-k">谁来审</div><div class="gs-v">${ghUserLink("bijiaxihh")} 专责全部老题修 Bug（<code>task-fix</code> PR 与 Issue）；1 票 Approve 即自动进入 <code>ready-to-merge</code> 并切至 <code>v0.2-candidates</code>。</div></div>
+    <div><div class="gs-k">怎么审</div><div class="gs-v">确认不动冻结真值与原始素材的机械修复无误，直接点 <b>Approve</b>（1 票即过，无需等第 2 位审稿人）。</div></div>
     <div><div class="gs-k">规范与文档（可直接修改）</div><div class="gs-v"><a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/blob/main/${docContrib}">查看流程</a> · <a class="tlink" target="_blank" rel="noopener" href="https://github.com/${REPO}/edit/main/${docContrib}">✏️ 编辑规范</a></div></div>`;
 
   document.getElementById("guideNew").innerHTML = en ? `
@@ -1133,7 +1033,7 @@ function renderAll() {
   let fixIn = 0, newIn = 0, newStock = 0, readyMain = 0, readyV02 = 0, readyV02Bl = 0, bl = 0, infraCnt = 0;
   const load = {};
   const wlRev = (STATE.workload && STATE.workload.reviewers) || {};
-  REVIEWERS.forEach(u => {
+  [...REVIEWERS, "bijiaxihh"].forEach(u => {
     const w = wlRev[u] || {};
     load[u] = { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: Number(w.closed_reviewed || 0) };
   });
@@ -1217,15 +1117,20 @@ function renderAll() {
   if (window.VLECollab) window.VLECollab.onRenderAll();
 }
 
-function scrollToSec(secId) {
-  const el = document.getElementById(secId);
-  if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-  document.querySelectorAll("#pageNav .pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.sec === secId));
-}
-
 function switchView(v) {
-  const map = { ops: "sec-top", stage: "sec-stage", queues: "queuesSection", domains: "sec-domains", v02: "sec-v02", v01: "sec-v01", stats: "sec-stats" };
-  if (v && map[v] && v !== "ops") scrollToSec(map[v]);
+  CURRENT_VIEW = VALID_VIEWS.has(v) ? v : "ops";
+  ["ops", "stats"].forEach(k => {
+    const el = document.getElementById("view-" + k);
+    if (el) el.classList.toggle("hidden", CURRENT_VIEW !== k);
+  });
+  document.querySelectorAll("#pageNav .pnav-btn[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === CURRENT_VIEW));
+  try {
+    const u = new URL(window.location.href);
+    if (CURRENT_VIEW !== "ops") u.searchParams.set("view", CURRENT_VIEW);
+    else u.searchParams.delete("view");
+    window.history.replaceState({}, "", u.toString());
+  } catch (_) {}
+  if (CURRENT_VIEW === "stats") renderStatsPage();
 }
 
 function setStatsFilter(f, btn) {
@@ -1576,19 +1481,22 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, 
         <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">原则裁定 (${designCnt}) ↗</a>
       </div>`;
   } else if (CURRENT_USER === "bijiaxihh") {
+    const l = load["bijiaxihh"] || { fix: 0, fixIss: 0 };
     box.style.borderLeftColor = "var(--vm)";
     box.innerHTML = en ? `
-      <div><div class="pb-text"><b>Hi ${ghUserLink("bijiaxihh")} (Queue 3 · Design &amp; Frozen Data Lead)</b></div>
-      <div class="pb-sub"><b>${designCnt} open items</b> on solvability / shortcuts / frozen data awaiting decisions with ${ghUserLink("tongxuluo")} (exempt from general PR review pool; holds v0.2 merge access).</div></div>
+      <div><div class="pb-text"><b>Hi ${ghUserLink("bijiaxihh")} (Queue 1 Fixes + Queue 3 Design Lead)</b></div>
+      <div class="pb-sub">Legacy Fixes: <b>${l.fix} PR(s)</b> + <b>${l.fixIss} Issue(s)</b> (1 Approve → staging) · Design Disputes: <b>${designCnt} items</b> with ${ghUserLink("tongxuluo")} (exempt from new-task pool).</div></div>
       <div class="pb-actions">
-        <button class="btn btn-dark" onclick="openQueue('design')">View ${designCnt} Items Below</button>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">Open on GitHub ↗</a>
+        <button class="btn btn-dark" onclick="openQueue('fix')">Fix Queue (${l.fix})</button>
+        <button class="btn" onclick="openQueue('design')">Design (${designCnt})</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">My Fix Issues (${l.fixIss}) ↗</a>
       </div>` : `
-      <div><div class="pb-text"><b>你好 ${ghUserLink("bijiaxihh")}（队列 3 · 原则与冻结数据裁定 · 免派审题）</b></div>
-      <div class="pb-sub">当前有 <b>${designCnt} 项</b> 老题可解性/防捷径/冻结数据争议等你与 ${ghUserLink("tongxuluo")} 拍板（同时拥有 v0.2 合入权限，不派老题修复与新题审题）。</div></div>
+      <div><div class="pb-text"><b>你好 ${ghUserLink("bijiaxihh")}（队列 1 老题修 Bug 专责 + 队列 3 原则裁定）</b></div>
+      <div class="pb-sub">老题修 Bug：待审 PR <b>${l.fix}</b> + 待处理 Issue <b>${l.fixIss}</b>（1 票即过）· 原则争议 <b>${designCnt} 项</b>（与 ${ghUserLink("tongxuluo")} 联合裁定；不派社区新题）。</div></div>
       <div class="pb-actions">
-        <button class="btn btn-dark" onclick="openQueue('design')">看下方 ${designCnt} 项清单</button>
-        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/labels/design-todo">去 GitHub 1 页处理 ↗</a>
+        <button class="btn btn-dark" onclick="openQueue('fix')">看老题修 Bug (${l.fix})</button>
+        <button class="btn" onclick="openQueue('design')">看原则争议 (${designCnt})</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/issues?q=is%3Aopen+label%3Atask-fix+assignee%3Abijiaxihh">我的 Fix Issue (${l.fixIss}) ↗</a>
       </div>`;
   } else {
     const l = load[CURRENT_USER] || { fix: 0, nw: 0, fixIss: 0, appr: 0, chg: 0, closed: 0 };
@@ -1615,17 +1523,18 @@ function renderPersonalBanner(load, designCnt, readyMain, readyV02, readyV02Bl, 
 
 function renderRevCards(elId, load, kind) {
   const en = isEn();
-  document.getElementById(elId).innerHTML = REVIEWERS.map(u => {
-    const l = load[u] || { fix:0, nw:0, appr:0, chg:0, closed:0 };
+  const list = kind === "fix" ? ["bijiaxihh"] : REVIEWERS;
+  document.getElementById(elId).innerHTML = list.map(u => {
+    const l = load[u] || { fix:0, nw:0, fixIss:0, appr:0, chg:0, closed:0 };
     const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
-    const status = NEW_ONLY_REVIEWERS.has(u) && kind === "fix" ? `<span class="tag tg-gr">${t("专注新题","New Only")}</span>` : "";
+    const status = kind === "fix" ? `<span class="tag tg-em">${t("Fix 专责 (1票即过)","Fix Owner (1 Appr)")}</span>` : "";
     const reviewed = l.appr + l.chg;
     const tip = en ? `Open reviewed ${reviewed} (Appr ${l.appr} / Chg ${l.chg}) · Closed ${l.closed}` : `本轮已审 ${reviewed}（通过 ${l.appr} / 退改 ${l.chg}）· 历史已结 ${l.closed}`;
     return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${tip}">
       <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
-      <div class="rc-n">${n}</div>
-      <div class="rc-s">${en ? (kind==="fix" ? "Pending fixes" : "Pending new tasks") : `待审${kind==="fix"?"老题修复":"社区新题"}`}</div>
+      <div class="rc-n">${n}${kind === "fix" && l.fixIss ? ` <span style="font-size:13px;color:var(--muted)">+ ${l.fixIss} Iss</span>` : ""}</div>
+      <div class="rc-s">${en ? (kind==="fix" ? "Pending legacy fixes" : "Pending new tasks") : `待审${kind==="fix"?"老题修复":"社区新题"}`}</div>
       <div class="rc-meta">${en ? `Reviewed ${reviewed} · Closed ${l.closed}` : `已审 ${reviewed} · 已结 ${l.closed}`}</div>
     </div>`;
   }).join("");
@@ -2211,7 +2120,7 @@ if (CURRENT_USER === "YihDu") {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230b"></script>
+<script src="./collab.js?v=20261230c"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>
