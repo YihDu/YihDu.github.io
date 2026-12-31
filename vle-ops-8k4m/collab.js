@@ -80,7 +80,7 @@
     assetIdx: 0,
     baseTaskIdx: 0,
     docTab: "instruction", // "instruction" | "gt" | "solve" | "eval" | "meta" | "prbody" | "file"
-    rightTab: "notes",     // "notes" | "ai" | "reviews"
+    rightTab: "ai",        // "ai" | "reviews"
     customFilePath: "",
     loadingSeq: 0,
     loadedData: null,
@@ -376,22 +376,11 @@
   }
 
   async function tryAutoUnlock() {
-    await loadVault();
-    const savedPw = localStorage.getItem("vle_internal_passcode") || "";
-    if (!savedPw || !COLLAB.vault) return false;
-    try {
-      COLLAB.token = await decryptVaultWithPasscode(savedPw);
-      COLLAB.unlocked = Boolean(COLLAB.token);
-      COLLAB.unlockErr = "";
-      if (COLLAB.unlocked) {
-        await fetchComments(true);
-        startPolling();
-      }
-      return COLLAB.unlocked;
-    } catch (_) {
-      COLLAB.unlocked = false;
-      return false;
-    }
+    try { localStorage.removeItem("vle_internal_passcode"); } catch (_) {}
+    COLLAB.vault = null;
+    COLLAB.token = "";
+    COLLAB.unlocked = false;
+    return false;
   }
 
   function startPolling() {
@@ -639,32 +628,14 @@
   // Clean minimalist table cell trigger (no rainbow badge stack or emojis)
   function collabCellHtml(targetKey, title, url, sub) {
     regTarget(targetKey, { title, url, sub });
-    const cmts = COLLAB.byTarget.get(targetKey) || [];
-    const v = COLLAB.votesByTarget.get(targetKey) || { keep: [], borderline: [], revise: [], drop: [] };
-    const summary = [];
-    if (v.keep.length) summary.push(`<span class="tag tg-em">${t("留", "K")}${v.keep.length}</span>`);
-    if (v.borderline.length) summary.push(`<span class="tag tg-oc">BL${v.borderline.length}</span>`);
-    if (v.revise.length) summary.push(`<span class="tag tg-co">${t("改", "F")}${v.revise.length}</span>`);
-    if (v.drop.length) summary.push(`<span class="tag tg-vm">${t("删", "D")}${v.drop.length}</span>`);
     const safeKey = escHtml(targetKey).replace(/'/g, "\\'");
     const isCurrent = STAGE.activeKey === targetKey;
-    const btnTxt = cmts.length ? `${t("批注", "Notes")} (${cmts.length})` : t("查看", "Open");
     return `<div class="collab-cell" onclick="event.stopPropagation();window.VLECollab.openTarget('${safeKey}')">
-      ${summary.join("")}
-      <button type="button" class="cbtn ${cmts.length || isCurrent ? "has" : ""}">${btnTxt}</button>
+      <button type="button" class="cbtn ${isCurrent ? "has" : ""}">${t("查看", "Open")}</button>
     </div>`;
   }
 
-  function updateFeedHeaderBtn() {
-    const btn = document.getElementById("teamFeedBtn");
-    if (!btn) return;
-    const en = isEn();
-    if (!COLLAB.unlocked) {
-      btn.textContent = en ? "Internal Notes" : "内部批注";
-    } else {
-      btn.textContent = en ? `Team Notes (${COLLAB.comments.length})` : `团队批注 (${COLLAB.comments.length})`;
-    }
-  }
+  function updateFeedHeaderBtn() {}
 
   function isFixPr(p) {
     const L = lbls(p), tl = (p.title || "").toLowerCase();
@@ -1623,11 +1594,9 @@
         revHtml = allBlocks.length ? allBlocks.join("") : `<div class="st-empty">${t("暂无审稿意见或 PR 讨论", "No reviews or PR comments yet.")}</div>`;
       }
 
-      const noteCnt = (COLLAB.byTarget.get(item.key) || []).length;
       const revTotCnt = hRevs.length + hCmts.length;
-      const rightPaneBody = STAGE.rightTab === "ai"
-        ? aiBodyHtml
-        : (STAGE.rightTab === "reviews" ? revHtml : `<div id="stNotesPane">${renderStageCommentsHtml(item)}</div>`);
+      const effRightTab = (STAGE.rightTab === "reviews" || (!aiC && item.kind === "v01_task")) ? "reviews" : "ai";
+      const rightPaneBody = effRightTab === "reviews" ? revHtml : aiBodyHtml;
 
       // Single quiet metadata line (zero pill stack)
       const metaParts = [
@@ -1657,12 +1626,10 @@
 
           <div class="st-right">
             <div class="utabs">
-              <button type="button" class="utab ${STAGE.rightTab === "notes" ? "active" : ""}" onclick="window.VLECollab.setRightTab('notes')">${en ? "Internal Notes" : "内部批注"} (<span id="stNotesTabCnt">${noteCnt}</span>)</button>
-              <button type="button" class="utab ${STAGE.rightTab === "ai" ? "active" : ""}${aiC ? "" : " dim"}" onclick="window.VLECollab.setRightTab('ai')">${en ? "AI Opinion" : "AI 预筛意见"}</button>
-              <button type="button" class="utab ${STAGE.rightTab === "reviews" ? "active" : ""}" onclick="window.VLECollab.setRightTab('reviews')">${item.kind === "v01_task" ? (en ? "v0.1 Audit" : "v0.1 风险") : `${en ? "Reviews" : "审稿意见"} (${revTotCnt})`}</button>
+              <button type="button" class="utab ${effRightTab === "ai" ? "active" : ""}${aiC ? "" : " dim"}" onclick="window.VLECollab.setRightTab('ai')">${en ? "AI Opinion" : "AI 预筛意见"}</button>
+              <button type="button" class="utab ${effRightTab === "reviews" ? "active" : ""}" onclick="window.VLECollab.setRightTab('reviews')">${item.kind === "v01_task" ? (en ? "v0.1 Audit" : "v0.1 风险") : `${en ? "Reviews" : "审稿意见"} (${revTotCnt})`}</button>
             </div>
             <div class="st-right-pane" id="stRightPaneRoot">${rightPaneBody}</div>
-            <div id="stComposerRoot">${renderStageComposerHtml(item)}</div>
           </div>
         </div>`;
     }
@@ -2581,19 +2548,18 @@
       renderStageDocPaneOnly();
     },
     setRightTab: tab => {
-      STAGE.rightTab = tab;
+      const nextTab = tab === "reviews" ? "reviews" : "ai";
+      STAGE.rightTab = nextTab;
       const item = findItemByKey(STAGE.activeKey);
       const pane = document.getElementById("stRightPaneRoot");
       if (!item || !pane) { renderStage(); return; }
       const det = getDetailRecord(item);
       const en = isEn();
       document.querySelectorAll(".st-right .utab").forEach((btn, idx) => {
-        const k = ["notes", "ai", "reviews"][idx];
-        btn.classList.toggle("active", k === tab);
+        const k = ["ai", "reviews"][idx];
+        btn.classList.toggle("active", k === nextTab);
       });
-      if (tab === "notes") {
-        pane.innerHTML = `<div id="stNotesPane">${renderStageCommentsHtml(item)}</div>`;
-      } else if (tab === "ai") {
+      if (nextTab === "ai") {
         const aiC = det.aiComment;
         pane.innerHTML = aiC && aiC.body
           ? `<div class="st-md">${renderSimpleMd(aiC.body)}</div><div style="margin-top:8px;font-size:11.5px;color:var(--muted)">${fmtTimeShort(aiC.updatedAt)}</div>`
@@ -2715,20 +2681,13 @@
       renderV02View();
       renderV01View();
     },
-    getToken: () => COLLAB.token || "",
-    isUnlocked: () => Boolean(COLLAB.unlocked && COLLAB.token),
+    getToken: () => "",
+    isUnlocked: () => false,
     init: async () => {
-      syncCustomChip();
-      updateFeedHeaderBtn();
-      const tasks = [tryAutoUnlock()];
+      try { localStorage.removeItem("vle_internal_passcode"); } catch (_) {}
       // Only download details.json on the dedicated review page — keep homepage ultra-light!
-      if (document.getElementById("stageRoot")) tasks.push(loadDetailsJson());
-      await Promise.all(tasks);
+      if (document.getElementById("stageRoot")) await loadDetailsJson();
       refreshAllCollabUI();
-      // If homepage fell back to snapshot due to anon rate-limit, upgrade once with unlocked team token
-      if (COLLAB.unlocked && COLLAB.token && typeof window.liveSync === "function" && window.__vleSyncUsedSnapshotFallback) {
-        window.liveSync();
-      }
     },
   };
 })();

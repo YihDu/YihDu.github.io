@@ -261,8 +261,6 @@
     </div>
     <div class="sync-bar">
       <span id="syncText"></span>
-      <button class="btn-ghost" id="customUserBtn" onclick="window.VLECollab && window.VLECollab.promptCustomUser()">署名</button>
-      <button class="btn-ghost" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">内部批注</button>
       <button class="btn-ghost" id="langBtn" onclick="toggleLang()">EN</button>
     </div>
   </header>
@@ -272,7 +270,6 @@
   <div id="sec-v02" class="r-sec"><div id="view-v02"></div></div>
   <div id="sec-v01" class="r-sec"><div id="view-v01"></div></div>
 </div>
-<div id="collabDrawerRoot"></div>
 
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
@@ -405,7 +402,7 @@ window.addEventListener("hashchange", () => {
   else if (window.VLECollab) window.VLECollab.openTarget(rawHash, false);
 });
 </script>
-<script src="./collab.js?v=20261230h"></script>
+<script src="./collab.js?v=20261231b"></script>
 <script>bootReviewPage();</script>
 </body>
 </html>

@@ -474,7 +474,6 @@
     <div class="sync-bar">
       <span class="dot" id="syncDot"></span>
       <span id="syncText">已同步最新数据</span>
-      <button class="btn" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">团队批注</button>
       <button class="btn" id="refreshBtn" title="立刻拉取 GitHub 实时队列（不消耗 Pages 额度）">刷新</button>
       <button class="btn" id="syncSnapBtn" onclick="triggerServerSnapshot()" title="手动触发后端刷新全员共享快照（约 1–2 分钟，内置 3 分钟防连点）">更新全员快照</button>
       <button class="btn" id="langBtn" onclick="toggleLang()" title="Switch Chinese / English">EN</button>
@@ -506,7 +505,6 @@
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini" data-zh="D08/11/12" data-en="D08·D11·D12">D08/11/12</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @hongxing-pan on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="rosierao">@rosierao <span class="role-mini" data-zh="D10艺术" data-en="D10 art">D10艺术</span><a class="gh-ext" href="https://github.com/rosierao" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @rosierao on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="satsuki2486441738">@satsuki2486441738 <span class="role-mini" data-zh="D11交流·D12刑侦" data-en="D11·D12">D11交流·D12刑侦</span><a class="gh-ext" href="https://github.com/satsuki2486441738" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @satsuki2486441738 on GitHub">↗</a></div>
-      <div class="person" role="button" tabindex="0" id="customUserBtn" onclick="event.stopPropagation();window.VLECollab && window.VLECollab.promptCustomUser()" title="团队其他成员自定义署名参与内部批注">+ 其他成员署名</div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
   </section>
@@ -668,7 +666,7 @@
         <button class="fchip" data-qf="ready" onclick="setFixFilter('ready',this)" data-zh="已满 2 票待合" data-en="Ready (2/2)">已满 2 票待合</button>
         <input id="fixSearch" type="text" placeholder="搜编号 / 题目名..." oninput="renderFix()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="fixHead"><th>编号</th><th>票数</th><th>审题人</th><th>内容</th><th>内部批注</th></tr></thead><tbody id="fixBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="fixHead"><th>编号</th><th>票数</th><th>审题人</th><th>内容</th><th>审阅</th></tr></thead><tbody id="fixBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 2: NEW -->
@@ -696,23 +694,16 @@
           <option value="borderline">ai:borderline</option>
           <option value="needs-fix">ai:needs-fix</option>
         </select>
-        <select id="newTalkFilter" onchange="renderNew()">
-          <option value="">内部批注筛选</option>
-          <option value="commented">已有内部批注</option>
-          <option value="conflict">⚡ 团队有分歧</option>
-          <option value="keep">✅ Keep</option>
-          <option value="drop">❌ Drop</option>
-        </select>
         <input id="newSearch" type="text" placeholder="搜编号 / task_id / 题目 / 作者..." oninput="renderNew()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="newHead"><th>编号</th><th>状态与预筛</th><th>学科/模态</th><th>审题人</th><th>题目</th><th>内部批注</th></tr></thead><tbody id="newBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="newHead"><th>编号</th><th>状态与预筛</th><th>学科/模态</th><th>审题人</th><th>题目</th><th>审阅</th></tr></thead><tbody id="newBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 3: DESIGN TODO -->
     <div id="pane-design" class="hidden">
       <div class="guide-strip" id="guideDesign"></div>
       <div class="quiet-meta" id="designMeta"></div>
-      <div class="tbl-wrap"><table><thead><tr id="designHead"><th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th><th>内部批注</th></tr></thead><tbody id="designBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="designHead"><th>编号</th><th>类型</th><th>负责人</th><th>讨论数</th><th>争议内容</th><th>审阅</th></tr></thead><tbody id="designBody"></tbody></table></div>
     </div>
 
     <!-- QUEUE 4: 122 AUDIT -->
@@ -744,7 +735,7 @@
         <button class="fchip" data-qo="anomalies" onclick="setOpsFilter('anomalies',this)" id="opsChipAnom">异常与申诉</button>
         <input id="opsSearch" type="text" placeholder="搜编号 / 作者 / 标题..." oninput="renderOps()" />
       </div>
-      <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th><th>内部批注</th></tr></thead><tbody id="opsBody"></tbody></table></div>
+      <div class="tbl-wrap"><table><thead><tr id="opsHead"><th>编号</th><th>类别</th><th>状态 / 审核</th><th>内容</th><th>审阅</th></tr></thead><tbody id="opsBody"></tbody></table></div>
     </div>
   </section>
   </div><!-- /#view-ops -->
@@ -832,7 +823,6 @@
     </details>
   </footer>
 </div>
-<div id="collabDrawerRoot"></div>
 
 <script>
 const REPO = "vision-last-exam/vision-last-exam";
@@ -1861,7 +1851,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
   const cCell = (k, ttl, u) => window.VLECollab ? window.VLECollab.collabCellHtml(k, ttl, u, "") : "";
 
   if (OPS_FILTER === "ready") {
-    head.innerHTML = en ? "<th>#</th><th>Type &amp; Pool</th><th>Approvals &amp; CI</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>类别与池位</th><th>审核与 CI</th><th>标题</th><th>内部批注</th>";
+    head.innerHTML = en ? "<th>#</th><th>Type &amp; Pool</th><th>Approvals &amp; CI</th><th>Title</th><th>Inspect</th>" : "<th>编号</th><th>类别与池位</th><th>审核与 CI</th><th>标题</th><th>审阅</th>";
     const list = readyRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(pr => {
       const L = lbls(pr), m = prMeta(pr), c = classifyPR(pr), url = ghItemUrl(pr, "PR");
@@ -1878,7 +1868,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
       return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${typeTags}</td><td>${revs} ${ciBadge}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
     }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无待合入修Bug或 Open 候选新题","No items")}</td></tr>`;
   } else if (OPS_FILTER === "infra") {
-    head.innerHTML = en ? "<th>#</th><th>Author</th><th>Base</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>作者</th><th>目标分支</th><th>标题</th><th>内部批注</th>";
+    head.innerHTML = en ? "<th>#</th><th>Author</th><th>Base</th><th>Title</th><th>Inspect</th>" : "<th>编号</th><th>作者</th><th>目标分支</th><th>标题</th><th>审阅</th>";
     const list = infraRows.filter(p => !q || `#${p.number} ${p.author||""} ${p.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(pr => {
       const url = ghItemUrl(pr, "PR");
@@ -1887,7 +1877,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
       return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${pr.number}</a></td><td>${author ? ghUserLink(author) : "—"}</td><td><span class="tag tg-gr">${escHtml(base)}</span></td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(pr.title)}</a></td><td>${cCell(`PR#${pr.number}`, pr.title, url)}</td></tr>`;
     }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无 Open Infra PR","No open Infra PRs")}</td></tr>`;
   } else if (OPS_FILTER === "issues") {
-    head.innerHTML = en ? "<th>#</th><th>Labels</th><th>Author</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>标签</th><th>作者</th><th>标题</th><th>内部批注</th>";
+    head.innerHTML = en ? "<th>#</th><th>Labels</th><th>Author</th><th>Title</th><th>Inspect</th>" : "<th>编号</th><th>标签</th><th>作者</th><th>标题</th><th>审阅</th>";
     const list = [...otherIssues].sort((a,b) => b.number - a.number).filter(i => !q || `#${i.number} ${i.author||""} ${i.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(it => {
       const url = ghItemUrl(it, "Issue");
@@ -1896,7 +1886,7 @@ function renderOps(opsHealthArg, otherIssuesArg) {
       return `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${url}">#${it.number}</a></td><td>${lTags}</td><td>${author ? ghUserLink(author) : "—"}</td><td><a class="tlink" target="_blank" rel="noopener" href="${url}">${escHtml(it.title)}</a></td><td>${cCell(`ISS#${it.number}`, it.title, url)}</td></tr>`;
     }).join("") || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">${t("当前无其他 Open Issue","No other open issues")}</td></tr>`;
   } else {
-    head.innerHTML = en ? "<th>#</th><th>Alert</th><th>Detail</th><th>Title</th><th>Team Notes</th>" : "<th>编号</th><th>异常类型</th><th>说明</th><th>标题</th><th>内部批注</th>";
+    head.innerHTML = en ? "<th>#</th><th>Alert</th><th>Detail</th><th>Title</th><th>Inspect</th>" : "<th>编号</th><th>异常类型</th><th>说明</th><th>标题</th><th>审阅</th>";
     const list = anomRows.filter(x => !q || `#${x.number} ${x.kind} ${x.title}`.toLowerCase().includes(q));
     body.innerHTML = list.map(x => `<tr><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">#${x.number}</a></td><td><span class="tag ${x.cls}">${escHtml(x.kind)}</span></td><td>${escHtml(x.note)}</td><td><a class="tlink" target="_blank" rel="noopener" href="${x.url}">${escHtml(x.title)}</a></td><td>${cCell(`PR#${x.number}`, x.title, x.url)}</td></tr>`).join("")
       || `<tr><td colspan="5" style="text-align:center;color:var(--em);font-weight:600;padding:18px">${t("✅ 当前 0 卡单、0 无人认领、0 未回复关闭申诉","✅ 0 stuck PRs, 0 unassigned PRs, 0 unanswered closed-PR appeals")}</td></tr>`;
@@ -2155,12 +2145,7 @@ async function fetchAllPages(urlBase, hdrs, maxPages=8) {
 }
 
 function getReadToken() {
-  const manual = (localStorage.getItem("vle_ops_gh_token") || "").trim();
-  if (manual) return manual;
-  if (window.VLECollab && typeof window.VLECollab.getToken === "function") {
-    return (window.VLECollab.getToken() || "").trim();
-  }
-  return "";
+  return (localStorage.getItem("vle_ops_gh_token") || "").trim();
 }
 
 async function triggerServerSnapshot() {
@@ -2319,7 +2304,7 @@ async function liveSync() {
     window.__vleSyncUsedSnapshotFallback = true;
     if (STATE.prs && STATE.prs.length > 0) {
       document.getElementById("syncText").textContent = snapshotTime
-        ? (isEn() ? `Snapshot ${snapshotTime} (unlock team notes or add token for live API)` : `共享快照 ${snapshotTime}（解锁团队批注或填 Token 可秒级直连）`)
+        ? (isEn() ? `Snapshot ${snapshotTime} (add read-only token in footer for live API)` : `共享快照 ${snapshotTime}（页脚填只读 Token 可秒级直连）`)
         : (isEn() ? "Synced auto snapshot (GitHub anon rate-limit fallback)" : "已同步共享快照（匿名限流已自动兜底）");
     } else {
       document.getElementById("syncText").textContent = isEn() ? "GitHub rate-limited — add a read-only token in footer settings" : "GitHub 匿名限流，请在页脚高级设置填入只读 Token";
@@ -2344,7 +2329,7 @@ if (REVIEWERS.includes(CURRENT_USER)) {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261231a"></script>
+<script src="./collab.js?v=20261231b"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>
