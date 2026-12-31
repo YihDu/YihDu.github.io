@@ -30,13 +30,14 @@ REVIEWERS = [
     "hongxing-pan",
     "rosierao",
     "satsuki2486441738",
+    "ydenisov8",
 ]
 REVIEWER_CAPS: dict[str, int] = {}
 DOMAIN_REVIEWERS = {
     "phys": ["lijm48", "tongxuluo"],
     "med": ["WangRongsheng"],
     "bio": ["hxwxss", "haideraltahan"],
-    "ind": ["lijm48", "haideraltahan"],
+    "ind": ["lijm48", "haideraltahan", "ydenisov8"],
     "geo": ["Qiming-Zhu", "joeyyhu"],
     "trans": ["YihDu", "Qiming-Zhu"],
     "sport": ["YihDu", "bijiaxihh"],

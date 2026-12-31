@@ -505,6 +505,7 @@
       <div class="person" role="button" tabindex="0" data-user="hongxing-pan">@hongxing-pan <span class="role-mini" data-zh="D08/11/12" data-en="D08·D11·D12">D08/11/12</span><a class="gh-ext" href="https://github.com/hongxing-pan" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @hongxing-pan on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="rosierao">@rosierao <span class="role-mini" data-zh="D10艺术" data-en="D10 art">D10艺术</span><a class="gh-ext" href="https://github.com/rosierao" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @rosierao on GitHub">↗</a></div>
       <div class="person" role="button" tabindex="0" data-user="satsuki2486441738">@satsuki2486441738 <span class="role-mini" data-zh="D11交流·D12刑侦" data-en="D11·D12">D11交流·D12刑侦</span><a class="gh-ext" href="https://github.com/satsuki2486441738" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @satsuki2486441738 on GitHub">↗</a></div>
+      <div class="person" role="button" tabindex="0" data-user="ydenisov8">@ydenisov8 <span class="role-mini" data-zh="D04工业" data-en="D04 ind">D04工业</span><a class="gh-ext" href="https://github.com/ydenisov8" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open @ydenisov8 on GitHub">↗</a></div>
     </div>
     <div class="personal-banner" id="personalBanner"></div>
   </section>
@@ -829,13 +830,13 @@ const REPO = "vision-last-exam/vision-last-exam";
 const REVIEWERS = [
   "lijm48", "tongxuluo", "WangRongsheng", "hxwxss", "haideraltahan",
   "Qiming-Zhu", "joeyyhu", "YihDu", "bijiaxihh", "hongxing-pan",
-  "rosierao", "satsuki2486441738"
+  "rosierao", "satsuki2486441738", "ydenisov8"
 ];
 const DOMAIN_BOARD = [
   { key: "phys", code: "D01", zh: "物理科学", en: "Physical Sciences", reviewers: ["lijm48", "tongxuluo"] },
   { key: "med", code: "D02", zh: "临床医学", en: "Clinical Medicine", reviewers: ["WangRongsheng"], secondReviewers: ["YihDu", "bijiaxihh", "rosierao"] },
   { key: "bio", code: "D03", zh: "生命与农林", en: "Life Sciences", reviewers: ["hxwxss", "haideraltahan"] },
-  { key: "ind", code: "D04", zh: "工业工程", en: "Industrial Eng.", reviewers: ["lijm48", "haideraltahan"] },
+  { key: "ind", code: "D04", zh: "工业工程", en: "Industrial Eng.", reviewers: ["lijm48", "haideraltahan", "ydenisov8"] },
   { key: "geo", code: "D05", zh: "土木与地学", en: "Civil & Earth", reviewers: ["Qiming-Zhu", "joeyyhu"] },
   { key: "trans", code: "D06", zh: "交通与航宇", en: "Transport & Aero", reviewers: ["YihDu", "Qiming-Zhu"] },
   { key: "sport", code: "D07", zh: "竞技体育", en: "Competitive Sports", reviewers: ["YihDu", "bijiaxihh"] },
@@ -851,6 +852,7 @@ const REVIEWER_DOMAINS = {
   WangRongsheng: { zh: "D02 医学（一审）", en: "D02 med (1st)" },
   hxwxss: { zh: "D03 生命", en: "D03 bio" },
   haideraltahan: { zh: "D03 生命 · D04 工业", en: "D03 bio · D04 ind" },
+  ydenisov8: { zh: "D04 工业", en: "D04 ind" },
   "Qiming-Zhu": { zh: "D05 地学 · D06 交通", en: "D05 geo · D06 trans" },
   joeyyhu: { zh: "D05 地学 · D08 博弈", en: "D05 geo · D08 game" },
   YihDu: { zh: "D06/07/09 · D02二审（+合入）", en: "D06/07/09 · D02 2nd (+Merge)" },
@@ -2329,7 +2331,7 @@ if (REVIEWERS.includes(CURRENT_USER)) {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261231b"></script>
+<script src="./collab.js?v=20261231c"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>

@@ -835,7 +835,7 @@
 
   const TEAM_ROSTER = [
     "bijiaxihh", "joeyyhu", "Qiming-Zhu", "hongxing-pan", "lijm48", "rosierao",
-    "WangRongsheng", "satsuki2486441738", "haideraltahan", "hxwxss", "tongxuluo", "YihDu",
+    "WangRongsheng", "satsuki2486441738", "haideraltahan", "hxwxss", "tongxuluo", "YihDu", "ydenisov8",
   ];
 
   function matchesReviewer(item, revFilter) {
