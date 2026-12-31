@@ -275,7 +275,27 @@ def main() -> int:
             return ""
 
     force_sync = os.environ.get("FORCE_SYNC", "").strip().lower() in ("1", "true", "yes")
+    trigger_event = os.environ.get("TRIGGER_EVENT", "").strip().lower()
     details_path = Path("vle-ops-8k4m/details.json")
+
+    # Pages-safe cooldown guard (GitHub Pages soft limit is 10 builds/hr):
+    # - automated schedule / repository_dispatch: at least 10 min between snapshot commits (<= 6 builds/hr)
+    # - manual workflow_dispatch: at least 3 min anti-spam guard
+    prev_gen = prev_data.get("generated_at") or ""
+    if prev_gen and details_path.exists():
+        try:
+            prev_dt = datetime.fromisoformat(str(prev_gen).replace("Z", "+00:00"))
+            age_sec = (datetime.now(timezone.utc) - prev_dt).total_seconds()
+            min_gap = 180 if (force_sync or trigger_event == "workflow_dispatch") else 600
+            if age_sec < min_gap:
+                print(
+                    f"Cooldown active ({int(age_sec)}s < {min_gap}s for event={trigger_event or 'default'}); "
+                    "skip sync to protect GitHub Pages build quota."
+                )
+                return 0
+        except Exception:
+            pass
+
     cur_fp = compute_repo_fingerprint()
     if (
         not force_sync

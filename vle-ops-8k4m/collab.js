@@ -2715,6 +2715,8 @@
       renderV02View();
       renderV01View();
     },
+    getToken: () => COLLAB.token || "",
+    isUnlocked: () => Boolean(COLLAB.unlocked && COLLAB.token),
     init: async () => {
       syncCustomChip();
       updateFeedHeaderBtn();
@@ -2723,6 +2725,10 @@
       if (document.getElementById("stageRoot")) tasks.push(loadDetailsJson());
       await Promise.all(tasks);
       refreshAllCollabUI();
+      // If homepage fell back to snapshot due to anon rate-limit, upgrade once with unlocked team token
+      if (COLLAB.unlocked && COLLAB.token && typeof window.liveSync === "function" && window.__vleSyncUsedSnapshotFallback) {
+        window.liveSync();
+      }
     },
   };
 })();

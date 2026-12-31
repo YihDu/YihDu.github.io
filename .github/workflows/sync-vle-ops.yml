@@ -2,7 +2,10 @@ name: Sync VLE Ops Dashboard Data
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # Off-peak staggered 30-min schedule (less likely to be dropped than */15, well within Pages 10 builds/hr cap)
+    - cron: "17,47 * * * *"
+  repository_dispatch:
+    types: [refresh-vle-ops]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,7 @@ jobs:
       - name: Fetch latest VLE queue, details, 12-domain & multi-pool snapshot
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRIGGER_EVENT: ${{ github.event_name }}
           FORCE_SYNC: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: python3 .github/scripts/sync_ops_data.py
       - name: Commit updated snapshot if changed

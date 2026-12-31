@@ -475,7 +475,8 @@
       <span class="dot" id="syncDot"></span>
       <span id="syncText">已同步最新数据</span>
       <button class="btn" id="teamFeedBtn" onclick="window.VLECollab && window.VLECollab.openFeed()">团队批注</button>
-      <button class="btn" id="refreshBtn">刷新</button>
+      <button class="btn" id="refreshBtn" title="立刻拉取 GitHub 实时队列（不消耗 Pages 额度）">刷新</button>
+      <button class="btn" id="syncSnapBtn" onclick="triggerServerSnapshot()" title="手动触发后端刷新全员共享快照（约 1–2 分钟，内置 3 分钟防连点）">更新全员快照</button>
       <button class="btn" id="langBtn" onclick="toggleLang()" title="Switch Chinese / English">EN</button>
     </div>
   </header>
@@ -904,6 +905,13 @@ function applyLangChrome() {
   document.getElementById("topTitle").textContent = en ? "Vision's Last Exam · Ops & Review Dashboard" : "Vision's Last Exam · 内部审题与发版看板";
   document.getElementById("topSub").textContent = en ? "Select your handle for personal tasks, or browse the live workflow and queues below" : "先选你的名字看个人待办，再看下方横向流程与实时队列";
   document.getElementById("refreshBtn").textContent = en ? "Refresh" : "刷新";
+  const ssb = document.getElementById("syncSnapBtn");
+  if (ssb) {
+    ssb.textContent = en ? "Sync Snapshot" : "更新全员快照";
+    ssb.title = en
+      ? "Trigger server-side snapshot refresh for everyone (~1-2 min, 3-min cooldown)"
+      : "手动触发后端刷新全员共享快照（约 1–2 分钟，内置 3 分钟防连点）";
+  }
   document.getElementById("langBtn").textContent = en ? "中文" : "EN";
   document.getElementById("navOps").textContent = en ? "Review & Queues" : "审题与运维";
   document.getElementById("navStats").textContent = en ? "Stats & Contributors" : "数据与贡献榜";
@@ -2146,10 +2154,66 @@ async function fetchAllPages(urlBase, hdrs, maxPages=8) {
   return all;
 }
 
+function getReadToken() {
+  const manual = (localStorage.getItem("vle_ops_gh_token") || "").trim();
+  if (manual) return manual;
+  if (window.VLECollab && typeof window.VLECollab.getToken === "function") {
+    return (window.VLECollab.getToken() || "").trim();
+  }
+  return "";
+}
+
+async function triggerServerSnapshot() {
+  const en = isEn();
+  const btn = document.getElementById("syncSnapBtn");
+  const wfUrl = "https://github.com/YihDu/YihDu.github.io/actions/workflows/sync-vle-ops.yml";
+  const lastTs = Number(localStorage.getItem("vle_ops_last_dispatch_ts") || "0");
+  const elapsed = Math.floor((Date.now() - lastTs) / 1000);
+  if (lastTs && elapsed < 180) {
+    const left = 180 - elapsed;
+    document.getElementById("syncText").textContent = en
+      ? `Snapshot sync recently triggered — please wait ${left}s`
+      : `全员快照刚触发过，请 ${left} 秒后再点`;
+    return;
+  }
+  const tok = getReadToken();
+  if (!tok) {
+    window.open(wfUrl, "_blank", "noopener");
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch("https://api.github.com/repos/YihDu/YihDu.github.io/actions/workflows/sync-vle-ops.yml/dispatches", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + tok,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    });
+    if (r.status === 204 || r.ok) {
+      localStorage.setItem("vle_ops_last_dispatch_ts", String(Date.now()));
+      document.getElementById("syncText").textContent = en
+        ? "Triggered team snapshot sync (~1–2 min to deploy)"
+        : "已触发全员快照更新（约 1–2 分钟后全员生效）";
+    } else {
+      // Token lacks actions:write on YihDu.github.io — open Actions page for 1-click Run workflow
+      window.open(wfUrl, "_blank", "noopener");
+    }
+  } catch (_) {
+    window.open(wfUrl, "_blank", "noopener");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function liveSync() {
-  const tok = localStorage.getItem("vle_ops_gh_token") || "";
-  if (tok) document.getElementById("tokBox").value = tok;
+  const manualTok = (localStorage.getItem("vle_ops_gh_token") || "").trim();
+  if (manualTok) document.getElementById("tokBox").value = manualTok;
+  const tok = getReadToken();
   const hdrs = tok ? { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" } : { Accept: "application/vnd.github+json" };
+  window.__vleSyncUsedSnapshotFallback = false;
   document.getElementById("syncDot").classList.add("busy");
   document.getElementById("syncText").textContent = t("正在同步最新数据...", "Syncing live data...");
 
@@ -2248,13 +2312,15 @@ async function liveSync() {
     STATE.prs = normalizeItemUrls(prs, "PR");
     STATE.issues = normalizeItemUrls(rawIss.filter(i => !i.pull_request), "Issue");
     try { localStorage.setItem("vle_ops_cached_state_v2", JSON.stringify(STATE)); } catch (_) {}
-    document.getElementById("syncText").textContent = isEn() ? `Synced · ${new Date().toLocaleTimeString()}` : `已实时同步 · ${new Date().toLocaleTimeString()}`;
+    document.getElementById("syncText").textContent = isEn() ? `Live synced · ${new Date().toLocaleTimeString()}` : `已实时同步 · ${new Date().toLocaleTimeString()}`;
+    window.__vleSyncUsedSnapshotFallback = false;
     renderAll();
   } catch (e) {
+    window.__vleSyncUsedSnapshotFallback = true;
     if (STATE.prs && STATE.prs.length > 0) {
       document.getElementById("syncText").textContent = snapshotTime
-        ? (isEn() ? `Synced (auto snapshot ${snapshotTime})` : `已同步最新数据（自动快照 ${snapshotTime}）`)
-        : (isEn() ? "Synced auto snapshot (GitHub anon rate-limit fallback)" : "已同步自动快照（当前网络触发 GitHub 匿名限流，已自动兜底）");
+        ? (isEn() ? `Snapshot ${snapshotTime} (unlock team notes or add token for live API)` : `共享快照 ${snapshotTime}（解锁团队批注或填 Token 可秒级直连）`)
+        : (isEn() ? "Synced auto snapshot (GitHub anon rate-limit fallback)" : "已同步共享快照（匿名限流已自动兜底）");
     } else {
       document.getElementById("syncText").textContent = isEn() ? "GitHub rate-limited — add a read-only token in footer settings" : "GitHub 匿名限流，请在页脚高级设置填入只读 Token";
     }
@@ -2263,6 +2329,7 @@ async function liveSync() {
   }
 }
 
+window.liveSync = liveSync;
 document.getElementById("refreshBtn").addEventListener("click", liveSync);
 applyLangChrome();
 if (CURRENT_USER && CURRENT_USER !== "all") {
@@ -2277,7 +2344,7 @@ if (REVIEWERS.includes(CURRENT_USER)) {
 renderAll();
 liveSync();
 </script>
-<script src="./collab.js?v=20261230h"></script>
+<script src="./collab.js?v=20261231a"></script>
 <script>if (window.VLECollab) window.VLECollab.init();</script>
 </body>
 </html>
