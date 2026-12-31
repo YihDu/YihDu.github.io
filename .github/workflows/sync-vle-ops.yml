@@ -7,6 +7,11 @@ on:
   repository_dispatch:
     types: [refresh-vle-ops]
   workflow_dispatch:
+    inputs:
+      source:
+        description: "Trigger source ('manual' or 'event')"
+        required: false
+        default: "manual"
 
 permissions:
   contents: write
@@ -27,8 +32,8 @@ jobs:
       - name: Fetch latest VLE queue, details, 12-domain & multi-pool snapshot
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TRIGGER_EVENT: ${{ github.event_name }}
-          FORCE_SYNC: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
+          TRIGGER_EVENT: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.source || 'manual') || github.event_name }}
+          FORCE_SYNC: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.source || 'manual') != 'event' && '1' || '0' }}
         run: python3 .github/scripts/sync_ops_data.py
       - name: Commit updated snapshot if changed
         run: |

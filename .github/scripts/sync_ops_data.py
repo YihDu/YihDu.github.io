@@ -287,7 +287,7 @@ def main() -> int:
         try:
             prev_dt = datetime.fromisoformat(str(prev_gen).replace("Z", "+00:00"))
             age_sec = (datetime.now(timezone.utc) - prev_dt).total_seconds()
-            min_gap = 180 if (force_sync or trigger_event == "workflow_dispatch") else 600
+            min_gap = 180 if (force_sync or trigger_event in ("manual", "workflow_dispatch")) else 600
             if age_sec < min_gap:
                 print(
                     f"Cooldown active ({int(age_sec)}s < {min_gap}s for event={trigger_event or 'default'}); "
