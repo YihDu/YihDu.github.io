@@ -257,10 +257,27 @@
   .dom-code { font-family: var(--mono); font-size: 11px; color: var(--muted); }
   .dom-revs { font-size: 12px; color: var(--ink2); line-height: 1.45; }
   .dom-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; }
-  @media (max-width: 1024px) { .dom-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .rem-sec { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .rem-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .rem-title { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .rem-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .rem-card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    cursor: pointer; transition: border-color 0.14s, transform 0.12s; display: flex; flex-direction: column; gap: 4px;
+  }
+  .rem-card:hover { border-color: var(--ink); transform: translateY(-1px); }
+  .rem-card.is-zero { opacity: 0.72; }
+  .rem-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .rem-u { font-weight: 700; font-size: 12px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rem-cnt { font-family: var(--mono); font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--oc); }
+  .rem-cnt.hi { color: var(--vm); }
+  .rem-cnt.zero { color: var(--em); }
+  .rem-sub { font-size: 10.5px; color: var(--muted); line-height: 1.35; }
+  @media (max-width: 1024px) { .dom-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .rem-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 720px) {
     .wl-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .dom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .wl-row { grid-template-columns: 112px 1fr; }
     .wl-nums { grid-column: 1 / -1; text-align: left; }
     .wl-split { grid-template-columns: 1fr; }
@@ -493,10 +510,10 @@
     <div class="personal-banner" id="personalBanner"></div>
   </section>
 
-  <!-- 12-DOMAIN OVERVIEW (BY DOMAIN, NO PER-PERSON PROGRESS BARS) -->
+  <!-- 12-DOMAIN OVERVIEW & PER-REVIEWER REMAINING -->
   <section class="workload-panel" id="workloadPanel">
     <div class="sec-hd" style="margin-bottom:10px">
-      <h2 class="sec-title" id="wlTitle">12 学科审题分工与队列（按 Domain）</h2>
+      <h2 class="sec-title" id="wlTitle">12 学科审题分工与每人剩余待审</h2>
       <span id="workloadBrief" class="sec-hint" style="font-family:var(--mono)"></span>
     </div>
     <div id="workloadBody"></div>
@@ -908,7 +925,7 @@ function applyLangChrome() {
   document.getElementById("whoLabel").textContent = en ? "Who am I:" : "我是谁：";
   document.getElementById("whoAll").textContent = en ? "All Overview" : "全盘总览";
   document.querySelectorAll("#whoRow .role-mini").forEach(el => { el.textContent = en ? (el.dataset.en || el.textContent) : (el.dataset.zh || el.textContent); });
-  document.getElementById("wlTitle").textContent = en ? "12-Domain Review Overview (By Domain)" : "12 学科审题分工与队列（按 Domain）";
+  document.getElementById("wlTitle").textContent = en ? "12-Domain Board & Remaining Queue per Reviewer" : "12 学科审题分工与每人剩余待审";
   document.getElementById("flowTitle").textContent = en ? "End-to-End Workflow (Left → Right · Click any queue to jump below)" : "全链路工作流（从左到右 · 点击任意队列直达下方明细）";
   document.getElementById("flowHint").textContent = en ? "All guidelines and task files live on GitHub; collaborators with write access can edit directly" : "所有修改与规范均存 GitHub，有写权限的成员可直接编辑";
   document.querySelectorAll("#flowSvg text[data-en]").forEach(el => { el.textContent = en ? el.dataset.en : el.dataset.zh; });
@@ -1587,17 +1604,32 @@ function renderRevCards(elId, load, kind) {
   const en = isEn();
   const list = kind === "fix" ? ["bijiaxihh"] : REVIEWERS;
   document.getElementById(elId).innerHTML = list.map(u => {
+    const l = load[u] || { fix: 0, nw: 0, fixIss: 0 };
+    const n = kind === "fix" ? l.fix : l.nw;
     const act = REV_FILTER === u ? "active" : "";
     const status = kind === "fix" ? `<span class="tag tg-em">${t("Fix 专责 (1票即过)","Fix Owner (1 Appr)")}</span>` : "";
     const domInfo = REVIEWER_DOMAINS[u];
     const domSub = kind === "fix"
       ? (en ? "Legacy task-fix owner" : "老题修复专责")
       : (domInfo ? (en ? domInfo.en : domInfo.zh) : (en ? "Domain reviewer" : "学科审题"));
-    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${en ? `Filter queue to @${u}` : `点击只看 @${u} 要审的题`}">
+    const numColor = n === 0 ? "var(--em)" : (n >= 10 ? "var(--vm)" : "var(--oc)");
+    return `<div class="rev-card ${act}" onclick="toggleRev('${u}')" title="${en ? `Filter queue to @${u}` : `点击只看 @${u} 剩余待审`}">
       <div class="rc-u"><span>${ghUserLink(u, true)}</span>${status}</div>
+      <div class="rc-n" style="color:${numColor}">${n}${kind === "fix" && l.fixIss ? ` <span style="font-size:12px;color:var(--muted)">+ ${l.fixIss} Iss</span>` : ""}</div>
+      <div class="rc-s">${en ? "Remaining" : "还剩待审"}</div>
       <div class="rc-meta">${escHtml(domSub)}</div>
     </div>`;
   }).join("");
+}
+
+function openReviewerQueue(u) {
+  REV_FILTER = u;
+  NEW_FILTER = "in_review";
+  document.querySelectorAll("#pane-new .fchip").forEach(x => x.classList.toggle("active", x.dataset.qn === "in_review"));
+  const domSel = document.getElementById("newDomFilter");
+  if (domSel) domSel.value = "";
+  openQueue("new");
+  renderAll();
 }
 
 function openDomainQueue(domKey) {
@@ -1732,6 +1764,25 @@ function renderWorkload(load, designItems, v01) {
     ? (en ? `<div>AI Anti-Slop Pre-Screen (low tier): <b>${ps.count||0}</b> tasks screened · total <b>$${Number(ps.total_usd||0).toFixed(2)}</b> (~$${Number(ps.avg_usd||0).toFixed(2)}/task${tokNote}${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""})${psLinks}</div>` : `<div>AI 防 Slop 预筛（low 档）：累计已筛 <b>${ps.count||0}</b> 题 · 累计 <b>$${Number(ps.total_usd||0).toFixed(2)}</b>（均价 ~$${Number(ps.avg_usd||0).toFixed(2)}/题${tokNote}${psTiers}${ps.updated_at ? ` · ${escHtml(ps.updated_at)}` : ""}）${psLinks}</div>`)
     : `<div>${en ? "AI Anti-Slop Pre-Screen: active in CI" : "AI 防 Slop 预筛：已接入流水线"}${psLinks}</div>`;
 
+  const remOrder = REVIEWERS.map((u, idx) => {
+    const l = load[u] || { nw: 0, fix: 0, fixIss: 0 };
+    return { u, idx, nw: l.nw || 0, fix: l.fix || 0, fixIss: l.fixIss || 0, rem: (l.nw || 0) + (l.fix || 0) };
+  }).sort((a, b) => (b.rem - a.rem) || (a.idx - b.idx));
+
+  const remCardsHtml = remOrder.map(r => {
+    const domInfo = REVIEWER_DOMAINS[r.u];
+    const domTxt = domInfo ? (en ? domInfo.en : domInfo.zh) : "";
+    const detailTxt = (r.fix > 0 || r.fixIss > 0)
+      ? (en ? `New ${r.nw} · Fix ${r.fix}${r.fixIss ? ` + ${r.fixIss} Iss` : ""}` : `新题 ${r.nw} · 修Bug ${r.fix}${r.fixIss ? ` + ${r.fixIss} Iss` : ""}`)
+      : domTxt;
+    const cntCls = r.rem === 0 ? "zero" : (r.rem >= 10 ? "hi" : "");
+    const cntLbl = en ? `${r.rem} left` : `剩 ${r.rem}`;
+    return `<div class="rem-card ${r.rem === 0 ? "is-zero" : ""}" onclick="openReviewerQueue('${r.u}')" title="${en ? `View @${r.u}'s remaining queue` : `点击查看 @${r.u} 剩余待审`}">
+      <div class="rem-top"><span class="rem-u">${ghUserLink(r.u, true)}</span><span class="rem-cnt ${cntCls}">${cntLbl}</span></div>
+      <div class="rem-sub">${escHtml(detailTxt)}</div>
+    </div>`;
+  }).join("");
+
   document.getElementById("workloadBody").innerHTML = `
     <div class="wl-kpi-row">
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "New Tasks · In Review" : "社区新题 · 在审"}</div><div class="wl-kpi-v" style="color:var(--co)">${totReview}</div><div class="wl-kpi-s">${en ? `1/2 Approved ${totOne} · Waiting Author ${totAuthor}` : `1/2 待二审 ${totOne} · 待作者改 ${totAuthor}`}</div></div>
@@ -1741,6 +1792,13 @@ function renderWorkload(load, designItems, v01) {
       <div class="wl-kpi"><div class="wl-kpi-k">${en ? "Queue 4 · v0.1 122 Audit" : "队列 4 · 122 题体检"}</div><div class="wl-kpi-v">${doneAudit.length} / ${v01.length}</div><div class="wl-kpi-s">${doneAudit.length ? (en ? `${auditPct}% complete` : `已完成 ${auditPct}%`) : (en ? "Awaiting team sign-up" : "待团队认领填写")}</div></div>
     </div>
     <div class="dom-grid">${domCardsHtml}</div>
+    <div class="rem-sec">
+      <div class="rem-hd">
+        <span class="rem-title">${en ? "Remaining Queue per Reviewer" : "各审稿人当前剩余待审"}</span>
+        <span class="sec-hint">${en ? "Only current actionable pending items shown · click to filter" : "仅展示当前还剩待审（不含已完成）· 点击直达明细"}</span>
+      </div>
+      <div class="rem-grid">${remCardsHtml}</div>
+    </div>
     <div class="wl-foot">${psLine}</div>`;
 }
 
